@@ -1,0 +1,57 @@
+import { z } from "zod";
+
+export const lineSchema = z.object({
+  description: z.string().trim().min(1, "Each line needs a description.").max(300),
+  quantity: z.number().positive("Quantity must be greater than zero.").max(100000),
+  unitPriceCents: z.number().int().min(0).max(100_000_000),
+  taxable: z.boolean(),
+});
+
+const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date.");
+
+const baseDocument = {
+  clientId: z.string().min(1, "Choose a client."),
+  propertyId: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((value) => value || null),
+  title: z.string().trim().min(1, "Add a title.").max(160),
+  issueDate: dateKey,
+  taxPercent: z.number().min(0).max(30),
+  discountType: z.enum(["NONE", "PERCENT", "FIXED"]),
+  discountPercent: z.number().min(0).max(100).optional(),
+  discountCents: z.number().int().min(0).optional(),
+  notes: z.string().max(4000).optional().default(""),
+  terms: z.string().max(4000).optional().default(""),
+  internalNote: z.string().max(4000).optional().default(""),
+  lines: z.array(lineSchema).min(1, "Add at least one line.").max(80),
+};
+
+export const estimateInputSchema = z.object({
+  ...baseDocument,
+  expiryDate: dateKey.nullable().optional().transform((value) => value || null),
+  requestId: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((value) => value || null),
+});
+
+export const invoiceInputSchema = z.object({
+  ...baseDocument,
+  dueDate: dateKey,
+  jobId: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((value) => value || null),
+  estimateId: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((value) => value || null),
+});
+
+export type EstimateInput = z.infer<typeof estimateInputSchema>;
+export type InvoiceInput = z.infer<typeof invoiceInputSchema>;

@@ -1,0 +1,161 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ClockPanel } from "@/components/clock-panel";
+import { JobStatusForm } from "@/components/editors";
+import { RunButton } from "@/components/run-button";
+import { StatusBadge } from "@/components/status-badge";
+import { formatAddress, formatHours, formatPercent, laborCents, mapsHref, money } from "@/lib/format";
+import { hoursBetween } from "@/lib/format";
+import { formatWhen } from "@/lib/dates";
+import { can } from "@/lib/permissions";
+import { invoiceFromJobAction } from "@/server/actions";
+import { jobFinancials, getJob } from "@/server/jobs";
+import { listCrew } from "@/server/schedule";
+import { openTimeEntry } from "@/server/time";
+import { requireViewer } from "@/server/viewer";
+
+export const metadata = { title: "Job" };
+
+export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
+  const viewer = await requireViewer();
+  const { id } = await params;
+  const job = await getJob(viewer, id);
+  if (!job) notFound();
+  const financials = await jobFinancials(viewer, job.id);
+  const crew = can(viewer.role, "jobs.write") ? await listCrew(viewer) : [];
+  const open = viewer.role === "TECHNICIAN" ? await openTimeEntry(viewer) : null;
+  const address = job.property ? formatAddress(job.property) : "";
+  const showMoney = can(viewer.role, "invoices.view");
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="space-y-4">
+        <div>
+          <p className="text-xs uppercase tracking-[0.16em] text-copper">{job.number}</p>
+          <h1 className="font-serif text-4xl">{job.title}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <StatusBadge status={job.status} />
+            <span className="text-sm text-stone-600">{job.client.name}</span>
+          </div>
+        </div>
+        {address ? (
+          <a className="block text-sm text-copper" href={mapsHref(address)}>
+            {address.replaceAll("\n", ", ")}
+          </a>
+        ) : null}
+        {job.client.phone ? <a className="block text-sm" href={`tel:${job.client.phone}`}>{job.client.phone}</a> : null}
+        {job.description ? <p className="whitespace-pre-wrap text-sm text-stone-700">{job.description}</p> : null}
+        {job.internalNote && viewer.role !== "TECHNICIAN" ? <p className="text-sm text-stone-500">Note: {job.internalNote}</p> : null}
+        <section className="rounded-2xl border border-line bg-paper p-4">
+          <h2 className="font-serif text-2xl">Visits</h2>
+          <ul className="mt-3 space-y-2 text-sm">
+            {job.visits.filter((visit) => visit.status !== "CANCELED").map((visit) => (
+              <li key={visit.id} className="flex justify-between gap-3">
+                <span>
+                  {formatWhen(visit.startsAt, true)} · {visit.technician.name}
+                </span>
+                <StatusBadge status={visit.status} />
+              </li>
+            ))}
+            {job.visits.length === 0 ? <li className="text-stone-500">Nothing scheduled. Add a visit from the schedule.</li> : null}
+          </ul>
+        </section>
+        {showMoney && financials ? (
+          <section className="rounded-2xl border border-line bg-paper p-4">
+            <h2 className="font-serif text-2xl">Profit on this job</h2>
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+              <Stat label="Invoiced" value={money(financials.invoicedCents)} />
+              <Stat label="Collected" value={money(financials.collectedCents)} />
+              <Stat label="Labor" value={money(financials.laborCents)} />
+              <Stat label="Expenses" value={money(financials.expenseCents)} />
+              <Stat label="Profit" value={money(financials.profitCents)} />
+              <Stat label="Margin" value={formatPercent(financials.margin)} />
+            </dl>
+          </section>
+        ) : null}
+        {viewer.role === "TECHNICIAN" ? (
+          <section>
+            <h2 className="mb-2 font-serif text-2xl">Your time</h2>
+            <ul className="space-y-1 text-sm">
+              {job.timeEntries
+                .filter((entry) => entry.userId === viewer.userId)
+                .map((entry) => (
+                  <li key={entry.id}>
+                    {formatWhen(entry.clockIn, true)} · {entry.clockOut ? `${formatHours(hoursBetween(entry.clockIn, entry.clockOut))} hrs` : "Open"} · {entry.status}
+                  </li>
+                ))}
+            </ul>
+          </section>
+        ) : (
+          <section className="text-sm">
+            <h2 className="font-serif text-2xl">Labor</h2>
+            <ul className="mt-2 space-y-1">
+              {job.timeEntries.map((entry) => (
+                <li key={entry.id}>
+                  {entry.user.name} · {entry.clockOut ? formatHours(hoursBetween(entry.clockIn, entry.clockOut)) : "open"} hrs · {entry.status}
+                  {entry.status === "APPROVED" && entry.clockOut
+                    ? ` · ${money(laborCents(hoursBetween(entry.clockIn, entry.clockOut), entry.user.hourlyCostCents))}`
+                    : ""}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+      <aside className="space-y-4">
+        {viewer.role === "TECHNICIAN" ? (
+          <ClockPanel
+            open={open ? { clockIn: open.clockIn.toISOString(), jobTitle: open.job?.title ?? null } : null}
+            jobs={[{ id: job.id, label: `${job.number} · ${job.title}` }]}
+          />
+        ) : null}
+        {can(viewer.role, "jobs.write") ? (
+          <div className="rounded-2xl border border-line bg-paper p-4">
+            <JobStatusForm
+              jobId={job.id}
+              status={job.status}
+              assignedTo={job.assignedTechnicianId}
+              note={job.internalNote}
+              people={crew.map((person) => ({ id: person.id, name: person.name }))}
+            />
+            <div className="mt-3">
+              <RunButton label="Create invoice" run={invoiceFromJobAction.bind(null, job.id)} hrefPrefix="/invoices/" hrefSuffix="/edit" />
+            </div>
+            {job.estimate ? (
+              <Link className="mt-3 block text-sm text-copper" href={`/estimates/${job.estimate.id}`}>
+                Estimate {job.estimate.number}
+              </Link>
+            ) : null}
+            <Link className="mt-2 block text-sm text-copper" href="/schedule">
+              Open the schedule
+            </Link>
+          </div>
+        ) : null}
+        {showMoney ? (
+          <div className="rounded-2xl border border-line bg-paper p-4 text-sm">
+            <h2 className="font-serif text-xl">Invoices</h2>
+            <ul className="mt-2 space-y-1">
+              {job.invoices.map((invoice) => (
+                <li key={invoice.id}>
+                  <Link className="text-copper" href={`/invoices/${invoice.id}`}>
+                    {invoice.number}
+                  </Link>{" "}
+                  · {money(invoice.balanceCents)} due
+                </li>
+              ))}
+              {job.invoices.length === 0 ? <li className="text-stone-500">Not invoiced.</li> : null}
+            </ul>
+          </div>
+        ) : null}
+      </aside>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs uppercase tracking-wide text-stone-500">{label}</dt>
+      <dd className="font-medium">{value}</dd>
+    </div>
+  );
+}

@@ -1,0 +1,51 @@
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { assertCan, assertCompany, type Viewer } from "@/lib/guards";
+import { removeUpload, saveUpload } from "@/lib/storage";
+import { requireActiveCompany } from "@/server/scope";
+
+const settingsSchema = z.object({
+  name: z.string().trim().min(2, "Company name is required.").max(160),
+  email: z.string().trim().email("Enter a billing email."),
+  phone: z.string().max(40).optional().default(""),
+  website: z.string().max(160).optional().default(""),
+  addressLine: z.string().max(160).optional().default(""),
+  city: z.string().max(80).optional().default(""),
+  state: z.string().max(40).optional().default(""),
+  postalCode: z.string().max(20).optional().default(""),
+  brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a hex color such as #9a3412."),
+  defaultTaxPercent: z.number().min(0).max(30),
+  estimateTerms: z.string().max(4000).optional().default(""),
+  invoiceTerms: z.string().max(4000).optional().default(""),
+});
+
+export async function getSettings(viewer: Viewer) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "company.settings");
+  const [company, users] = await Promise.all([
+    prisma.company.findUnique({ where: { id: companyId } }),
+    prisma.user.count({ where: { companyId, active: true } }),
+  ]);
+  return { company, activeUsers: users };
+}
+
+export async function updateSettings(viewer: Viewer, input: unknown, logo: File | null) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "company.settings");
+  const company = await requireActiveCompany(companyId);
+  const data = settingsSchema.parse(input);
+  let logoPath = company.logoPath;
+  if (logo && logo.size > 0) {
+    const next = await saveUpload(companyId, logo, {
+      prefix: "logo",
+      maxBytes: 2 * 1024 * 1024,
+      allowed: ["image/png", "image/jpeg", "image/webp"],
+    });
+    if (logoPath && logoPath !== next) removeUpload(logoPath);
+    logoPath = next;
+  }
+  return prisma.company.update({
+    where: { id: companyId },
+    data: { ...data, email: data.email.toLowerCase(), logoPath },
+  });
+}

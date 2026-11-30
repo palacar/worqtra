@@ -1,0 +1,143 @@
+import Link from "next/link";
+import { ClockPanel } from "@/components/clock-panel";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
+import { formatAddress, formatHours, mapsHref, money } from "@/lib/format";
+import { formatTimeFromMinutes, formatWhen, zonedParts } from "@/lib/dates";
+import { assignableJobs } from "@/server/time";
+import { getDashboard } from "@/server/dashboard";
+import { requireViewer } from "@/server/viewer";
+
+export const metadata = { title: "Today" };
+
+export default async function DashboardPage() {
+  const viewer = await requireViewer();
+  const data = await getDashboard(viewer);
+  const jobs = await assignableJobs(viewer);
+  const hour = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", hourCycle: "h23" }).format(new Date());
+  const greeting = Number(hour) < 12 ? "Good morning" : Number(hour) < 17 ? "Good afternoon" : "Good evening";
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={data.company?.name}
+        title={`${greeting}, ${viewer.name.split(" ")[0]}`}
+        description="Estimates waiting on a yes, visits on the board, and money still out."
+      />
+      {viewer.role === "TECHNICIAN" ? (
+        <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+          <ClockPanel
+            open={data.openClock ? { clockIn: data.openClock.clockIn.toISOString(), jobTitle: data.openClock.job?.title ?? null } : null}
+            jobs={jobs.map((job) => ({ id: job.id, label: `${job.number} · ${job.title}` }))}
+          />
+          <section className="rounded-2xl border border-line bg-paper p-5">
+            <h2 className="font-serif text-2xl">Today&apos;s visits</h2>
+            <VisitList visits={data.visits} />
+            <p className="mt-4 text-sm text-stone-500">{formatHours(data.weekHours)} hours logged in the last 7 days.</p>
+          </section>
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <Metric label="Outstanding" value={money(data.metrics.outstandingCents)} href="/bookkeeping" />
+            <Metric label="Overdue invoices" value={String(data.metrics.overdueCount)} href="/invoices" />
+            <Metric label="Estimates waiting" value={String(data.metrics.estimatesWaiting)} href="/estimates" />
+            <Metric label="Visits today" value={String(data.metrics.visitsToday)} href="/schedule" />
+            <Metric label="Hours, 7 days" value={formatHours(data.metrics.weekHours)} href="/timesheets" />
+            <Metric label="Needs approval" value={String(data.metrics.pendingApprovals)} href="/timesheets" />
+          </div>
+          <div className="mt-6 grid gap-4 lg:grid-cols-2">
+            <section className="rounded-2xl border border-line bg-paper p-5">
+              <h2 className="font-serif text-2xl">On the schedule today</h2>
+              <VisitList visits={data.visits} />
+            </section>
+            <section className="space-y-4">
+              <div className="rounded-2xl border border-line bg-paper p-5">
+                <h2 className="font-serif text-2xl">Overdue</h2>
+                {data.overdue.length === 0 ? <p className="mt-2 text-sm text-stone-500">Nothing past due.</p> : null}
+                <ul className="mt-3 space-y-2">
+                  {data.overdue.map((invoice) => (
+                    <li key={invoice.id} className="flex items-center justify-between gap-3 text-sm">
+                      <Link href={`/invoices/${invoice.id}`} className="hover:text-copper">
+                        {invoice.number} · {invoice.client.name}
+                      </Link>
+                      <span>{money(invoice.balanceCents)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="rounded-2xl border border-line bg-paper p-5">
+                <h2 className="font-serif text-2xl">Estimates out</h2>
+                <ul className="mt-3 space-y-2">
+                  {data.estimates.map((estimate) => (
+                    <li key={estimate.id} className="flex items-center justify-between gap-3 text-sm">
+                      <Link href={`/estimates/${estimate.id}`} className="hover:text-copper">
+                        {estimate.number} · {estimate.client.name}
+                      </Link>
+                      <StatusBadge status={estimate.status} />
+                    </li>
+                  ))}
+                  {data.estimates.length === 0 ? <li className="text-sm text-stone-500">No estimates are waiting on a client.</li> : null}
+                </ul>
+              </div>
+            </section>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Metric({ label, value, href }: { label: string; value: string; href: string }) {
+  return (
+    <Link href={href} className="rounded-2xl border border-line bg-paper p-4 transition hover:border-copper">
+      <p className="text-xs uppercase tracking-[0.14em] text-stone-500">{label}</p>
+      <p className="mt-1 font-serif text-3xl">{value}</p>
+    </Link>
+  );
+}
+
+function VisitList({
+  visits,
+}: {
+  visits: {
+    id: string;
+    startsAt: Date;
+    endsAt: Date;
+    technician: { name: string };
+    job: { id: string; title: string; client: { name: string }; property: { line1: string; city: string; state: string; postalCode: string } | null };
+  }[];
+}) {
+  if (visits.length === 0) return <p className="mt-3 text-sm text-stone-500">No visits on today&apos;s board.</p>;
+  return (
+    <ul className="mt-3 space-y-3">
+      {visits.map((visit) => {
+        const address = visit.job.property
+          ? formatAddress(visit.job.property)
+          : "";
+        return (
+          <li key={visit.id} className="rounded-xl border border-line p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <Link href={`/jobs/${visit.job.id}`} className="font-medium hover:text-copper">
+                  {visit.job.title}
+                </Link>
+                <p className="text-sm text-stone-600">
+                  {visit.job.client.name} · {visit.technician.name}
+                </p>
+                <p className="text-sm text-stone-500">
+                  {formatWhen(visit.startsAt)} · {formatTimeFromMinutes(zonedParts(visit.startsAt).minutes)} – {formatTimeFromMinutes(zonedParts(visit.endsAt).minutes)}
+                </p>
+              </div>
+            </div>
+            {address ? (
+              <a className="mt-2 block text-sm text-copper" href={mapsHref(address)}>
+                {address.replaceAll("\n", ", ")}
+              </a>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

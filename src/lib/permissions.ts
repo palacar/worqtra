@@ -1,0 +1,88 @@
+export type RoleName = "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN";
+
+export const PERMISSIONS = [
+  "pipeline.view",
+  "pipeline.write",
+  "clients.manage",
+  "estimates.view",
+  "estimates.write",
+  "invoices.view",
+  "invoices.write",
+  "jobs.view",
+  "jobs.write",
+  "schedule.view",
+  "schedule.manage",
+  "time.view",
+  "time.approve",
+  "expenses.view",
+  "expenses.approve",
+  "books.view",
+  "reports.view",
+  "team.manage",
+  "company.settings",
+  "tenants.manage",
+] as const;
+
+export type Permission = (typeof PERMISSIONS)[number];
+
+const TECH: Permission[] = ["jobs.view", "schedule.view", "time.view", "expenses.view"];
+
+const MANAGER: Permission[] = [
+  "pipeline.view",
+  "pipeline.write",
+  "clients.manage",
+  "estimates.view",
+  "estimates.write",
+  "invoices.view",
+  "invoices.write",
+  "jobs.view",
+  "jobs.write",
+  "schedule.view",
+  "schedule.manage",
+  "time.view",
+  "time.approve",
+  "expenses.view",
+  "expenses.approve",
+  "books.view",
+  "reports.view",
+];
+
+const ADMIN: Permission[] = [...MANAGER, "team.manage", "company.settings"];
+
+const MASTER: Permission[] = ["tenants.manage"];
+
+const MATRIX: Record<RoleName, Set<Permission>> = {
+  TECHNICIAN: new Set(TECH),
+  MANAGER: new Set(MANAGER),
+  ADMIN: new Set(ADMIN),
+  MASTER: new Set(MASTER),
+};
+
+export function can(role: RoleName, permission: Permission) {
+  return MATRIX[role].has(permission);
+}
+
+export function permissionForPath(pathname: string): Permission | null {
+  if (pathname.startsWith("/master")) return "tenants.manage";
+  if (pathname.startsWith("/team")) return "team.manage";
+  if (pathname.startsWith("/settings")) return "company.settings";
+  if (pathname.startsWith("/reports")) return "reports.view";
+  if (pathname.startsWith("/bookkeeping")) return "books.view";
+  if (pathname.startsWith("/pipeline")) return "pipeline.view";
+  if (pathname.startsWith("/clients")) return "clients.manage";
+  if (pathname.startsWith("/estimates")) return "estimates.view";
+  if (pathname.startsWith("/invoices")) return "invoices.view";
+  if (pathname.startsWith("/requests")) return "pipeline.view";
+  if (pathname.startsWith("/jobs")) return "jobs.view";
+  if (pathname.startsWith("/schedule")) return "schedule.view";
+  if (pathname.startsWith("/timesheets")) return "time.view";
+  if (pathname.startsWith("/expenses")) return "expenses.view";
+  return null;
+}
+
+export const ROLE_LABEL: Record<RoleName, string> = {
+  MASTER: "Master admin",
+  ADMIN: "Admin",
+  MANAGER: "Manager",
+  TECHNICIAN: "Technician",
+};

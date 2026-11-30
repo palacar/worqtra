@@ -1,0 +1,28 @@
+import { RequestForm } from "@/components/editors";
+import { PageHeader } from "@/components/page-header";
+import { oneParam } from "@/lib/format";
+import { clientOptions } from "@/server/clients";
+import { requireViewer } from "@/server/viewer";
+
+export const metadata = { title: "New request" };
+
+export default async function NewRequestPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const viewer = await requireViewer();
+  const clients = await clientOptions(viewer);
+  const clientId = oneParam((await searchParams).client) || clients[0]?.id;
+  return (
+    <div className="max-w-xl">
+      <PageHeader eyebrow="Requests" title="New request" />
+      <div className="rounded-2xl border border-line bg-paper p-5">
+        <RequestForm
+          clients={clients.map((client) => ({ id: client.id, name: client.name, properties: client.properties }))}
+          initial={clientId ? { id: "", clientId, propertyId: null, title: "", description: "", preferredDate: "", status: "NEW" } : undefined}
+        />
+      </div>
+    </div>
+  );
+}

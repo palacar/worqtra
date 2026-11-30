@@ -1,0 +1,134 @@
+import { estimateDisplayStatus, invoiceDisplayStatus, lineAmountCents } from "@/lib/billing-math";
+import { formatWhen } from "@/lib/dates";
+import { formatQty, money } from "@/lib/format";
+import { renderPdf, type PdfPayload } from "@/lib/pdf";
+import { statusLabel } from "@/lib/labels";
+import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import type { Viewer } from "@/lib/guards";
+import { getEstimate, getPublicEstimate } from "@/server/estimates";
+import { getInvoice, getPublicInvoice } from "@/server/invoices";
+
+type Line = { description: string; quantity: unknown; unitPriceCents: number; taxable: boolean };
+
+function linesOf(lines: Line[]) {
+  return lines.map((line) => ({
+      description: line.description,
+      quantity: formatQty(Number(line.quantity)),
+      rate: money(line.unitPriceCents),
+      amount: money(lineAmountCents({ quantity: Number(line.quantity), unitPriceCents: line.unitPriceCents })),
+    }));
+}
+
+function basePayload(input: {
+  company: Parameters<typeof companyLines>[0] & { name: string; brandColor: string; logoPath: string | null };
+  docType: "ESTIMATE" | "INVOICE";
+  number: string;
+  status: string;
+  title: string;
+  billTo: string[];
+  site: string[];
+  meta: { label: string; value: string }[];
+  lines: Line[];
+  totals: { label: string; value: string; emphasis?: boolean }[];
+  notes: string;
+  terms: string;
+}): PdfPayload {
+  return {
+    brandColor: input.company.brandColor,
+    companyName: input.company.name,
+    companyLines: companyLines(input.company),
+    logoPath: input.company.logoPath,
+    docType: input.docType,
+    number: input.number,
+    status: statusLabel(input.status),
+    title: input.title,
+    billTo: input.billTo,
+    site: input.site,
+    meta: input.meta,
+    lines: linesOf(input.lines),
+    totals: input.totals,
+    notes: input.notes,
+    terms: input.terms,
+  };
+}
+
+export async function estimatePdfForViewer(viewer: Viewer, id: string) {
+  const estimate = await getEstimate(viewer, id);
+  if (!estimate) return null;
+  return renderPdf(estimatePayload(estimate));
+}
+
+export async function estimatePdfForToken(token: string) {
+  const estimate = await getPublicEstimate(token);
+  if (!estimate) return null;
+  return renderPdf(estimatePayload(estimate));
+}
+
+export async function invoicePdfForViewer(viewer: Viewer, id: string) {
+  const invoice = await getInvoice(viewer, id);
+  if (!invoice) return null;
+  return renderPdf(invoicePayload(invoice));
+}
+
+export async function invoicePdfForToken(token: string) {
+  const invoice = await getPublicInvoice(token);
+  if (!invoice) return null;
+  return renderPdf(invoicePayload(invoice));
+}
+
+type EstimateDoc = NonNullable<Awaited<ReturnType<typeof getPublicEstimate>>>;
+type InvoiceDoc = NonNullable<Awaited<ReturnType<typeof getPublicInvoice>>>;
+
+function estimatePayload(estimate: EstimateDoc) {
+  const status = estimateDisplayStatus(estimate);
+  return basePayload({
+    company: estimate.company,
+    docType: "ESTIMATE",
+    number: estimate.number,
+    status,
+    title: estimate.title,
+    billTo: clientLines(estimate.client),
+    site: propertyLines(estimate.property),
+    meta: [
+      { label: "Issued", value: formatWhen(estimate.issueDate) },
+      { label: "Valid through", value: estimate.expiryDate ? formatWhen(estimate.expiryDate) : "—" },
+    ],
+    lines: estimate.lines,
+    totals: [
+      { label: "Subtotal", value: money(estimate.subtotalCents) },
+      { label: "Discount", value: money(estimate.subtotalCents - (estimate.totalCents - estimate.taxCents)) },
+      { label: "Tax", value: money(estimate.taxCents) },
+      { label: "Total", value: money(estimate.totalCents), emphasis: true },
+    ].filter((row) => row.label !== "Discount" || estimate.subtotalCents - (estimate.totalCents - estimate.taxCents) > 0),
+    notes: estimate.notes,
+    terms: estimate.terms,
+  });
+}
+
+function invoicePayload(invoice: InvoiceDoc) {
+  const status = invoiceDisplayStatus(invoice);
+  return basePayload({
+    company: invoice.company,
+    docType: "INVOICE",
+    number: invoice.number,
+    status,
+    title: invoice.title,
+    billTo: clientLines(invoice.client),
+    site: propertyLines(invoice.property),
+    meta: [
+      { label: "Issued", value: formatWhen(invoice.issueDate) },
+      { label: "Due", value: formatWhen(invoice.dueDate) },
+    ],
+    lines: invoice.lines,
+    totals: [
+      { label: "Subtotal", value: money(invoice.subtotalCents) },
+      ...(invoice.discountTotalCents > 0 ? [{ label: "Discount", value: `-${money(invoice.discountTotalCents)}` }] : []),
+      { label: "Tax", value: money(invoice.taxCents) },
+      { label: "Total", value: money(invoice.totalCents), emphasis: true },
+      { label: "Paid", value: money(invoice.amountPaidCents) },
+      { label: "Balance", value: money(invoice.balanceCents), emphasis: true },
+    ],
+    notes: invoice.notes,
+    terms: invoice.terms,
+  });
+}

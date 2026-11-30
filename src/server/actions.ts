@@ -1,0 +1,474 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import type { JobStatus, PaymentMethod, Plan, Role, SubscriptionStatus } from "@prisma/client";
+import { compare } from "bcryptjs";
+import { prisma } from "@/lib/db";
+import { clearSessionCookie, setSessionCookie } from "@/lib/session";
+import type { PipelineColumnId } from "@/lib/pipeline";
+import { asActionError, type ActionResult } from "@/server/errors";
+import { addProperty, saveClient } from "@/server/clients";
+import { saveRequest } from "@/server/requests";
+import { createExpense, reviewExpense } from "@/server/expenses";
+import {
+  decideEstimate,
+  ensureEstimateForRequest,
+  saveEstimate,
+  sendEstimate,
+} from "@/server/estimates";
+import { decideEstimateByToken } from "@/server/estimates";
+import { createJobFromEstimate, updateJob } from "@/server/jobs";
+import {
+  confirmCheckout,
+  createInvoiceFromEstimate,
+  createInvoiceFromJob,
+  payInvoiceByToken,
+  recordPayment,
+  saveInvoice,
+  sendInvoice,
+  voidInvoice,
+} from "@/server/invoices";
+import { createTenant, setTenantAccess, setTenantPlan, setTenantSubscription } from "@/server/master";
+import { movePipelineCard } from "@/server/pipeline-data";
+import { createVisit, setVisitStatus } from "@/server/schedule";
+import { updateSettings } from "@/server/settings";
+import { createMember, updateMember, updateOwnAccount } from "@/server/team";
+import { clockIn, clockOut, reviewTimeEntry } from "@/server/time";
+import { appBaseUrl } from "@/server/url";
+import { requireViewer } from "@/server/viewer";
+
+function refresh(...paths: string[]) {
+  for (const path of paths) revalidatePath(path);
+}
+
+async function run<T extends object>(fn: () => Promise<T>): Promise<ActionResult<T>> {
+  try {
+    const data = await fn();
+    return { ok: true, ...data };
+  } catch (error) {
+    const known = asActionError(error);
+    if (known) return known;
+    throw error;
+  }
+}
+
+export async function loginAction(input: { email: string; password: string }): Promise<ActionResult> {
+  const email = input.email.trim().toLowerCase();
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) return { ok: false, error: "Email or password is incorrect." };
+  if (!user.active) return { ok: false, error: "This account is disabled. Ask your admin." };
+  const matches = await compare(input.password, user.passwordHash);
+  if (!matches) return { ok: false, error: "Email or password is incorrect." };
+  await setSessionCookie(user.id, user.role);
+  redirect(user.role === "MASTER" ? "/master" : "/dashboard");
+}
+
+export async function logoutAction() {
+  await clearSessionCookie();
+  redirect("/login");
+}
+
+export async function saveClientAction(input: unknown, id?: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const client = await saveClient(viewer, input, id);
+    if (!client) throw new Error("Missing client");
+    return { id: client.id };
+  });
+  if (result.ok) refresh("/clients", `/clients/${result.id}`);
+  return result;
+}
+
+export async function addPropertyAction(clientId: string, input: unknown) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const property = await addProperty(viewer, clientId, input);
+    if (!property) return { missing: true as const };
+    return { id: property.id };
+  });
+  if (result.ok) refresh(`/clients/${clientId}`);
+  return result;
+}
+
+export async function saveRequestAction(input: unknown, id?: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const request = await saveRequest(viewer, input, id);
+    if (!request) throw new Error("Missing request");
+    return { id: request.id };
+  });
+  if (result.ok) refresh("/requests", "/pipeline", `/requests/${result.id}`);
+  return result;
+}
+
+export async function saveEstimateAction(input: unknown, id?: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const estimate = await saveEstimate(viewer, input, id);
+    if (!estimate) throw new Error("Missing estimate");
+    return { id: estimate.id };
+  });
+  if (result.ok) refresh("/estimates", "/pipeline", `/estimates/${result.id}`);
+  return result;
+}
+
+export async function sendEstimateAction(id: string, input: { to: string; note?: string }) {
+  const viewer = await requireViewer();
+  const baseUrl = await appBaseUrl();
+  const result = await run(() => sendEstimate(viewer, id, { ...input, baseUrl }));
+  if (result.ok) refresh(`/estimates/${id}`, "/estimates", "/pipeline");
+  return result;
+}
+
+export async function decideEstimateAction(id: string, decision: "APPROVED" | "DECLINED", note = "") {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await decideEstimate(viewer, id, decision, note);
+    return {};
+  });
+  if (result.ok) refresh(`/estimates/${id}`, "/pipeline");
+  return result;
+}
+
+export async function estimateFromRequestAction(requestId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const estimate = await ensureEstimateForRequest(viewer, requestId);
+    return { id: estimate.id };
+  });
+  if (result.ok) refresh("/estimates", "/pipeline", `/requests/${requestId}`);
+  return result;
+}
+
+export async function jobFromEstimateAction(estimateId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const job = await createJobFromEstimate(viewer, estimateId);
+    return { id: job.id };
+  });
+  if (result.ok) refresh(`/estimates/${estimateId}`, "/jobs", "/pipeline", `/jobs/${result.id}`);
+  return result;
+}
+
+export async function saveInvoiceAction(input: unknown, id?: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const invoice = await saveInvoice(viewer, input, id);
+    if (!invoice) throw new Error("Missing invoice");
+    return { id: invoice.id };
+  });
+  if (result.ok) refresh("/invoices", "/pipeline", "/bookkeeping", `/invoices/${result.id}`);
+  return result;
+}
+
+export async function invoiceFromEstimateAction(estimateId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const invoice = await createInvoiceFromEstimate(viewer, estimateId);
+    if (!invoice) throw new Error("Missing invoice");
+    return { id: invoice.id };
+  });
+  if (result.ok) refresh("/invoices", `/estimates/${estimateId}`, "/pipeline");
+  return result;
+}
+
+export async function invoiceFromJobAction(jobId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const invoice = await createInvoiceFromJob(viewer, jobId);
+    if (!invoice) throw new Error("Missing invoice");
+    return { id: invoice.id };
+  });
+  if (result.ok) refresh("/invoices", `/jobs/${jobId}`, "/pipeline");
+  return result;
+}
+
+export async function sendInvoiceAction(id: string, input: { to: string; note?: string }) {
+  const viewer = await requireViewer();
+  const baseUrl = await appBaseUrl();
+  const result = await run(() => sendInvoice(viewer, id, { ...input, baseUrl }));
+  if (result.ok) refresh(`/invoices/${id}`, "/invoices", "/pipeline");
+  return result;
+}
+
+export async function recordPaymentAction(
+  invoiceId: string,
+  input: { amountCents: number; method: PaymentMethod; receivedAt: string; reference?: string; note?: string },
+) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await recordPayment(viewer, invoiceId, input);
+    return {};
+  });
+  if (result.ok) refresh(`/invoices/${invoiceId}`, "/invoices", "/bookkeeping", "/reports", "/pipeline");
+  return result;
+}
+
+export async function voidInvoiceAction(invoiceId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await voidInvoice(viewer, invoiceId);
+    return {};
+  });
+  if (result.ok) refresh(`/invoices/${invoiceId}`, "/invoices", "/bookkeeping", "/pipeline");
+  return result;
+}
+
+export async function updateJobAction(
+  id: string,
+  input: { status?: JobStatus; assignedTechnicianId?: string | null; internalNote?: string },
+) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await updateJob(viewer, id, input);
+    return {};
+  });
+  if (result.ok) refresh(`/jobs/${id}`, "/jobs", "/pipeline", "/schedule");
+  return result;
+}
+
+export async function createVisitAction(input: {
+  jobId: string;
+  technicianId: string;
+  date: string;
+  start: string;
+  end: string;
+  notes?: string;
+}) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await createVisit(viewer, input);
+    return {};
+  });
+  if (result.ok) refresh("/schedule", `/jobs/${input.jobId}`, "/pipeline");
+  return result;
+}
+
+export async function setVisitStatusAction(visitId: string, status: "COMPLETED" | "CANCELED", jobId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await setVisitStatus(viewer, visitId, status);
+    return {};
+  });
+  if (result.ok) refresh("/schedule", `/jobs/${jobId}`);
+  return result;
+}
+
+export async function clockInAction(jobId?: string | null) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await clockIn(viewer, jobId);
+    return {};
+  });
+  if (result.ok) refresh("/timesheets", "/dashboard");
+  return result;
+}
+
+export async function clockOutAction(notes?: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await clockOut(viewer, notes);
+    return {};
+  });
+  if (result.ok) refresh("/timesheets", "/dashboard");
+  return result;
+}
+
+export async function reviewTimeAction(id: string, decision: "APPROVED" | "REJECTED", reviewNote = "") {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await reviewTimeEntry(viewer, id, decision, reviewNote);
+    return {};
+  });
+  if (result.ok) refresh("/timesheets", "/bookkeeping", "/reports");
+  return result;
+}
+
+export async function createExpenseAction(formData: FormData) {
+  const viewer = await requireViewer();
+  const dollars = Number(formData.get("amount"));
+  const file = formData.get("receipt");
+  const result = await run(async () => {
+    await createExpense(
+      viewer,
+      {
+        amountCents: Math.round(dollars * 100),
+        category: String(formData.get("category") ?? ""),
+        vendor: String(formData.get("vendor") ?? ""),
+        description: String(formData.get("description") ?? ""),
+        spentOn: String(formData.get("spentOn") ?? ""),
+        jobId: String(formData.get("jobId") ?? "") || null,
+      },
+      file instanceof File ? file : null,
+    );
+    return {};
+  });
+  if (result.ok) refresh("/expenses", "/bookkeeping", "/reports");
+  return result;
+}
+
+export async function reviewExpenseAction(id: string, decision: "APPROVED" | "REJECTED", reviewNote = "") {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await reviewExpense(viewer, id, decision, reviewNote);
+    return {};
+  });
+  if (result.ok) refresh("/expenses", "/bookkeeping", "/reports");
+  return result;
+}
+
+export async function moveCardAction(input: {
+  kind: "request" | "estimate" | "job" | "invoice";
+  id: string;
+  column: PipelineColumnId;
+}) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await movePipelineCard(viewer, input);
+    return {};
+  });
+  if (result.ok) refresh("/pipeline", "/estimates", "/jobs", "/requests");
+  return result;
+}
+
+export async function createMemberAction(input: {
+  name: string;
+  email: string;
+  role: Role;
+  password: string;
+  phone?: string;
+  hourlyCostCents: number;
+}) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await createMember(viewer, input);
+    return {};
+  });
+  if (result.ok) refresh("/team");
+  return result;
+}
+
+export async function updateMemberAction(
+  userId: string,
+  input: { active?: boolean; role?: Role; hourlyCostCents?: number },
+) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await updateMember(viewer, userId, input);
+    return {};
+  });
+  if (result.ok) refresh("/team");
+  return result;
+}
+
+export async function updateAccountAction(input: unknown) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await updateOwnAccount(viewer, input);
+    return {};
+  });
+  if (result.ok) refresh("/account");
+  return result;
+}
+
+export async function updateSettingsAction(formData: FormData) {
+  const viewer = await requireViewer();
+  const logo = formData.get("logo");
+  const result = await run(async () => {
+    await updateSettings(
+      viewer,
+      {
+        name: String(formData.get("name") ?? ""),
+        email: String(formData.get("email") ?? ""),
+        phone: String(formData.get("phone") ?? ""),
+        website: String(formData.get("website") ?? ""),
+        addressLine: String(formData.get("addressLine") ?? ""),
+        city: String(formData.get("city") ?? ""),
+        state: String(formData.get("state") ?? ""),
+        postalCode: String(formData.get("postalCode") ?? ""),
+        brandColor: String(formData.get("brandColor") ?? ""),
+        defaultTaxPercent: Number(formData.get("defaultTaxPercent") ?? 0),
+        estimateTerms: String(formData.get("estimateTerms") ?? ""),
+        invoiceTerms: String(formData.get("invoiceTerms") ?? ""),
+      },
+      logo instanceof File ? logo : null,
+    );
+    return {};
+  });
+  if (result.ok) refresh("/settings");
+  return result;
+}
+
+export async function createTenantAction(input: unknown) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const company = await createTenant(viewer, input);
+    return { id: company.id };
+  });
+  if (result.ok) refresh("/master");
+  return result;
+}
+
+export async function setPlanAction(companyId: string, plan: Plan) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await setTenantPlan(viewer, companyId, plan);
+    return {};
+  });
+  if (result.ok) refresh("/master", `/master/companies/${companyId}`);
+  return result;
+}
+
+export async function setSubscriptionAction(companyId: string, status: SubscriptionStatus) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await setTenantSubscription(viewer, companyId, status);
+    return {};
+  });
+  if (result.ok) refresh("/master", `/master/companies/${companyId}`);
+  return result;
+}
+
+export async function setAccessAction(companyId: string, suspended: boolean) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await setTenantAccess(viewer, companyId, suspended);
+    return {};
+  });
+  if (result.ok) refresh("/master", `/master/companies/${companyId}`);
+  return result;
+}
+
+export async function publicDecisionAction(
+  token: string,
+  decision: "APPROVED" | "DECLINED",
+  name: string,
+  note: string,
+) {
+  const result = await run(async () => {
+    await decideEstimateByToken(token, decision, name, note);
+    return {};
+  });
+  if (result.ok) refresh(`/p/e/${token}`);
+  return result;
+}
+
+export async function publicPayAction(token: string, amountCents: number, payerName: string) {
+  const baseUrl = await appBaseUrl();
+  try {
+    const paid = await payInvoiceByToken(token, { amountCents, payerName, baseUrl });
+    if (paid.url) redirect(paid.url);
+    refresh(`/p/i/${token}`);
+    return { ok: true as const, mode: paid.mode };
+  } catch (error) {
+    const known = asActionError(error);
+    if (known) return known;
+    throw error;
+  }
+}
+
+export async function rememberCheckoutAction(token: string, sessionId: string) {
+  await confirmCheckout(token, sessionId);
+  refresh(`/p/i/${token}`);
+}

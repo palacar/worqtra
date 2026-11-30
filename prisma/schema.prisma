@@ -1,0 +1,533 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  MASTER
+  ADMIN
+  MANAGER
+  TECHNICIAN
+}
+
+enum CompanyStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum Plan {
+  STARTER
+  PRO
+  TEAM
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+}
+
+enum BillingMode {
+  STUB
+  STRIPE
+}
+
+enum RequestStatus {
+  NEW
+  ASSESSED
+  QUOTED
+  CLOSED
+  LOST
+}
+
+enum EstimateStatus {
+  DRAFT
+  SENT
+  VIEWED
+  APPROVED
+  DECLINED
+  CONVERTED
+}
+
+enum JobStatus {
+  UNSCHEDULED
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELED
+}
+
+enum VisitStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  VIEWED
+  PARTIAL
+  PAID
+  VOID
+}
+
+enum DiscountType {
+  NONE
+  PERCENT
+  FIXED
+}
+
+enum PaymentMethod {
+  CASH
+  CHECK
+  CARD
+  ACH
+  OTHER
+}
+
+enum TimeStatus {
+  OPEN
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum ExpenseStatus {
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum EmailStatus {
+  STUBBED
+  SENT
+  FAILED
+}
+
+model Company {
+  id                   String             @id @default(cuid())
+  name                 String
+  slug                 String             @unique
+  email                String
+  phone                String             @default("")
+  website              String             @default("")
+  addressLine          String             @default("")
+  city                 String             @default("")
+  state                String             @default("")
+  postalCode           String             @default("")
+  brandColor           String             @default("#9a3412")
+  logoPath             String?
+  defaultTaxPercent    Decimal            @default(0) @db.Decimal(6, 3)
+  estimateTerms        String             @default("")
+  invoiceTerms         String             @default("")
+  status               CompanyStatus      @default(ACTIVE)
+  plan                 Plan               @default(STARTER)
+  subscriptionStatus   SubscriptionStatus @default(TRIALING)
+  billingMode          BillingMode        @default(STUB)
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  currentPeriodEnd     DateTime?
+  estimateSeq          Int                @default(1000)
+  invoiceSeq           Int                @default(1000)
+  jobSeq               Int                @default(1000)
+  requestSeq           Int                @default(1000)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  users         User[]
+  clients       Client[]
+  properties    Property[]
+  requests      Request[]
+  estimates     Estimate[]
+  jobs          Job[]
+  visits        Visit[]
+  invoices      Invoice[]
+  payments      Payment[]
+  timeEntries   TimeEntry[]
+  expenses      Expense[]
+  messages      Message[]
+  billingEvents BillingEvent[]
+}
+
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  passwordHash    String
+  name            String
+  phone           String   @default("")
+  role            Role
+  companyId       String?
+  active          Boolean  @default(true)
+  hourlyCostCents Int      @default(0)
+  color           String   @default("#9a3412")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  company           Company?    @relation(fields: [companyId], references: [id])
+  assignedJobs      Job[]       @relation("JobAssignee")
+  jobsCreated       Job[]       @relation("JobCreator")
+  visits            Visit[]
+  timeEntries       TimeEntry[] @relation("TimeUser")
+  timeApprovals     TimeEntry[] @relation("TimeApprover")
+  expenses          Expense[]   @relation("ExpenseUser")
+  expenseApprovals  Expense[]   @relation("ExpenseApprover")
+  estimatesCreated  Estimate[]  @relation("EstimateAuthor")
+  invoicesCreated   Invoice[]   @relation("InvoiceAuthor")
+  paymentsRecorded  Payment[]
+  requestsCreated   Request[]   @relation("RequestAuthor")
+
+  @@index([companyId])
+}
+
+model Client {
+  id        String   @id @default(cuid())
+  companyId String
+  name      String
+  email     String   @default("")
+  phone     String   @default("")
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company    @relation(fields: [companyId], references: [id])
+  properties Property[]
+  requests  Request[]
+  estimates Estimate[]
+  jobs      Job[]
+  invoices  Invoice[]
+
+  @@index([companyId])
+}
+
+model Property {
+  id         String   @id @default(cuid())
+  companyId  String
+  clientId   String
+  label      String   @default("Service address")
+  line1      String
+  line2      String   @default("")
+  city       String
+  state      String
+  postalCode String
+  notes      String   @default("")
+  createdAt  DateTime @default(now())
+
+  company   Company    @relation(fields: [companyId], references: [id])
+  client    Client     @relation(fields: [clientId], references: [id])
+  requests  Request[]
+  estimates Estimate[]
+  jobs      Job[]
+  invoices  Invoice[]
+
+  @@index([companyId])
+  @@index([clientId])
+}
+
+model Request {
+  id            String        @id @default(cuid())
+  companyId     String
+  clientId      String
+  propertyId    String?
+  number        String
+  title         String
+  description   String        @default("")
+  status        RequestStatus @default(NEW)
+  preferredDate DateTime?
+  createdById   String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  company   Company    @relation(fields: [companyId], references: [id])
+  client    Client     @relation(fields: [clientId], references: [id])
+  property  Property?  @relation(fields: [propertyId], references: [id])
+  createdBy User       @relation("RequestAuthor", fields: [createdById], references: [id])
+  estimates Estimate[]
+  jobs      Job[]
+
+  @@unique([companyId, number])
+  @@index([companyId, status])
+}
+
+model Estimate {
+  id              String         @id @default(cuid())
+  companyId       String
+  clientId        String
+  propertyId      String?
+  requestId       String?
+  number          String
+  title           String
+  status          EstimateStatus @default(DRAFT)
+  issueDate       DateTime
+  expiryDate      DateTime?
+  taxPercent      Decimal        @default(0) @db.Decimal(6, 3)
+  discountType    DiscountType   @default(NONE)
+  discountPercent Decimal        @default(0) @db.Decimal(6, 3)
+  discountCents   Int            @default(0)
+  notes           String         @default("")
+  terms           String         @default("")
+  internalNote    String         @default("")
+  publicToken     String         @unique
+  subtotalCents   Int
+  taxCents        Int
+  totalCents      Int
+  sentAt          DateTime?
+  viewedAt        DateTime?
+  approvedAt      DateTime?
+  declinedAt      DateTime?
+  decisionName    String?
+  decisionNote    String?
+  createdById     String
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  company   Company        @relation(fields: [companyId], references: [id])
+  client    Client         @relation(fields: [clientId], references: [id])
+  property  Property?      @relation(fields: [propertyId], references: [id])
+  request   Request?       @relation(fields: [requestId], references: [id])
+  createdBy User           @relation("EstimateAuthor", fields: [createdById], references: [id])
+  lines     EstimateLine[]
+  job       Job?
+  invoices  Invoice[]
+
+  @@unique([companyId, number])
+  @@index([companyId, status])
+  @@index([clientId])
+}
+
+model EstimateLine {
+  id             String  @id @default(cuid())
+  estimateId     String
+  description    String
+  quantity       Decimal @db.Decimal(10, 2)
+  unitPriceCents Int
+  taxable        Boolean @default(true)
+  sortOrder      Int
+
+  estimate Estimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+
+  @@index([estimateId])
+}
+
+model Job {
+  id                   String    @id @default(cuid())
+  companyId            String
+  clientId             String
+  propertyId           String?
+  requestId            String?
+  estimateId           String?   @unique
+  number               String
+  title                String
+  description          String    @default("")
+  status               JobStatus @default(UNSCHEDULED)
+  assignedTechnicianId String?
+  internalNote         String    @default("")
+  createdById          String
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  company            Company     @relation(fields: [companyId], references: [id])
+  client             Client      @relation(fields: [clientId], references: [id])
+  property           Property?   @relation(fields: [propertyId], references: [id])
+  request            Request?    @relation(fields: [requestId], references: [id])
+  estimate           Estimate?   @relation(fields: [estimateId], references: [id])
+  assignedTechnician User?       @relation("JobAssignee", fields: [assignedTechnicianId], references: [id])
+  createdBy          User        @relation("JobCreator", fields: [createdById], references: [id])
+  visits             Visit[]
+  invoices           Invoice[]
+  timeEntries        TimeEntry[]
+  expenses           Expense[]
+
+  @@unique([companyId, number])
+  @@index([companyId, status])
+  @@index([assignedTechnicianId])
+}
+
+model Visit {
+  id           String      @id @default(cuid())
+  companyId    String
+  jobId        String
+  technicianId String
+  startsAt     DateTime
+  endsAt       DateTime
+  notes        String      @default("")
+  status       VisitStatus @default(SCHEDULED)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  company    Company @relation(fields: [companyId], references: [id])
+  job        Job     @relation(fields: [jobId], references: [id])
+  technician User    @relation(fields: [technicianId], references: [id])
+
+  @@index([companyId, startsAt])
+  @@index([technicianId, startsAt])
+  @@index([jobId])
+}
+
+model Invoice {
+  id              String        @id @default(cuid())
+  companyId       String
+  clientId        String
+  propertyId      String?
+  jobId           String?
+  estimateId      String?
+  number          String
+  title           String
+  status          InvoiceStatus @default(DRAFT)
+  issueDate       DateTime
+  dueDate         DateTime
+  taxPercent      Decimal       @default(0) @db.Decimal(6, 3)
+  discountType    DiscountType  @default(NONE)
+  discountPercent Decimal       @default(0) @db.Decimal(6, 3)
+  discountCents   Int           @default(0)
+  notes           String        @default("")
+  terms           String        @default("")
+  internalNote    String        @default("")
+  publicToken     String        @unique
+  subtotalCents   Int
+  discountTotalCents Int        @default(0)
+  taxCents        Int
+  totalCents      Int
+  amountPaidCents Int           @default(0)
+  balanceCents    Int
+  sentAt          DateTime?
+  viewedAt        DateTime?
+  createdById     String
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  company   Company       @relation(fields: [companyId], references: [id])
+  client    Client        @relation(fields: [clientId], references: [id])
+  property  Property?     @relation(fields: [propertyId], references: [id])
+  job       Job?          @relation(fields: [jobId], references: [id])
+  estimate  Estimate?     @relation(fields: [estimateId], references: [id])
+  createdBy User          @relation("InvoiceAuthor", fields: [createdById], references: [id])
+  lines     InvoiceLine[]
+  payments  Payment[]
+
+  @@unique([companyId, number])
+  @@index([companyId, status])
+  @@index([clientId])
+  @@index([jobId])
+}
+
+model InvoiceLine {
+  id             String  @id @default(cuid())
+  invoiceId      String
+  description    String
+  quantity       Decimal @db.Decimal(10, 2)
+  unitPriceCents Int
+  taxable        Boolean @default(true)
+  sortOrder      Int
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+}
+
+model Payment {
+  id           String        @id @default(cuid())
+  companyId    String
+  invoiceId    String
+  amountCents  Int
+  method       PaymentMethod
+  reference    String        @default("")
+  note         String        @default("")
+  receivedAt   DateTime
+  recordedById String?
+  source       String        @default("MANUAL")
+  createdAt    DateTime      @default(now())
+
+  company    Company @relation(fields: [companyId], references: [id])
+  invoice    Invoice @relation(fields: [invoiceId], references: [id])
+  recordedBy User?   @relation(fields: [recordedById], references: [id])
+
+  @@index([companyId, receivedAt])
+  @@index([invoiceId])
+  @@index([reference])
+}
+
+model TimeEntry {
+  id           String     @id @default(cuid())
+  companyId    String
+  userId       String
+  jobId        String?
+  clockIn      DateTime
+  clockOut     DateTime?
+  notes        String     @default("")
+  status       TimeStatus @default(OPEN)
+  reviewNote   String     @default("")
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  company    Company @relation(fields: [companyId], references: [id])
+  user       User    @relation("TimeUser", fields: [userId], references: [id])
+  job        Job?    @relation(fields: [jobId], references: [id])
+  approvedBy User?   @relation("TimeApprover", fields: [approvedById], references: [id])
+
+  @@index([companyId, clockIn])
+  @@index([userId, status])
+}
+
+model Expense {
+  id           String        @id @default(cuid())
+  companyId    String
+  userId       String
+  jobId        String?
+  amountCents  Int
+  category     String
+  vendor       String
+  description  String        @default("")
+  spentOn      DateTime
+  receiptPath  String?
+  receiptName  String?
+  status       ExpenseStatus @default(SUBMITTED)
+  reviewNote   String        @default("")
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  company    Company @relation(fields: [companyId], references: [id])
+  user       User    @relation("ExpenseUser", fields: [userId], references: [id])
+  job        Job?    @relation(fields: [jobId], references: [id])
+  approvedBy User?   @relation("ExpenseApprover", fields: [approvedById], references: [id])
+
+  @@index([companyId, spentOn])
+  @@index([userId, status])
+}
+
+model Message {
+  id          String      @id @default(cuid())
+  companyId   String
+  kind        String
+  documentId  String
+  toEmail     String
+  subject     String
+  status      EmailStatus
+  error       String?
+  createdAt   DateTime    @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, documentId])
+}
+
+model BillingEvent {
+  id        String   @id @default(cuid())
+  companyId String
+  message   String
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, createdAt])
+}

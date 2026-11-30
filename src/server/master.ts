@@ -1,0 +1,174 @@
+import { hash } from "bcryptjs";
+import { z } from "zod";
+import type { Plan, SubscriptionStatus } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { addDateKey, dateKeyToNoonUtc, todayKey } from "@/lib/dates";
+import { AuthError, assertCan, type Viewer } from "@/lib/guards";
+import { monthlyCents, type PlanId } from "@/lib/plans";
+import { activateStripeSubscription, mapStripeStatus, stripeConfigured } from "@/lib/stripe";
+import { slugify } from "@/lib/utils";
+
+function assertMaster(viewer: Viewer) {
+  assertCan(viewer, "tenants.manage");
+  if (viewer.role !== "MASTER") throw new AuthError("Only the platform master can do that.");
+}
+
+export async function listTenants(viewer: Viewer) {
+  assertMaster(viewer);
+  const companies = await prisma.company.findMany({
+    include: {
+      users: { where: { active: true }, select: { id: true } },
+      billingEvents: { orderBy: { createdAt: "desc" }, take: 1 },
+    },
+    orderBy: { name: "asc" },
+  });
+  return companies.map((company) => ({
+    id: company.id,
+    name: company.name,
+    slug: company.slug,
+    email: company.email,
+    status: company.status,
+    plan: company.plan,
+    subscriptionStatus: company.subscriptionStatus,
+    billingMode: company.billingMode,
+    currentPeriodEnd: company.currentPeriodEnd,
+    activeUsers: company.users.length,
+    monthlyCents: monthlyCents(company.plan, company.users.length),
+    latestEvent: company.billingEvents[0]?.message ?? "",
+  }));
+}
+
+export async function getTenant(viewer: Viewer, id: string) {
+  assertMaster(viewer);
+  const company = await prisma.company.findUnique({
+    where: { id },
+    include: {
+      users: { select: { id: true, name: true, email: true, role: true, active: true }, orderBy: { name: "asc" } },
+      billingEvents: { orderBy: { createdAt: "desc" }, take: 20 },
+    },
+  });
+  if (!company) return null;
+  const activeUsers = company.users.filter((user) => user.active).length;
+  return { ...company, activeUsers, monthlyCents: monthlyCents(company.plan, activeUsers), stripeConfigured: stripeConfigured() };
+}
+
+const createSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  email: z.string().trim().email(),
+  plan: z.enum(["STARTER", "PRO", "TEAM"]),
+  adminName: z.string().trim().min(1).max(120),
+  adminEmail: z.string().trim().email(),
+  adminPassword: z.string().min(8),
+  phone: z.string().max(40).optional().default(""),
+  city: z.string().max(80).optional().default(""),
+  state: z.string().max(40).optional().default(""),
+});
+
+export async function createTenant(viewer: Viewer, input: unknown) {
+  assertMaster(viewer);
+  const data = createSchema.parse(input);
+  let slug = slugify(data.name);
+  const clash = await prisma.company.findUnique({ where: { slug } });
+  if (clash) slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
+  const periodEnd = dateKeyToNoonUtc(addDateKey(todayKey(), 14));
+  const company = await prisma.company.create({
+    data: {
+      name: data.name,
+      slug,
+      email: data.email.toLowerCase(),
+      phone: data.phone || "",
+      city: data.city || "",
+      state: data.state || "",
+      plan: data.plan,
+      subscriptionStatus: "TRIALING",
+      billingMode: "STUB",
+      currentPeriodEnd: periodEnd,
+      estimateTerms: "This estimate is valid for 30 days. Work is scheduled after approval.",
+      invoiceTerms: "Payment is due within 14 days of the invoice date.",
+    },
+  });
+  await prisma.user.create({
+    data: {
+      companyId: company.id,
+      name: data.adminName,
+      email: data.adminEmail.toLowerCase(),
+      passwordHash: await hash(data.adminPassword, 10),
+      role: "ADMIN",
+    },
+  });
+  await prisma.billingEvent.create({
+    data: {
+      companyId: company.id,
+      message: `Opened on the ${data.plan} plan. Trial through ${periodEnd.toISOString().slice(0, 10)}. No Stripe charge in stub mode.`,
+    },
+  });
+  return company;
+}
+
+async function logEvent(companyId: string, message: string) {
+  await prisma.billingEvent.create({ data: { companyId, message } });
+}
+
+export async function setTenantPlan(viewer: Viewer, companyId: string, plan: Plan) {
+  assertMaster(viewer);
+  const company = await prisma.company.findUnique({ where: { id: companyId } });
+  if (!company) throw new AuthError("Company not found.");
+  await prisma.company.update({ where: { id: companyId }, data: { plan } });
+  await logEvent(companyId, `Plan set to ${plan}. ${company.billingMode === "STRIPE" ? "Activate to sync Stripe." : "Stub mode, nothing was charged."}`);
+}
+
+export async function setTenantSubscription(viewer: Viewer, companyId: string, status: SubscriptionStatus) {
+  assertMaster(viewer);
+  const company = await prisma.company.findUnique({
+    where: { id: companyId },
+    include: { users: { where: { active: true }, select: { id: true } } },
+  });
+  if (!company) throw new AuthError("Company not found.");
+  if (status === "ACTIVE" && stripeConfigured()) {
+    const stripeResult = await activateStripeSubscription({
+      companyId: company.id,
+      name: company.name,
+      email: company.email,
+      plan: company.plan as PlanId,
+      activeUsers: company.users.length,
+      stripeCustomerId: company.stripeCustomerId,
+      stripeSubscriptionId: company.stripeSubscriptionId,
+    });
+    if (stripeResult.mode === "stripe") {
+      await prisma.company.update({
+        where: { id: companyId },
+        data: {
+          billingMode: "STRIPE",
+          stripeCustomerId: stripeResult.customerId,
+          stripeSubscriptionId: stripeResult.subscriptionId,
+          subscriptionStatus: mapStripeStatus(stripeResult.status),
+          currentPeriodEnd: stripeResult.periodEnd,
+        },
+      });
+      await logEvent(companyId, `Stripe subscription ${stripeResult.subscriptionId} is ${stripeResult.status}.`);
+      return;
+    }
+  }
+  const periodEnd = status === "ACTIVE" || status === "TRIALING" ? dateKeyToNoonUtc(addDateKey(todayKey(), status === "TRIALING" ? 14 : 30)) : company.currentPeriodEnd;
+  await prisma.company.update({
+    where: { id: companyId },
+    data: { subscriptionStatus: status, billingMode: stripeConfigured() ? company.billingMode : "STUB", currentPeriodEnd: periodEnd },
+  });
+  await logEvent(
+    companyId,
+    status === "ACTIVE"
+      ? `Marked active in stub mode. Monthly amount follows ${company.plan} for ${company.users.length} active users. No card was charged.`
+      : `Subscription marked ${status}.`,
+  );
+}
+
+export async function setTenantAccess(viewer: Viewer, companyId: string, suspended: boolean) {
+  assertMaster(viewer);
+  const company = await prisma.company.findUnique({ where: { id: companyId } });
+  if (!company) throw new AuthError("Company not found.");
+  await prisma.company.update({
+    where: { id: companyId },
+    data: { status: suspended ? "SUSPENDED" : "ACTIVE" },
+  });
+  await logEvent(companyId, suspended ? "Workspace suspended. Users can sign in but cannot make changes." : "Workspace reinstated.");
+}

@@ -1,0 +1,143 @@
+import type { JobStatus } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { jobProfit, lineAmountCents } from "@/lib/billing-math";
+import { hoursBetween, laborCents } from "@/lib/format";
+import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
+import { can } from "@/lib/permissions";
+import { nextNumber } from "@/server/numbers";
+import { requireActiveCompany, technicianSeesJob } from "@/server/scope";
+
+const jobInclude = {
+  client: true,
+  property: true,
+  estimate: { include: { lines: true } },
+  invoices: { include: { payments: true } },
+  visits: { include: { technician: true }, orderBy: { startsAt: "asc" as const } },
+  timeEntries: { include: { user: true } },
+  expenses: true,
+  request: true,
+  assignedTechnician: true,
+};
+
+export async function listJobs(viewer: Viewer) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "jobs.view");
+  const jobs = await prisma.job.findMany({
+    where: { companyId },
+    include: {
+      client: true,
+      property: true,
+      assignedTechnician: true,
+      visits: { where: { status: { not: "CANCELED" } }, orderBy: { startsAt: "asc" } },
+      timeEntries: { select: { userId: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  if (viewer.role !== "TECHNICIAN") return jobs;
+  return jobs.filter((job) => technicianSeesJob(job, viewer.userId));
+}
+
+export async function getJob(viewer: Viewer, id: string) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "jobs.view");
+  const job = await prisma.job.findFirst({ where: { id, companyId }, include: jobInclude });
+  if (!job) return null;
+  if (viewer.role === "TECHNICIAN" && !technicianSeesJob(job, viewer.userId)) return null;
+  return job;
+}
+
+export async function createJobFromEstimate(viewer: Viewer, estimateId: string) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "jobs.write");
+  await requireActiveCompany(companyId);
+  const estimate = await prisma.estimate.findFirst({ where: { id: estimateId, companyId }, include: { job: true } });
+  if (!estimate) throw new AuthError("That estimate is not in your company.");
+  if (estimate.job) return estimate.job;
+  if (estimate.status !== "APPROVED" && estimate.status !== "CONVERTED") {
+    throw new AuthError("Approve the estimate before creating a job.");
+  }
+  const job = await prisma.job.create({
+    data: {
+      companyId,
+      clientId: estimate.clientId,
+      propertyId: estimate.propertyId,
+      requestId: estimate.requestId,
+      estimateId: estimate.id,
+      number: await nextNumber(companyId, "job"),
+      title: estimate.title,
+      description: estimate.notes,
+      status: "UNSCHEDULED",
+      createdById: viewer.userId,
+    },
+  });
+  await prisma.estimate.update({ where: { id: estimate.id }, data: { status: "CONVERTED" } });
+  if (estimate.requestId) {
+    await prisma.request.updateMany({
+      where: { id: estimate.requestId, companyId, status: { notIn: ["LOST", "CLOSED"] } },
+      data: { status: "QUOTED" },
+    });
+  }
+  return job;
+}
+
+export async function updateJob(
+  viewer: Viewer,
+  id: string,
+  input: { status?: JobStatus; assignedTechnicianId?: string | null; internalNote?: string; description?: string },
+) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "jobs.write");
+  await requireActiveCompany(companyId);
+  const job = await prisma.job.findFirst({ where: { id, companyId } });
+  if (!job) throw new AuthError("That job is not in your company.");
+  if (input.assignedTechnicianId) {
+    const tech = await prisma.user.findFirst({
+      where: { id: input.assignedTechnicianId, companyId, active: true, role: { in: ["TECHNICIAN", "MANAGER", "ADMIN"] } },
+    });
+    if (!tech) throw new AuthError("Choose a person in this company.");
+  }
+  return prisma.job.update({
+    where: { id },
+    data: {
+      ...(input.status ? { status: input.status } : {}),
+      ...(input.assignedTechnicianId !== undefined ? { assignedTechnicianId: input.assignedTechnicianId } : {}),
+      ...(input.internalNote !== undefined ? { internalNote: input.internalNote } : {}),
+      ...(input.description !== undefined ? { description: input.description } : {}),
+    },
+  });
+}
+
+export async function jobFinancials(viewer: Viewer, jobId: string) {
+  if (!can(viewer.role, "books.view")) return null;
+  const companyId = assertCompany(viewer);
+  const job = await prisma.job.findFirst({
+    where: { id: jobId, companyId },
+    include: {
+      invoices: true,
+      expenses: true,
+      timeEntries: { include: { user: true } },
+      estimate: { include: { lines: true } },
+    },
+  });
+  if (!job) return null;
+  const invoicedCents = job.invoices
+    .filter((invoice) => invoice.status !== "VOID")
+    .reduce((sum, invoice) => sum + invoice.totalCents, 0);
+  const collectedCents = job.invoices
+    .filter((invoice) => invoice.status !== "VOID")
+    .reduce((sum, invoice) => sum + invoice.amountPaidCents, 0);
+  const expenseCents = job.expenses
+    .filter((expense) => expense.status === "APPROVED")
+    .reduce((sum, expense) => sum + expense.amountCents, 0);
+  const labor = job.timeEntries
+    .filter((entry) => entry.status === "APPROVED" && entry.clockOut)
+    .reduce((sum, entry) => sum + laborCents(hoursBetween(entry.clockIn, entry.clockOut!), entry.user.hourlyCostCents), 0);
+  const profit = jobProfit({ invoicedCents, laborCents: labor, expenseCents });
+  const estimatedCents = job.estimate
+    ? job.estimate.lines.reduce(
+        (sum, line) => sum + lineAmountCents({ quantity: Number(line.quantity), unitPriceCents: line.unitPriceCents }),
+        0,
+      )
+    : null;
+  return { invoicedCents, collectedCents, expenseCents, laborCents: labor, estimatedCents, ...profit };
+}

@@ -1,0 +1,58 @@
+import { prisma } from "@/lib/db";
+import { AuthError, assertCompany, type Viewer } from "@/lib/guards";
+
+export async function requireActiveCompany(companyId: string) {
+  const company = await prisma.company.findUnique({ where: { id: companyId } });
+  if (!company) throw new AuthError("Company not found.");
+  if (company.status !== "ACTIVE") {
+    throw new AuthError("This company is suspended. Fieldline has to reinstate the workspace before anything can change.");
+  }
+  return company;
+}
+
+export async function requireClient(companyId: string, clientId: string) {
+  const client = await prisma.client.findFirst({ where: { id: clientId, companyId } });
+  if (!client) throw new AuthError("That client is not in your company.");
+  return client;
+}
+
+export async function requireProperty(companyId: string, clientId: string, propertyId: string | null) {
+  if (!propertyId) return null;
+  const property = await prisma.property.findFirst({ where: { id: propertyId, companyId, clientId } });
+  if (!property) throw new AuthError("That property does not belong to this client.");
+  return property;
+}
+
+export function technicianSeesJob(
+  job: {
+    assignedTechnicianId: string | null;
+    visits: { technicianId: string }[];
+    timeEntries?: { userId: string }[];
+  },
+  userId: string,
+) {
+  if (job.assignedTechnicianId === userId) return true;
+  if (job.visits.some((visit) => visit.technicianId === userId)) return true;
+  if (job.timeEntries?.some((entry) => entry.userId === userId)) return true;
+  return false;
+}
+
+export async function requireJob(viewer: Viewer, jobId: string) {
+  const companyId = assertCompany(viewer);
+  const job = await prisma.job.findFirst({
+    where: { id: jobId, companyId },
+    include: {
+      visits: { select: { technicianId: true } },
+      timeEntries: { select: { userId: true } },
+    },
+  });
+  if (!job) throw new AuthError("That job is not in your company.");
+  if (viewer.role === "TECHNICIAN" && !technicianSeesJob(job, viewer.userId)) {
+    throw new AuthError("That job is not assigned to you.");
+  }
+  return job;
+}
+
+export function decimalToNumber(value: { toString(): string } | number) {
+  return Number(value);
+}

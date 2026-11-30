@@ -1,0 +1,69 @@
+import nodemailer from "nodemailer";
+
+export function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (char) => {
+    const map: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+    return map[char] ?? char;
+  });
+}
+
+export function smtpConfigured() {
+  return Boolean(process.env.SMTP_HOST);
+}
+
+export async function deliverEmail(input: { to: string; subject: string; html: string; text: string }) {
+  const from = process.env.SMTP_FROM || "Fieldline <estimates@fieldline.test>";
+  if (!process.env.SMTP_HOST) {
+    return { status: "STUBBED" as const, error: null as string | null };
+  }
+  try {
+    const transport = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT || 587),
+      secure: process.env.SMTP_SECURE === "true",
+      auth: process.env.SMTP_USER
+        ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD || "" }
+        : undefined,
+    });
+    await transport.sendMail({
+      from,
+      to: input.to,
+      subject: input.subject,
+      html: input.html,
+      text: input.text,
+    });
+    return { status: "SENT" as const, error: null };
+  } catch (error) {
+    return {
+      status: "FAILED" as const,
+      error: error instanceof Error ? error.message : "Email could not be sent.",
+    };
+  }
+}
+
+export function documentEmail(input: {
+  company: string;
+  docLabel: string;
+  number: string;
+  total: string;
+  link: string;
+  note?: string;
+}) {
+  const note = input.note?.trim()
+    ? `<p style="margin:16px 0;color:#444">${escapeHtml(input.note.trim())}</p>`
+    : "";
+  const html = `<div style="font-family:Georgia,serif;color:#1c1915;line-height:1.5">
+    <p>${escapeHtml(input.company)} sent you ${escapeHtml(input.docLabel)} <strong>${escapeHtml(input.number)}</strong> for ${escapeHtml(input.total)}.</p>
+    ${note}
+    <p><a href="${escapeHtml(input.link)}" style="display:inline-block;background:#9a3412;color:#fffaf5;text-decoration:none;padding:10px 16px;border-radius:8px">Open ${escapeHtml(input.docLabel)}</a></p>
+    <p style="font-size:13px;color:#666">Or copy this link:<br>${escapeHtml(input.link)}</p>
+  </div>`;
+  const text = `${input.company} sent you ${input.docLabel} ${input.number} for ${input.total}.\n${input.note?.trim() ? `${input.note.trim()}\n` : ""}\n${input.link}`;
+  return { html, text };
+}

@@ -1,0 +1,54 @@
+export type NavIcon =
+  | "dashboard"
+  | "pipeline"
+  | "schedule"
+  | "clients"
+  | "requests"
+  | "estimates"
+  | "jobs"
+  | "invoices"
+  | "time"
+  | "expenses"
+  | "books"
+  | "reports"
+  | "team"
+  | "settings"
+  | "companies";
+
+export type NavItem = { href: string; label: string; icon: NavIcon; primary?: boolean };
+
+export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN"): NavItem[] {
+  if (role === "MASTER") {
+    return [{ href: "/master", label: "Companies", icon: "companies", primary: true }];
+  }
+  if (role === "TECHNICIAN") {
+    return [
+      { href: "/dashboard", label: "Today", icon: "dashboard", primary: true },
+      { href: "/schedule", label: "Schedule", icon: "schedule", primary: true },
+      { href: "/jobs", label: "Jobs", icon: "jobs", primary: true },
+      { href: "/timesheets", label: "Time", icon: "time", primary: true },
+      { href: "/expenses", label: "Expenses", icon: "expenses" },
+    ];
+  }
+  const items: NavItem[] = [
+    { href: "/dashboard", label: "Dashboard", icon: "dashboard", primary: true },
+    { href: "/pipeline", label: "Pipeline", icon: "pipeline", primary: true },
+    { href: "/schedule", label: "Schedule", icon: "schedule", primary: true },
+    { href: "/estimates", label: "Estimates", icon: "estimates", primary: true },
+    { href: "/invoices", label: "Invoices", icon: "invoices" },
+    { href: "/clients", label: "Clients", icon: "clients" },
+    { href: "/requests", label: "Requests", icon: "requests" },
+    { href: "/jobs", label: "Jobs", icon: "jobs" },
+    { href: "/timesheets", label: "Timesheets", icon: "time" },
+    { href: "/expenses", label: "Expenses", icon: "expenses" },
+    { href: "/bookkeeping", label: "Books", icon: "books" },
+    { href: "/reports", label: "Reports", icon: "reports" },
+  ];
+  if (role === "ADMIN") {
+    items.push(
+      { href: "/team", label: "Team", icon: "team" },
+      { href: "/settings", label: "Settings", icon: "settings" },
+    );
+  }
+  return items;
+}

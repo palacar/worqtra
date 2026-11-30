@@ -1,0 +1,66 @@
+import { notFound } from "next/navigation";
+import { DocumentPaper } from "@/components/document-paper";
+import { PublicDecision } from "@/components/public-forms";
+import { estimateDisplayStatus } from "@/lib/billing-math";
+import { formatWhen } from "@/lib/dates";
+import { onBrandText } from "@/lib/format";
+import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import { readUploadDataUrl } from "@/lib/storage";
+import { markEstimateViewed } from "@/server/estimates";
+
+export const metadata = { title: "Estimate" };
+
+export default async function PublicEstimatePage({ params }: { params: Promise<{ token: string }> }) {
+  const estimate = await markEstimateViewed((await params).token);
+  if (!estimate) notFound();
+  const status = estimateDisplayStatus(estimate);
+  const discount = Math.max(0, estimate.subtotalCents - (estimate.totalCents - estimate.taxCents));
+  const decided = estimate.status === "APPROVED" || estimate.status === "DECLINED" || estimate.status === "CONVERTED";
+  return (
+    <main className="mx-auto min-h-screen max-w-3xl px-4 py-8">
+      <header className="mb-6 rounded-2xl px-5 py-4" style={{ background: estimate.company.brandColor, color: onBrandText(estimate.company.brandColor) }}>
+        <p className="text-xs uppercase tracking-[0.16em] opacity-80">Estimate from</p>
+        <h1 className="font-serif text-3xl">{estimate.company.name}</h1>
+      </header>
+      <DocumentPaper
+        brandColor={estimate.company.brandColor}
+        logoUrl={readUploadDataUrl(estimate.company.logoPath)}
+        companyName={estimate.company.name}
+        companyLines={companyLines(estimate.company)}
+        docType="Estimate"
+        number={estimate.number}
+        status={status}
+        title={estimate.title}
+        billTo={clientLines(estimate.client)}
+        site={propertyLines(estimate.property)}
+        meta={[
+          { label: "Issued", value: formatWhen(estimate.issueDate) },
+          { label: "Valid through", value: estimate.expiryDate ? formatWhen(estimate.expiryDate) : "—" },
+        ]}
+        lines={estimate.lines.map((line) => ({ description: line.description, quantity: Number(line.quantity), unitPriceCents: line.unitPriceCents, taxable: line.taxable }))}
+        subtotalCents={estimate.subtotalCents}
+        discountCents={discount}
+        taxCents={estimate.taxCents}
+        taxPercent={Number(estimate.taxPercent)}
+        totalCents={estimate.totalCents}
+        notes={estimate.notes}
+        terms={estimate.terms}
+      />
+      <section className="no-print mt-6 rounded-2xl border border-line bg-paper p-5">
+        {decided ? (
+          <p className="text-sm">
+            This estimate is {status === "CONVERTED" ? "approved and scheduled into a job" : status.toLowerCase()}
+            {estimate.decisionName ? ` by ${estimate.decisionName}` : ""}.
+            {estimate.decisionNote ? ` ${estimate.decisionNote}` : ""}
+          </p>
+        ) : (
+          <PublicDecision token={estimate.publicToken} expired={status === "EXPIRED"} />
+        )}
+        <a className="mt-4 inline-block text-sm text-copper" href={`/api/p/estimates/${estimate.publicToken}/pdf`}>
+          Download PDF
+        </a>
+      </section>
+      <p className="no-print mt-6 text-center text-xs text-stone-400">Powered by Fieldline</p>
+    </main>
+  );
+}

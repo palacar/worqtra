@@ -1,0 +1,70 @@
+import Link from "next/link";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
+import { money } from "@/lib/format";
+import { listTenants } from "@/server/master";
+import { requireViewer } from "@/server/viewer";
+
+export const metadata = { title: "Companies" };
+
+export default async function MasterPage() {
+  const viewer = await requireViewer();
+  const tenants = await listTenants(viewer);
+  const mrr = tenants.filter((tenant) => tenant.subscriptionStatus === "ACTIVE" || tenant.subscriptionStatus === "TRIALING").reduce((sum, tenant) => sum + (tenant.subscriptionStatus === "ACTIVE" ? tenant.monthlyCents : 0), 0);
+  const pastDue = tenants.filter((tenant) => tenant.subscriptionStatus === "PAST_DUE").length;
+  return (
+    <div>
+      <PageHeader eyebrow="Platform" title="Companies" description="Each company is a tenant. Operational data stays inside the company. This screen is subscription status only." action={{ href: "/master/companies/new", label: "New company" }} />
+      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-line bg-paper p-4">
+          <p className="text-xs uppercase tracking-wide text-stone-500">Companies</p>
+          <p className="font-serif text-3xl">{tenants.length}</p>
+        </div>
+        <div className="rounded-2xl border border-line bg-paper p-4">
+          <p className="text-xs uppercase tracking-wide text-stone-500">Active MRR</p>
+          <p className="font-serif text-3xl">{money(mrr)}</p>
+        </div>
+        <div className="rounded-2xl border border-line bg-paper p-4">
+          <p className="text-xs uppercase tracking-wide text-stone-500">Past due</p>
+          <p className="font-serif text-3xl">{pastDue}</p>
+        </div>
+      </div>
+      <div className="overflow-x-auto rounded-2xl border border-line bg-paper">
+        <table className="w-full min-w-[760px] text-sm">
+          <thead className="text-left text-xs uppercase tracking-wide text-stone-500">
+            <tr>
+              <th className="px-4 py-3">Company</th>
+              <th className="px-4 py-3">Plan</th>
+              <th className="px-4 py-3">People</th>
+              <th className="px-4 py-3">Access</th>
+              <th className="px-4 py-3">Subscription</th>
+              <th className="px-4 py-3 text-right">Monthly</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tenants.map((tenant) => (
+              <tr key={tenant.id} className="border-t border-line">
+                <td className="px-4 py-3">
+                  <Link className="font-medium text-copper" href={`/master/companies/${tenant.id}`}>
+                    {tenant.name}
+                  </Link>
+                  <p className="text-xs text-stone-500">{tenant.email}</p>
+                </td>
+                <td className="px-4 py-3">{tenant.plan}</td>
+                <td className="px-4 py-3">{tenant.activeUsers}</td>
+                <td className="px-4 py-3">
+                  <StatusBadge status={tenant.status} />
+                </td>
+                <td className="px-4 py-3">
+                  <StatusBadge status={tenant.subscriptionStatus} />
+                  <p className="text-xs text-stone-500">{tenant.billingMode}</p>
+                </td>
+                <td className="px-4 py-3 text-right">{money(tenant.monthlyCents)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

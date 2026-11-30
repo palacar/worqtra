@@ -1,0 +1,73 @@
+import { notFound } from "next/navigation";
+import { DocumentPaper } from "@/components/document-paper";
+import { PublicPay } from "@/components/public-forms";
+import { invoiceDisplayStatus } from "@/lib/billing-math";
+import { formatWhen } from "@/lib/dates";
+import { money, onBrandText, oneParam } from "@/lib/format";
+import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import { stripeConfigured } from "@/lib/stripe";
+import { readUploadDataUrl } from "@/lib/storage";
+import { confirmCheckout, markInvoiceViewed } from "@/server/invoices";
+
+export const metadata = { title: "Invoice" };
+
+export default async function PublicInvoicePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ token: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { token } = await params;
+  const sessionId = oneParam((await searchParams).session_id);
+  if (sessionId) await confirmCheckout(token, sessionId);
+  const invoice = await markInvoiceViewed(token);
+  if (!invoice) notFound();
+  const status = invoiceDisplayStatus(invoice);
+  return (
+    <main className="mx-auto min-h-screen max-w-3xl px-4 py-8">
+      <header className="mb-6 rounded-2xl px-5 py-4" style={{ background: invoice.company.brandColor, color: onBrandText(invoice.company.brandColor) }}>
+        <p className="text-xs uppercase tracking-[0.16em] opacity-80">Invoice from</p>
+        <h1 className="font-serif text-3xl">{invoice.company.name}</h1>
+        <p className="mt-1 text-sm opacity-90">Balance {money(invoice.balanceCents)}</p>
+      </header>
+      <DocumentPaper
+        brandColor={invoice.company.brandColor}
+        logoUrl={readUploadDataUrl(invoice.company.logoPath)}
+        companyName={invoice.company.name}
+        companyLines={companyLines(invoice.company)}
+        docType="Invoice"
+        number={invoice.number}
+        status={status}
+        title={invoice.title}
+        billTo={clientLines(invoice.client)}
+        site={propertyLines(invoice.property)}
+        meta={[
+          { label: "Issued", value: formatWhen(invoice.issueDate) },
+          { label: "Due", value: formatWhen(invoice.dueDate) },
+        ]}
+        lines={invoice.lines.map((line) => ({ description: line.description, quantity: Number(line.quantity), unitPriceCents: line.unitPriceCents, taxable: line.taxable }))}
+        subtotalCents={invoice.subtotalCents}
+        discountCents={invoice.discountTotalCents}
+        taxCents={invoice.taxCents}
+        taxPercent={Number(invoice.taxPercent)}
+        totalCents={invoice.totalCents}
+        paidCents={invoice.amountPaidCents}
+        balanceCents={invoice.balanceCents}
+        notes={invoice.notes}
+        terms={invoice.terms}
+      />
+      <section className="no-print mt-6 rounded-2xl border border-line bg-paper p-5">
+        {invoice.balanceCents > 0 ? (
+          <PublicPay token={invoice.publicToken} balanceCents={invoice.balanceCents} stripe={stripeConfigured()} />
+        ) : (
+          <p className="text-sm">This invoice is paid. Thank you.</p>
+        )}
+        <a className="mt-4 inline-block text-sm text-copper" href={`/api/p/invoices/${invoice.publicToken}/pdf`}>
+          Download PDF
+        </a>
+      </section>
+      <p className="no-print mt-6 text-center text-xs text-stone-400">Powered by Fieldline</p>
+    </main>
+  );
+}
