@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { clockInAction, clockOutAction } from "@/server/actions";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ export function ClockPanel({
   jobs: { id: string; label: string }[];
 }) {
   const router = useRouter();
-  const [jobId, setJobId] = useState(jobs[0]?.id ?? "");
+  const jobRef = useRef<HTMLSelectElement>(null);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -32,7 +32,7 @@ export function ClockPanel({
 
   async function clockIn() {
     setPending(true);
-    const result = await clockInAction(jobId || null);
+    const result = await clockInAction(jobRef.current?.value || null);
     setPending(false);
     if (!result.ok) setError(result.error);
     else router.refresh();
@@ -65,7 +65,7 @@ export function ClockPanel({
         </div>
       ) : (
         <div className="mt-4 space-y-2">
-          <select className="h-10 w-full rounded-lg border border-white/10 bg-white/10 px-3 text-sm" value={jobId} onChange={(event) => setJobId(event.target.value)}>
+          <select ref={jobRef} defaultValue={jobs[0]?.id ?? ""} className="h-10 w-full rounded-lg border border-white/10 bg-white/10 px-3 text-sm">
             <option value="">No job</option>
             {jobs.map((job) => (
               <option key={job.id} value={job.id}>
