@@ -9,6 +9,22 @@ function uploadsRoot() {
   if (configured) return path.resolve(configured);
   return path.resolve(process.cwd(), "storage", "uploads");
 }
+
+function clearUploads() {
+  const root = uploadsRoot();
+  fs.mkdirSync(root, { recursive: true });
+  for (const entry of fs.readdirSync(root)) {
+    if (entry === "lost+found") continue;
+    const target = path.join(root, entry);
+    try {
+      fs.rmSync(target, { recursive: true, force: true });
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+      if (entry === "lost+found" && (code === "EACCES" || code === "EBUSY")) continue;
+      throw error;
+    }
+  }
+}
 import { computeTotals } from "../src/lib/billing-math";
 import { addDateKey, dateKeyToNoonUtc, todayKey, zonedDateTime } from "../src/lib/dates";
 import { DEMO_PASSWORD } from "../src/lib/demo-accounts";
@@ -44,7 +60,7 @@ async function wipe() {
   await prisma.billingEvent.deleteMany();
   await prisma.user.deleteMany();
   await prisma.company.deleteMany();
-  fs.rmSync(uploadsRoot(), { recursive: true, force: true });
+  clearUploads();
 }
 
 async function main() {
