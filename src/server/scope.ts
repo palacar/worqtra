@@ -5,7 +5,7 @@ export async function requireActiveCompany(companyId: string) {
   const company = await prisma.company.findUnique({ where: { id: companyId } });
   if (!company) throw new AuthError("Company not found.");
   if (company.status !== "ACTIVE") {
-    throw new AuthError("This company is suspended. Fieldline has to reinstate the workspace before anything can change.");
+    throw new AuthError("This company is suspended. Worqtra has to reinstate the workspace before anything can change.");
   }
   return company;
 }

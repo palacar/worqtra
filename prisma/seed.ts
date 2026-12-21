@@ -3,6 +3,12 @@ import fs from "fs";
 import path from "path";
 import { hash } from "bcryptjs";
 import { prisma } from "../src/lib/db";
+
+function uploadsRoot() {
+  const configured = process.env.UPLOADS_DIR?.trim();
+  if (configured) return path.resolve(configured);
+  return path.resolve(process.cwd(), "storage", "uploads");
+}
 import { computeTotals } from "../src/lib/billing-math";
 import { addDateKey, dateKeyToNoonUtc, todayKey, zonedDateTime } from "../src/lib/dates";
 import { DEMO_PASSWORD } from "../src/lib/demo-accounts";
@@ -38,10 +44,17 @@ async function wipe() {
   await prisma.billingEvent.deleteMany();
   await prisma.user.deleteMany();
   await prisma.company.deleteMany();
-  fs.rmSync(path.join(process.cwd(), "storage", "uploads"), { recursive: true, force: true });
+  fs.rmSync(uploadsRoot(), { recursive: true, force: true });
 }
 
 async function main() {
+  const reset = process.env.SEED_RESET === "true";
+  const existing = await prisma.user.count();
+  if (existing > 0 && !reset) {
+    console.log("Database already has users. Skipping seed so existing data is left in place.");
+    console.log("Set SEED_RESET=true to replace the demo data.");
+    return;
+  }
   await wipe();
   const passwordHash = await hash(DEMO_PASSWORD, 10);
   await seedLine(passwordHash);
@@ -49,13 +62,13 @@ async function main() {
   await prisma.user.create({
     data: {
       name: "Carlos Palacios",
-      email: "carlos.palacios@fieldline.test",
+      email: "carlos.palacios@worqtra.test",
       passwordHash,
       role: "MASTER",
       phone: "(512) 555-0100",
     },
   });
-  console.log("Seeded Fieldline demo data.");
+  console.log("Seeded Worqtra demo data.");
   console.log(`Password for every account: ${DEMO_PASSWORD}`);
 }
 
@@ -409,8 +422,8 @@ async function seedLine(passwordHash: string) {
   });
 
   const receiptKey = `${company.id}/receipt-seed.png`;
-  await fs.promises.mkdir(path.join(process.cwd(), "storage", "uploads", company.id), { recursive: true });
-  await fs.promises.writeFile(path.join(process.cwd(), "storage", "uploads", receiptKey), png);
+  await fs.promises.mkdir(path.join(uploadsRoot(), company.id), { recursive: true });
+  await fs.promises.writeFile(path.join(uploadsRoot(), receiptKey), png);
   await prisma.expense.createMany({
     data: [
       {

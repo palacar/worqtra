@@ -2,23 +2,23 @@ services:
   db:
     image: postgres:16
     environment:
-      POSTGRES_USER: fieldline
-      POSTGRES_PASSWORD: fieldline
-      POSTGRES_DB: fieldline
+      POSTGRES_USER: worqtra
+      POSTGRES_PASSWORD: worqtra
+      POSTGRES_DB: worqtra
     ports:
       - "5432:5432"
     volumes:
-      - fieldline-pg:/var/lib/postgresql/data
+      - worqtra-pg:/var/lib/postgresql/data
   app:
     build: .
     ports:
       - "43123:43123"
     environment:
-      DATABASE_URL: postgresql://fieldline:fieldline@db:5432/fieldline
+      DATABASE_URL: postgresql://worqtra:worqtra@db:5432/worqtra
       AUTH_SECRET: change-me-before-production
       NEXT_PUBLIC_APP_URL: http://localhost:43123
       TZ: America/Chicago
     depends_on:
       - db
 volumes:
-  fieldline-pg:
+  worqtra-pg:

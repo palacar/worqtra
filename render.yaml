@@ -1,0 +1,72 @@
+# Worqtra on Render.
+# The web service uses plan 0.5c-512mb (Starter). Persistent disks and
+# preDeployCommand require a paid web service; the free plan cannot keep uploads.
+databases:
+  - name: worqtra-db
+    databaseName: worqtra
+    user: worqtra
+    plan: 0.1c-256mb
+    region: oregon
+    ipAllowList: []
+
+services:
+  - type: web
+    name: worqtra
+    runtime: node
+    plan: 0.5c-512mb
+    region: oregon
+    buildCommand: npm ci && npm run build
+    preDeployCommand: npx prisma migrate deploy
+    startCommand: sh scripts/render-start.sh
+    healthCheckPath: /api/health
+    disk:
+      name: worqtra-uploads
+      mountPath: /var/data/uploads
+      sizeGB: 5
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TZ
+        value: America/Chicago
+      - key: DATABASE_URL
+        fromDatabase:
+          name: worqtra-db
+          property: connectionString
+      - key: AUTH_SECRET
+        generateValue: true
+      # Optional custom domain. Leave blank on the first deploy; the app then
+      # uses RENDER_EXTERNAL_URL for client estimate and invoice links.
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      - key: UPLOADS_DIR
+        value: /var/data/uploads
+      - key: SEED_DEMO
+        value: "false"
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_STARTER
+        sync: false
+      - key: STRIPE_PRICE_STARTER_SEAT
+        sync: false
+      - key: STRIPE_PRICE_PRO
+        sync: false
+      - key: STRIPE_PRICE_PRO_SEAT
+        sync: false
+      - key: STRIPE_PRICE_TEAM_BASE
+        sync: false
+      - key: STRIPE_PRICE_TEAM_SEAT
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_SECURE
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false

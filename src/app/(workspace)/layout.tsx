@@ -15,7 +15,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   if (viewer.role === "MASTER" || !viewer.companyId) {
     if (pathname === "/account") {
       return (
-        <Shell section="Platform" title="Fieldline" subtitle={ROLE_LABEL.MASTER} userName={viewer.name} nav={navFor("MASTER")}>
+        <Shell section="Platform" title="Worqtra" subtitle={ROLE_LABEL.MASTER} userName={viewer.name} nav={navFor("MASTER")}>
           {children}
         </Shell>
       );
@@ -27,9 +27,9 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   const users = await prisma.user.count({ where: { companyId: company.id, active: true } });
   let banner: string | null = null;
   if (company.subscriptionStatus === "PAST_DUE") {
-    banner = `The Fieldline subscription is past due. ${company.plan} for ${users} people is ${money(monthlyCents(company.plan, users))} a month.`;
+    banner = `The Worqtra subscription is past due. ${company.plan} for ${users} people is ${money(monthlyCents(company.plan, users))} a month.`;
   } else if (company.subscriptionStatus === "CANCELED") {
-    banner = "The Fieldline subscription is canceled. The workspace is still open.";
+    banner = "The Worqtra subscription is canceled. The workspace is still open.";
   }
 
   const shell = (content: React.ReactNode, extraBanner?: string | null) => (
@@ -50,7 +50,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
       <div className="mx-auto max-w-lg rounded-2xl border border-line bg-paper p-8">
         <h1 className="font-serif text-3xl">Workspace suspended</h1>
         <p className="mt-2 text-sm text-stone-600">
-          Fieldline has paused {company.name}. You can still open your account, but jobs, invoices, and the schedule are frozen.
+          Worqtra has paused {company.name}. You can still open your account, but jobs, invoices, and the schedule are frozen.
         </p>
         <Link href="/account" className="mt-4 inline-block text-sm text-copper">
           Account settings

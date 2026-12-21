@@ -67,7 +67,7 @@ export default async function PublicInvoicePage({
           Download PDF
         </a>
       </section>
-      <p className="no-print mt-6 text-center text-xs text-stone-400">Powered by Fieldline</p>
+      <p className="no-print mt-6 text-center text-xs text-stone-400">Powered by Worqtra</p>
     </main>
   );
 }

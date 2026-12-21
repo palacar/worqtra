@@ -456,7 +456,7 @@ export function TeamForm() {
       <div className="sm:col-span-2">
         <ErrorLine error={error} />
         <Button disabled={pending}>Add person</Button>
-        <p className="mt-2 text-xs text-stone-500">Share the password directly. Fieldline does not email it.</p>
+        <p className="mt-2 text-xs text-stone-500">Share the password directly. Worqtra does not email it.</p>
       </div>
     </form>
   );

@@ -3,12 +3,17 @@ import fs from "fs";
 import path from "path";
 import { AuthError } from "@/lib/guards";
 
-const ROOT = path.resolve(process.cwd(), "storage", "uploads");
+export function uploadsRoot() {
+  const configured = process.env.UPLOADS_DIR?.trim();
+  if (configured) return path.resolve(configured);
+  return path.resolve(process.cwd(), "storage", "uploads");
+}
 
 export function resolveUpload(key: string) {
   if (!/^[a-zA-Z0-9_-]+\/[a-zA-Z0-9._-]+$/.test(key)) return null;
-  const full = path.resolve(ROOT, key);
-  if (!full.startsWith(ROOT + path.sep)) return null;
+  const root = uploadsRoot();
+  const full = path.resolve(root, key);
+  if (!full.startsWith(root + path.sep)) return null;
   if (!fs.existsSync(full)) return null;
   return full;
 }
@@ -33,8 +38,9 @@ export async function saveUpload(
           ? "pdf"
           : "jpg";
   const key = `${companyId}/${opts.prefix}-${randomBytes(8).toString("hex")}.${ext}`;
-  await fs.promises.mkdir(path.join(ROOT, companyId), { recursive: true });
-  await fs.promises.writeFile(path.join(ROOT, key), Buffer.from(await file.arrayBuffer()));
+  const root = uploadsRoot();
+  await fs.promises.mkdir(path.join(root, companyId), { recursive: true });
+  await fs.promises.writeFile(path.join(root, key), Buffer.from(await file.arrayBuffer()));
   return key;
 }
 

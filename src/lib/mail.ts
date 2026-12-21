@@ -18,7 +18,7 @@ export function smtpConfigured() {
 }
 
 export async function deliverEmail(input: { to: string; subject: string; html: string; text: string }) {
-  const from = process.env.SMTP_FROM || "Fieldline <estimates@fieldline.test>";
+  const from = process.env.SMTP_FROM || "Worqtra <estimates@worqtra.test>";
   if (!process.env.SMTP_HOST) {
     return { status: "STUBBED" as const, error: null as string | null };
   }
@@ -63,7 +63,8 @@ export function documentEmail(input: {
     ${note}
     <p><a href="${escapeHtml(input.link)}" style="display:inline-block;background:#9a3412;color:#fffaf5;text-decoration:none;padding:10px 16px;border-radius:8px">Open ${escapeHtml(input.docLabel)}</a></p>
     <p style="font-size:13px;color:#666">Or copy this link:<br>${escapeHtml(input.link)}</p>
+    <p style="font-size:12px;color:#888">Sent with Worqtra</p>
   </div>`;
-  const text = `${input.company} sent you ${input.docLabel} ${input.number} for ${input.total}.\n${input.note?.trim() ? `${input.note.trim()}\n` : ""}\n${input.link}`;
+  const text = `${input.company} sent you ${input.docLabel} ${input.number} for ${input.total}.\n${input.note?.trim() ? `${input.note.trim()}\n` : ""}\n${input.link}\n\nSent with Worqtra`;
   return { html, text };
 }

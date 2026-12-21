@@ -9,5 +9,6 @@ COPY . .
 RUN npx prisma generate && npm run build
 ENV PORT=43123
 ENV TZ=America/Chicago
+ENV UPLOADS_DIR=/app/storage/uploads
 EXPOSE 43123
 CMD ["sh", "-c", "npx prisma migrate deploy && npm start"]

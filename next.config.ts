@@ -1,26 +1,32 @@
 import type { NextConfig } from "next";
 
-function tunnelHost() {
-  const raw = process.env.NEXT_PUBLIC_APP_URL;
-  if (!raw) return undefined;
-  try {
-    return new URL(raw).host || undefined;
-  } catch {
-    return undefined;
+function publicHosts() {
+  const hosts = new Set<string>();
+  for (const raw of [process.env.NEXT_PUBLIC_APP_URL, process.env.RENDER_EXTERNAL_URL]) {
+    if (!raw?.trim()) continue;
+    try {
+      const host = new URL(raw).host;
+      if (host) hosts.add(host);
+    } catch {
+      // Ignore a malformed public URL and fall back to the request host.
+    }
   }
+  const renderHost = process.env.RENDER_EXTERNAL_HOSTNAME?.trim();
+  if (renderHost) hosts.add(renderHost);
+  return [...hosts];
 }
 
-const host = tunnelHost();
+const hosts = publicHosts();
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfkit", "bcryptjs"],
   experimental: {
     serverActions: {
       bodySizeLimit: "8mb",
-      ...(host ? { allowedOrigins: [host] } : {}),
+      ...(hosts.length ? { allowedOrigins: hosts } : {}),
     },
   },
-  ...(host ? { allowedDevOrigins: [host] } : {}),
+  ...(hosts.length ? { allowedDevOrigins: hosts } : {}),
 };
 
 export default nextConfig;

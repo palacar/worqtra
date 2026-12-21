@@ -6,7 +6,7 @@ const sans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 const serif = Source_Serif_4({ subsets: ["latin"], variable: "--font-source-serif" });
 
 export const metadata: Metadata = {
-  title: { default: "Fieldline", template: "%s · Fieldline" },
+  title: { default: "Worqtra", template: "%s · Worqtra" },
   description: "Estimates, scheduling, and books for home-service companies.",
 };
 

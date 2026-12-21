@@ -50,7 +50,7 @@ export function SendDialog({
         <DialogHeader>
           <DialogTitle>Email this {kind}</DialogTitle>
           <DialogDescription>
-            The client gets a private link to view it. Without SMTP, Fieldline records the message and marks it sent in stub mode.
+            The client gets a private link to view it. Without SMTP, Worqtra records the message and marks it sent in stub mode.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-3">

@@ -1,11 +1,11 @@
 {
-  "name": "fieldline",
+  "name": "worqtra",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "TZ=America/Chicago next dev -p 43123 -H 0.0.0.0",
     "build": "TZ=America/Chicago next build",
-    "start": "TZ=America/Chicago next start -H 0.0.0.0 -p 43123",
+    "start": "sh -c 'TZ=America/Chicago next start -H 0.0.0.0 -p ${PORT:-43123}'",
     "lint": "eslint",
     "test": "TZ=America/Chicago tsx --test tests/*.test.ts",
     "db:migrate": "prisma migrate dev",
@@ -39,6 +39,7 @@
     "react-dom": "19.1.0",
     "stripe": "^23.2.0",
     "tailwind-merge": "^3.7.1",
+    "tsx": "^4.23.15",
     "zod": "^3.25.76"
   },
   "devDependencies": {
@@ -52,7 +53,6 @@
     "eslint": "^9",
     "eslint-config-next": "^15.5.29",
     "tailwindcss": "^4",
-    "tsx": "^4.23.15",
     "typescript": "^5"
   }
 }

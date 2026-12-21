@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Keeps a Cloudflare quick tunnel in front of Fieldline.
+# Keeps a Cloudflare quick tunnel in front of Worqtra.
 # Quick-tunnel hostnames are not stable: if Cloudflare returns 530, this
 # script opens a new tunnel, points NEXT_PUBLIC_APP_URL at it, and restarts Next.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PORT=43123
 CF="${CLOUDFLARED:-/tmp/cloudflared}"
-URL_FILE=/tmp/fieldline-public-url
-CF_LOG=/tmp/fieldline-cloudflared.log
-NEXT_LOG=/tmp/fieldline-next.log
+URL_FILE=/tmp/worqtra-public-url
+CF_LOG=/tmp/worqtra-cloudflared.log
+NEXT_LOG=/tmp/worqtra-next.log
 NEXT_PID=""
 CF_PID=""
 

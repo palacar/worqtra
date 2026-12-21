@@ -1,6 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 
-export const SESSION_COOKIE = "fieldline_session";
+export const SESSION_COOKIE = "worqtra_session";
 
 function secret() {
   const value = process.env.AUTH_SECRET;

@@ -1,4 +1,4 @@
-export const DEMO_PASSWORD = "Fieldline-demo-2026";
+export const DEMO_PASSWORD = "Worqtra-demo-2026";
 
 export const DEMO_ACCOUNTS = [
   {
@@ -22,8 +22,8 @@ export const DEMO_ACCOUNTS = [
     email: "dana.cho@harborlight.test",
   },
   {
-    label: "Fieldline platform",
+    label: "Worqtra platform",
     detail: "Carlos Palacios · Master",
-    email: "carlos.palacios@fieldline.test",
+    email: "carlos.palacios@worqtra.test",
   },
 ] as const;

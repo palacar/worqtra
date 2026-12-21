@@ -143,7 +143,9 @@ export function renderPdf(payload: PdfPayload) {
     writeBlock("TERMS", payload.terms);
 
     pdf.font("Helvetica").fontSize(8).fillColor("#a8a29e");
-    pdf.text(`Thank you for considering ${payload.companyName}.`, left, 760, { width, align: "center" });
+    pdf.text(`Thank you for considering ${payload.companyName}.`, left, 752, { width, align: "center" });
+    pdf.font("Helvetica").fontSize(8).fillColor("#a8a29e");
+    pdf.text("Worqtra", left, 766, { width, align: "center" });
     pdf.end();
   });
 }
