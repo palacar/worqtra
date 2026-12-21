@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { JobStatus, PaymentMethod, Plan, Role, SubscriptionStatus } from "@prisma/client";
 import { compare } from "bcryptjs";
 import { prisma } from "@/lib/db";
+import { AuthError } from "@/lib/guards";
 import { clearSessionCookie, setSessionCookie } from "@/lib/session";
 import type { PipelineColumnId } from "@/lib/pipeline";
 import { asActionError, type ActionResult } from "@/server/errors";
@@ -18,7 +19,7 @@ import {
   sendEstimate,
 } from "@/server/estimates";
 import { decideEstimateByToken } from "@/server/estimates";
-import { createJobFromEstimate, updateJob } from "@/server/jobs";
+import { createJob, createJobFromEstimate, updateJob } from "@/server/jobs";
 import {
   confirmCheckout,
   createInvoiceFromEstimate,
@@ -31,7 +32,7 @@ import {
 } from "@/server/invoices";
 import { createTenant, setTenantAccess, setTenantPlan, setTenantSubscription } from "@/server/master";
 import { movePipelineCard } from "@/server/pipeline-data";
-import { createVisit, setVisitStatus } from "@/server/schedule";
+import { createVisit, removeFromCalendar, scheduleRequest, setVisitStatus } from "@/server/schedule";
 import { updateSettings } from "@/server/settings";
 import { createMember, updateMember, updateOwnAccount } from "@/server/team";
 import { clockIn, clockOut, reviewTimeEntry } from "@/server/time";
@@ -230,7 +231,7 @@ export async function updateJobAction(
 
 export async function createVisitAction(input: {
   jobId: string;
-  technicianId: string;
+  technicianId?: string | null;
   date: string;
   start: string;
   end: string;
@@ -251,7 +252,94 @@ export async function setVisitStatusAction(visitId: string, status: "COMPLETED" 
     await setVisitStatus(viewer, visitId, status);
     return {};
   });
-  if (result.ok) refresh("/schedule", `/jobs/${jobId}`);
+  if (result.ok) refresh("/schedule", jobId ? `/jobs/${jobId}` : "/requests");
+  return result;
+}
+
+export async function removeFromCalendarAction(visitId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await removeFromCalendar(viewer, visitId);
+    return {};
+  });
+  if (result.ok) refresh("/schedule", "/jobs", "/requests", "/pipeline", "/dashboard");
+  return result;
+}
+
+export async function scheduleExistingRequestAction(input: {
+  requestId: string;
+  technicianId?: string | null;
+  date: string;
+  start: string;
+  end: string;
+}) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await scheduleRequest(viewer, input);
+    return {};
+  });
+  if (result.ok) refresh("/schedule", `/requests/${input.requestId}`, "/requests", "/pipeline");
+  return result;
+}
+
+export async function createScheduledRequestAction(input: {
+  clientId: string;
+  propertyId?: string | null;
+  title: string;
+  description?: string;
+  technicianId?: string | null;
+  date: string;
+  start: string;
+  end: string;
+}) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const request = await saveRequest(viewer, {
+      clientId: input.clientId,
+      propertyId: input.propertyId,
+      title: input.title,
+      description: input.description,
+    });
+    if (!request) throw new AuthError("The request could not be created.");
+    await scheduleRequest(viewer, {
+      requestId: request.id,
+      technicianId: input.technicianId,
+      date: input.date,
+      start: input.start,
+      end: input.end,
+    });
+    return { id: request.id };
+  });
+  if (result.ok) refresh("/schedule", "/requests", "/pipeline");
+  return result;
+}
+
+export async function createScheduledJobAction(input: {
+  clientId: string;
+  propertyId?: string | null;
+  title: string;
+  technicianId?: string | null;
+  date: string;
+  start: string;
+  end: string;
+}) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const job = await createJob(viewer, {
+      clientId: input.clientId,
+      propertyId: input.propertyId,
+      title: input.title,
+    });
+    await createVisit(viewer, {
+      jobId: job.id,
+      technicianId: input.technicianId,
+      date: input.date,
+      start: input.start,
+      end: input.end,
+    });
+    return { id: job.id };
+  });
+  if (result.ok) refresh("/schedule", "/jobs", "/pipeline");
   return result;
 }
 

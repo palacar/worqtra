@@ -1,20 +1,20 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { VisitForm } from "@/components/editors";
+import { ScheduleBoard, type CalendarItem } from "@/components/schedule-board";
 import { RunButton } from "@/components/run-button";
-import { setVisitStatusAction } from "@/server/actions";
-import { addDateKey, formatTimeFromMinutes, formatWeekday, formatWhen, mondayKey, todayKey, zonedParts } from "@/lib/dates";
+import { removeFromCalendarAction, setVisitStatusAction } from "@/server/actions";
+import { addDateKey, formatWhen, mondayKey, todayKey, zonedParts } from "@/lib/dates";
 import { oneParam } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { layoutVisits } from "@/lib/pipeline";
 import { listCrew, listVisits } from "@/server/schedule";
 import { listJobs } from "@/server/jobs";
+import { listClients } from "@/server/clients";
+import { listRequests } from "@/server/requests";
 import { requireViewer } from "@/server/viewer";
 
 export const metadata = { title: "Schedule" };
-
-const START = 7 * 60;
-const END = 18 * 60;
 
 export default async function SchedulePage({
   searchParams,
@@ -29,10 +29,13 @@ export default async function SchedulePage({
   const tech = oneParam(params.tech);
   const anchor = view === "day" ? focus : mondayKey(focus);
   const days = view === "day" ? [focus] : Array.from({ length: 7 }, (_, index) => addDateKey(anchor, index));
-  const [visits, crew, jobs] = await Promise.all([
+  const canManage = can(viewer.role, "schedule.manage");
+  const [visits, crew, jobs, clients, requests] = await Promise.all([
     listVisits(viewer, days[0], days[days.length - 1], tech),
     listCrew(viewer),
-    can(viewer.role, "schedule.manage") ? listJobs(viewer) : Promise.resolve([]),
+    canManage ? listJobs(viewer) : Promise.resolve([]),
+    canManage ? listClients(viewer) : Promise.resolve([]),
+    canManage ? listRequests(viewer) : Promise.resolve([]),
   ]);
   const openJobs = jobs.filter((job) => job.status !== "CANCELED" && job.status !== "COMPLETED");
   const prev = addDateKey(focus, view === "day" ? -1 : -7);
@@ -49,9 +52,24 @@ export default async function SchedulePage({
         const start = zonedParts(visit.startsAt);
         const end = zonedParts(visit.endsAt);
         if (start.dateKey !== day) return null;
-        return { ...visit, startMin: start.minutes, endMin: end.minutes };
+        const request = visit.request;
+        const job = visit.job;
+        const item: CalendarItem = {
+          id: visit.id,
+          kind: request && !job ? "request" : "job",
+          title: request && !job ? request.title : (job?.title ?? "Visit"),
+          clientName: request && !job ? request.client.name : (job?.client.name ?? ""),
+          href: request && !job ? `/requests/${request.id}` : `/jobs/${visit.jobId}`,
+          technicianName: visit.technician?.name ?? "Unassigned",
+          color: visit.technician?.color ?? (request && !job ? "#1f6b4a" : "#9a3412"),
+          startMin: start.minutes,
+          endMin: end.minutes,
+          col: 0,
+          cols: 1,
+        };
+        return item;
       })
-      .filter((visit): visit is NonNullable<typeof visit> => Boolean(visit));
+      .filter((visit): visit is CalendarItem => Boolean(visit));
     return { day, items: layoutVisits(items) };
   });
 
@@ -93,7 +111,7 @@ export default async function SchedulePage({
         ) : null}
       </div>
 
-      {can(viewer.role, "schedule.manage") ? (
+      {canManage ? (
         <div className="mb-4 rounded-2xl border border-line bg-paper p-4">
           <h2 className="mb-3 font-serif text-xl">Assign a visit</h2>
           <VisitForm
@@ -104,87 +122,39 @@ export default async function SchedulePage({
         </div>
       ) : null}
 
-      <div className="hidden lg:block">
-        <div className="grid gap-2" style={{ gridTemplateColumns: `64px repeat(${days.length}, minmax(0, 1fr))` }}>
-          <div />
-          {days.map((day) => (
-            <div key={day} className={`rounded-t-lg px-2 py-2 text-sm ${day === today ? "bg-copper text-white" : "bg-paper"}`}>
-              {formatWeekday(day)}
-            </div>
-          ))}
-          <div className="relative h-[640px]">
-            {Array.from({ length: 11 }, (_, index) => (
-              <div key={index} className="absolute left-0 right-0 text-[11px] text-stone-400" style={{ top: `${(index / 11) * 100}%` }}>
-                {formatTimeFromMinutes(START + index * 60)}
-              </div>
-            ))}
-          </div>
-          {byDay.map((column) => (
-            <div key={column.day} className="relative h-[640px] rounded-b-xl border border-line bg-paper">
-              {column.items
-                .filter((visit) => visit.endMin > START && visit.startMin < END)
-                .map((visit) => {
-                  const top = Math.max(0, visit.startMin - START);
-                  const bottom = Math.min(END, visit.endMin) - START;
-                  const span = END - START;
-                  return (
-                    <Link
-                      key={visit.id}
-                      href={`/jobs/${visit.jobId}`}
-                      className="absolute overflow-hidden rounded-md px-2 py-1 text-xs text-white"
-                      style={{
-                        top: `${(top / span) * 100}%`,
-                        height: `${Math.max(8, ((bottom - top) / span) * 100)}%`,
-                        left: `${(visit.col / visit.cols) * 100}%`,
-                        width: `${100 / visit.cols}%`,
-                        background: visit.technician.color,
-                      }}
-                    >
-                      <span className="block font-medium">{visit.job.title}</span>
-                      <span className="block opacity-90">{visit.technician.name.split(" ")[0]}</span>
-                    </Link>
-                  );
-                })}
-            </div>
-          ))}
-        </div>
-      </div>
+      <ScheduleBoard
+        days={days}
+        today={today}
+        columns={byDay}
+        canManage={canManage}
+        clients={clients.map((client) => ({
+          id: client.id,
+          name: client.name,
+          properties: client.properties.map((property) => ({ id: property.id, label: `${property.label} · ${property.line1}` })),
+        }))}
+        jobs={openJobs.map((job) => ({ id: job.id, label: `${job.number} · ${job.title} · ${job.client.name}` }))}
+        requests={requests
+          .filter((request) => request.status !== "LOST" && request.status !== "CLOSED")
+          .map((request) => ({ id: request.id, label: `${request.number} · ${request.title} · ${request.client.name}` }))}
+        people={crew.map((person) => ({ id: person.id, name: person.name }))}
+      />
 
-      <div className="space-y-4 lg:hidden">
-        {byDay.map((column) => (
-          <section key={column.day} className="rounded-2xl border border-line bg-paper p-4">
-            <h2 className="font-serif text-xl">{formatWeekday(column.day)}</h2>
-            {column.items.length === 0 ? <p className="mt-2 text-sm text-stone-500">Open day.</p> : null}
-            <ul className="mt-2 space-y-2">
-              {column.items.map((visit) => (
-                <li key={visit.id} className="rounded-xl border border-line p-3 text-sm">
-                  <Link href={`/jobs/${visit.jobId}`} className="font-medium">
-                    {visit.job.title}
-                  </Link>
-                  <p className="text-stone-600">
-                    {formatTimeFromMinutes(visit.startMin)} – {formatTimeFromMinutes(visit.endMin)} · {visit.technician.name}
-                  </p>
-                  <p className="text-stone-500">{visit.job.client.name}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
-
-      {can(viewer.role, "schedule.manage") ? (
+      {canManage ? (
         <ul className="mt-6 space-y-2">
-          {visits.map((visit) => (
-            <li key={visit.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-paper px-3 py-2 text-sm">
-              <span>
-                {formatWhen(visit.startsAt, true)} · {visit.job.title} · {visit.technician.name}
-              </span>
-              <span className="flex gap-2">
-                <RunButton label="Done" run={setVisitStatusAction.bind(null, visit.id, "COMPLETED", visit.jobId)} />
-                <RunButton label="Cancel" variant="ghost" run={setVisitStatusAction.bind(null, visit.id, "CANCELED", visit.jobId)} />
-              </span>
-            </li>
-          ))}
+          {visits.map((visit) => {
+            const title = visit.request && !visit.job ? visit.request.title : (visit.job?.title ?? "Visit");
+            return (
+              <li key={visit.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-paper px-3 py-2 text-sm">
+                <span>
+                  {formatWhen(visit.startsAt, true)} · {visit.request && !visit.job ? "Request" : "Job"} · {title} · {visit.technician?.name ?? "Unassigned"}
+                </span>
+                <span className="flex gap-2">
+                  <RunButton label="Done" run={setVisitStatusAction.bind(null, visit.id, "COMPLETED", visit.jobId ?? "")} />
+                  <RunButton label="Remove from calendar" variant="ghost" run={removeFromCalendarAction.bind(null, visit.id)} />
+                </span>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
     </div>

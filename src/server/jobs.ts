@@ -48,6 +48,36 @@ export async function getJob(viewer: Viewer, id: string) {
   return job;
 }
 
+export async function createJob(
+  viewer: Viewer,
+  input: { clientId: string; propertyId?: string | null; title: string; description?: string },
+) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "jobs.write");
+  await requireActiveCompany(companyId);
+  const title = input.title.trim();
+  if (!title) throw new AuthError("Add a job title.");
+  const client = await prisma.client.findFirst({ where: { id: input.clientId, companyId } });
+  if (!client) throw new AuthError("That client is not in your company.");
+  const propertyId = input.propertyId || null;
+  if (propertyId) {
+    const property = await prisma.property.findFirst({ where: { id: propertyId, companyId, clientId: client.id } });
+    if (!property) throw new AuthError("That property does not belong to this client.");
+  }
+  return prisma.job.create({
+    data: {
+      companyId,
+      clientId: client.id,
+      propertyId,
+      number: await nextNumber(companyId, "job"),
+      title,
+      description: input.description?.trim() || "",
+      status: "UNSCHEDULED",
+      createdById: viewer.userId,
+    },
+  });
+}
+
 export async function createJobFromEstimate(viewer: Viewer, estimateId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "jobs.write");

@@ -51,7 +51,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             {job.visits.filter((visit) => visit.status !== "CANCELED").map((visit) => (
               <li key={visit.id} className="flex justify-between gap-3">
                 <span>
-                  {formatWhen(visit.startsAt, true)} · {visit.technician.name}
+                  {formatWhen(visit.startsAt, true)} · {visit.technician?.name ?? "Unassigned"}
                 </span>
                 <StatusBadge status={visit.status} />
               </li>

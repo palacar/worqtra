@@ -104,26 +104,27 @@ function VisitList({
     id: string;
     startsAt: Date;
     endsAt: Date;
-    technician: { name: string };
-    job: { id: string; title: string; client: { name: string }; property: { line1: string; city: string; state: string; postalCode: string } | null };
+    technician: { name: string } | null;
+    job: { id: string; title: string; client: { name: string }; property: { line1: string; city: string; state: string; postalCode: string } | null } | null;
+    request: { id: string; title: string; client: { name: string }; property: { line1: string; city: string; state: string; postalCode: string } | null } | null;
   }[];
 }) {
   if (visits.length === 0) return <p className="mt-3 text-sm text-stone-500">No visits on today&apos;s board.</p>;
   return (
     <ul className="mt-3 space-y-3">
       {visits.map((visit) => {
-        const address = visit.job.property
-          ? formatAddress(visit.job.property)
-          : "";
+        const place = visit.job ?? visit.request;
+        const address = place?.property ? formatAddress(place.property) : "";
+        const href = visit.job ? `/jobs/${visit.job.id}` : visit.request ? `/requests/${visit.request.id}` : "/schedule";
         return (
           <li key={visit.id} className="rounded-xl border border-line p-3">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <Link href={`/jobs/${visit.job.id}`} className="font-medium hover:text-copper">
-                  {visit.job.title}
+                <Link href={href} className="font-medium hover:text-copper">
+                  {place?.title ?? "Scheduled visit"}
                 </Link>
                 <p className="text-sm text-stone-600">
-                  {visit.job.client.name} · {visit.technician.name}
+                  {place?.client.name ?? "Client"} · {visit.technician?.name ?? "Unassigned"}
                 </p>
                 <p className="text-sm text-stone-500">
                   {formatWhen(visit.startsAt)} · {formatTimeFromMinutes(zonedParts(visit.startsAt).minutes)} – {formatTimeFromMinutes(zonedParts(visit.endsAt).minutes)}

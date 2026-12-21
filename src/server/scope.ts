@@ -26,7 +26,7 @@ export async function requireProperty(companyId: string, clientId: string, prope
 export function technicianSeesJob(
   job: {
     assignedTechnicianId: string | null;
-    visits: { technicianId: string }[];
+    visits: { technicianId: string | null }[];
     timeEntries?: { userId: string }[];
   },
   userId: string,
