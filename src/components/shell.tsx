@@ -17,11 +17,13 @@ import {
   LogOut,
   Menu,
   Receipt,
+  Search,
   Settings,
   Users,
   Wallet,
   X,
 } from "lucide-react";
+import { GlobalSearch } from "@/components/global-search";
 import { logoutAction } from "@/server/actions";
 import type { NavIcon, NavItem } from "@/lib/nav";
 import { cn } from "@/lib/utils";
@@ -68,6 +70,7 @@ export function Shell({
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const primary = nav.filter((item) => item.primary).slice(0, 4);
 
   const links = (onNavigate?: () => void) =>
@@ -135,19 +138,38 @@ export function Shell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-sand/95 px-4 py-3 backdrop-blur lg:hidden">
-          <button onClick={() => setOpen(true)} aria-label="Open menu" className="rounded-md p-2 hover:bg-white">
-            <Menu className="h-5 w-5" />
-          </button>
-          <div className="min-w-0 text-center">
-            <p className="truncate text-sm font-medium">{title}</p>
-            <p className="truncate text-xs text-stone-500">{subtitle}</p>
-          </div>
-          <form action={logoutAction}>
-            <button aria-label="Sign out" type="submit" className="rounded-md p-2 hover:bg-white">
-              <LogOut className="h-4 w-4" />
-            </button>
-          </form>
+          {searchOpen ? (
+            <div className="flex w-full items-center gap-2">
+              <GlobalSearch autoFocus onNavigate={() => setSearchOpen(false)} />
+              <button type="button" className="shrink-0 text-sm text-copper" onClick={() => setSearchOpen(false)}>
+                Close
+              </button>
+            </div>
+          ) : (
+            <>
+              <button onClick={() => setOpen(true)} aria-label="Open menu" className="rounded-md p-2 hover:bg-white">
+                <Menu className="h-5 w-5" />
+              </button>
+              <div className="min-w-0 flex-1 text-center">
+                <p className="truncate text-sm font-medium">{title}</p>
+                <p className="truncate text-xs text-stone-500">{subtitle}</p>
+              </div>
+              <button type="button" aria-label="Search" onClick={() => setSearchOpen(true)} className="rounded-md p-2 hover:bg-white">
+                <Search className="h-5 w-5" />
+              </button>
+              <form action={logoutAction}>
+                <button aria-label="Sign out" type="submit" className="rounded-md p-2 hover:bg-white">
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </form>
+            </>
+          )}
         </header>
+        <div className="no-print sticky top-0 z-30 hidden items-center justify-end border-b border-line bg-sand/95 px-8 py-3 backdrop-blur lg:flex">
+          <div className="w-full max-w-md">
+            <GlobalSearch />
+          </div>
+        </div>
         {banner ? (
           <div className="no-print border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950 sm:px-8">{banner}</div>
         ) : null}

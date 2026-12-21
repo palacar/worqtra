@@ -28,6 +28,8 @@ export async function listJobs(viewer: Viewer) {
       client: true,
       property: true,
       assignedTechnician: true,
+      estimate: { select: { totalCents: true } },
+      invoices: { select: { totalCents: true } },
       visits: { where: { status: { not: "CANCELED" } }, orderBy: { startsAt: "asc" } },
       timeEntries: { select: { userId: true } },
     },

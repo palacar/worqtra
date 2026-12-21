@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { ListSearch } from "@/components/list-search";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { estimateDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { money } from "@/lib/format";
+import { moneySearchText } from "@/lib/search-match";
 import { listEstimates } from "@/server/estimates";
 import { requireViewer } from "@/server/viewer";
 
@@ -15,7 +17,8 @@ export default async function EstimatesPage() {
   return (
     <div>
       <PageHeader eyebrow="Money" title="Estimates" description="Drafts, sent quotes, and approvals. Clients open a private link to accept or decline." action={{ href: "/estimates/new", label: "New estimate" }} />
-      <div className="overflow-x-auto rounded-2xl border border-line bg-paper">
+      <ListSearch targetId="estimates-list" placeholder="Search number, client, title, or amount" />
+      <div id="estimates-list" className="overflow-x-auto rounded-2xl border border-line bg-paper">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="text-left text-xs uppercase tracking-wide text-stone-500">
             <tr>
@@ -29,7 +32,12 @@ export default async function EstimatesPage() {
           </thead>
           <tbody>
             {estimates.map((estimate) => (
-              <tr key={estimate.id} className="border-t border-line">
+              <tr
+                key={estimate.id}
+                className="border-t border-line"
+                data-search={`${estimate.number} ${estimate.client.name} ${estimate.title} ${moneySearchText(estimate.totalCents)}`}
+                data-amount={estimate.totalCents}
+              >
                 <td className="px-4 py-3">
                   <Link className="font-medium text-copper" href={`/estimates/${estimate.id}`}>
                     {estimate.number}
@@ -50,7 +58,13 @@ export default async function EstimatesPage() {
                   No estimates yet.
                 </td>
               </tr>
-            ) : null}
+            ) : (
+              <tr data-search-empty hidden>
+                <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
+                  No matches
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
