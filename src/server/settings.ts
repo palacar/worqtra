@@ -33,7 +33,6 @@ function blankToNull(value: string) {
 
 export async function getSettings(viewer: Viewer) {
   const companyId = assertCompany(viewer);
-  assertCan(viewer, "company.emailTemplates");
   const [company, users] = await Promise.all([
     prisma.company.findUnique({ where: { id: companyId } }),
     prisma.user.count({ where: { companyId, active: true } }),
@@ -44,7 +43,7 @@ export async function getSettings(viewer: Viewer) {
 export async function updateSettings(viewer: Viewer, input: unknown, logo: File | null) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "company.settings");
-  const company = await requireActiveCompany(companyId);
+  const company = await requireActiveCompany(companyId, viewer);
   const data = settingsSchema.parse(input);
   let logoPath = company.logoPath;
   if (logo && logo.size > 0) {
@@ -65,7 +64,7 @@ export async function updateSettings(viewer: Viewer, input: unknown, logo: File 
 export async function updateEmailTemplates(viewer: Viewer, input: unknown) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "company.emailTemplates");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const data = emailTemplateSchema.parse(input);
   return prisma.company.update({
     where: { id: companyId },
@@ -81,7 +80,7 @@ export async function updateEmailTemplates(viewer: Viewer, input: unknown) {
 export async function resetEmailTemplate(viewer: Viewer, kind: "quote" | "invoice") {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "company.emailTemplates");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   return prisma.company.update({
     where: { id: companyId },
     data:

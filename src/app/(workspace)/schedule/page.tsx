@@ -1,3 +1,4 @@
+import { accessRole } from "@/lib/guards";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { VisitForm } from "@/components/editors";
@@ -12,6 +13,7 @@ import { listCrew, listVisits } from "@/server/schedule";
 import { listJobs } from "@/server/jobs";
 import { listClients } from "@/server/clients";
 import { listRequests } from "@/server/requests";
+import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 
 export const metadata = { title: "Schedule" };
@@ -29,7 +31,7 @@ export default async function SchedulePage({
   const tech = oneParam(params.tech);
   const anchor = view === "day" ? focus : mondayKey(focus);
   const days = view === "day" ? [focus] : Array.from({ length: 7 }, (_, index) => addDateKey(anchor, index));
-  const canManage = can(viewer.role, "schedule.manage");
+  const canManage = can(accessRole(viewer), "schedule.manage");
   const [visits, crew, jobs, clients, requests] = await Promise.all([
     listVisits(viewer, days[0], days[days.length - 1], tech),
     listCrew(viewer),
@@ -127,6 +129,7 @@ export default async function SchedulePage({
         today={today}
         columns={byDay}
         canManage={canManage}
+        createsBlocked={await createsBlocked(viewer)}
         clients={clients.map((client) => ({
           id: client.id,
           name: client.name,

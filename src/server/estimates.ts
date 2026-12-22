@@ -70,7 +70,7 @@ export async function listMessages(companyId: string, documentId: string) {
 export async function saveEstimate(viewer: Viewer, input: unknown, id?: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "estimates.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const data = estimateInputSchema.parse(input);
   await requireClient(companyId, data.clientId);
   await requireProperty(companyId, data.clientId, data.propertyId);
@@ -156,7 +156,7 @@ export async function ensureEstimateForRequest(viewer: Viewer, requestId: string
     });
     return existing;
   }
-  const company = await requireActiveCompany(companyId);
+  const company = await requireActiveCompany(companyId, viewer);
   const created = await saveEstimate(viewer, {
     clientId: request.clientId,
     propertyId: request.propertyId,
@@ -185,7 +185,7 @@ export async function sendEstimate(
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "estimates.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const estimate = await prisma.estimate.findFirst({
     where: { id, companyId },
     include: { company: true, client: true },
@@ -260,7 +260,7 @@ export async function decideEstimate(
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "estimates.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const estimate = await prisma.estimate.findFirst({ where: { id, companyId } });
   if (!estimate) throw new AuthError("That estimate is not in your company.");
   if (estimate.status === "CONVERTED" || estimate.status === "DECLINED") {

@@ -67,7 +67,7 @@ export function can(role: RoleName, permission: Permission) {
 export function permissionForPath(pathname: string): Permission | null {
   if (pathname.startsWith("/master")) return "tenants.manage";
   if (pathname.startsWith("/team")) return "team.manage";
-  if (pathname.startsWith("/settings")) return "company.emailTemplates";
+  if (pathname.startsWith("/settings")) return null;
   if (pathname.startsWith("/reports")) return "reports.view";
   if (pathname.startsWith("/bookkeeping")) return "books.view";
   if (pathname.startsWith("/pipeline")) return "pipeline.view";

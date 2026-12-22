@@ -21,7 +21,7 @@ describe("role permissions", () => {
   it("maps sensitive routes to permissions", () => {
     assert.equal(permissionForPath("/reports"), "reports.view");
     assert.equal(permissionForPath("/team"), "team.manage");
-    assert.equal(permissionForPath("/settings"), "company.emailTemplates");
+    assert.equal(permissionForPath("/settings"), null);
     assert.equal(permissionForPath("/master/companies/1"), "tenants.manage");
     assert.equal(permissionForPath("/jobs/abc"), "jobs.view");
     assert.equal(permissionForPath("/dashboard"), null);

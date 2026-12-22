@@ -1,13 +1,24 @@
 import { prisma } from "@/lib/db";
 import { AuthError, assertCompany, type Viewer } from "@/lib/guards";
 
-export async function requireActiveCompany(companyId: string) {
+export async function requireActiveCompany(companyId: string, viewer?: Viewer) {
   const company = await prisma.company.findUnique({ where: { id: companyId } });
   if (!company) throw new AuthError("Company not found.");
   if (company.status !== "ACTIVE") {
-    throw new AuthError("This company is suspended. Worqtra has to reinstate the workspace before anything can change.");
+    if (viewer?.supportMode && viewer.role === "MASTER" && viewer.companyId === companyId) return company;
+    throw new AuthError("This company is suspended. Reach out to Worqtra. New requests, quotes, jobs, and invoices cannot be created.");
   }
   return company;
+}
+
+export async function companyIsSuspended(companyId: string) {
+  const company = await prisma.company.findUnique({ where: { id: companyId }, select: { status: true } });
+  return company?.status === "SUSPENDED";
+}
+
+export async function createsBlocked(viewer: Viewer) {
+  if (!viewer.companyId || viewer.supportMode) return false;
+  return companyIsSuspended(viewer.companyId);
 }
 
 export async function requireClient(companyId: string, clientId: string) {

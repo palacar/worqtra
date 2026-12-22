@@ -7,21 +7,25 @@ import { formatWhen } from "@/lib/dates";
 import { money } from "@/lib/format";
 import { moneySearchText } from "@/lib/search-match";
 import { listInvoices } from "@/server/invoices";
+import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
+import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
 
 export const metadata = { title: "Invoices" };
 
 export default async function InvoicesPage() {
   const viewer = await requireViewer();
   const invoices = await listInvoices(viewer);
+  const blocked = await createsBlocked(viewer);
   return (
     <div>
       <PageHeader
         eyebrow="Money"
         title="Invoices"
         description="Send a branded invoice, watch when the client opens it, and record checks, cash, or a simulated card payment."
-        action={{ href: "/invoices/new", label: "New invoice" }}
+        action={blocked ? undefined : { href: "/invoices/new", label: "New invoice" }}
       />
+      {blocked ? <div className="mb-4"><SuspendedCreateNotice /></div> : null}
       <ListSearch targetId="invoices-list" placeholder="Search number, client, title, or amount" />
       <div id="invoices-list" className="overflow-x-auto rounded-2xl border border-line bg-paper">
         <table className="w-full min-w-[760px] text-sm">

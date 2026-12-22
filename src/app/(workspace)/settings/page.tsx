@@ -1,8 +1,10 @@
 import { EmailTemplatesForm } from "@/components/email-templates-form";
 import { SettingsForm } from "@/components/editors";
+import { SupportForm } from "@/components/support-form";
 import { PageHeader } from "@/components/page-header";
 import { effectiveEmailTemplates } from "@/lib/email-templates";
 import { money } from "@/lib/format";
+import { accessRole } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { PLANS, monthlyCents } from "@/lib/plans";
 import { readUploadDataUrl } from "@/lib/storage";
@@ -17,7 +19,9 @@ export default async function SettingsPage() {
   if (!company) return null;
   const plan = PLANS[company.plan];
   const logo = readUploadDataUrl(company.logoPath);
-  const canEditProfile = can(viewer.role, "company.settings");
+  const role = accessRole(viewer);
+  const canEditProfile = can(role, "company.settings");
+  const canEditTemplates = can(role, "company.emailTemplates");
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-6">
@@ -40,9 +44,12 @@ export default async function SettingsPage() {
             />
           </div>
         ) : null}
-        <div className="rounded-2xl border border-line bg-paper p-5">
-          <EmailTemplatesForm templates={effectiveEmailTemplates(company)} />
-        </div>
+        {canEditTemplates ? (
+          <div className="rounded-2xl border border-line bg-paper p-5">
+            <EmailTemplatesForm templates={effectiveEmailTemplates(company)} />
+          </div>
+        ) : null}
+        <SupportForm companyName={company.name} email={viewer.email || company.email} />
       </div>
       <aside className="space-y-4">
         <div className="rounded-2xl border border-line bg-paper p-5">

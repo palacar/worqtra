@@ -30,7 +30,9 @@ import {
   sendInvoice,
   voidInvoice,
 } from "@/server/invoices";
-import { createTenant, setTenantAccess, setTenantPlan, setTenantSubscription } from "@/server/master";
+import { createTenant, deleteTenant, openSupportWorkspace, setTenantAccess, setTenantPlan, setTenantSubscription } from "@/server/master";
+import { setSupportTicketStatus, submitSupportTicket } from "@/server/support";
+import { clearSupportCookie, setSupportCookie } from "@/lib/session";
 import { movePipelineCard } from "@/server/pipeline-data";
 import { createVisit, removeFromCalendar, scheduleRequest, setVisitStatus } from "@/server/schedule";
 import { resetEmailTemplate, updateEmailTemplates, updateSettings } from "@/server/settings";
@@ -88,6 +90,52 @@ export async function loginAction(input: { email: string; password: string }): P
 export async function logoutAction() {
   await clearSessionCookie();
   redirect("/login");
+}
+
+export async function openWorkspaceAction(companyId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await openSupportWorkspace(viewer, companyId);
+    await setSupportCookie(companyId);
+    return {};
+  });
+  if (!result.ok) return result;
+  redirect("/dashboard");
+}
+
+export async function exitSupportModeAction(companyId?: string) {
+  const viewer = await requireViewer();
+  if (viewer.role !== "MASTER") redirect("/dashboard");
+  await clearSupportCookie();
+  redirect(companyId ? `/master/companies/${companyId}` : "/master");
+}
+
+export async function deleteCompanyAction(companyId: string, confirmName: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await deleteTenant(viewer, companyId, confirmName);
+    return {};
+  });
+  if (!result.ok) return result;
+  redirect("/master");
+}
+
+export async function submitSupportTicketAction(input: unknown) {
+  const viewer = await requireViewer();
+  return run(async () => {
+    await submitSupportTicket(viewer, input);
+    return {};
+  });
+}
+
+export async function setSupportTicketStatusAction(id: string, status: "OPEN" | "RESOLVED") {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await setSupportTicketStatus(viewer, id, status);
+    return {};
+  });
+  if (result.ok) refresh("/master/support", "/master");
+  return result;
 }
 
 export async function saveClientAction(input: unknown, id?: string) {

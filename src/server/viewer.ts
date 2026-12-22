@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import type { Viewer } from "@/lib/guards";
 import { readSession, SESSION_COOKIE } from "@/lib/jwt";
+import { SUPPORT_COOKIE } from "@/lib/session";
 
 export async function getViewer(): Promise<Viewer | null> {
   const jar = await cookies();
@@ -12,6 +13,20 @@ export async function getViewer(): Promise<Viewer | null> {
   if (!session) return null;
   const user = await prisma.user.findUnique({ where: { id: session.userId } });
   if (!user || !user.active) return null;
+  const supportCompanyId = user.role === "MASTER" ? jar.get(SUPPORT_COOKIE)?.value ?? null : null;
+  if (supportCompanyId) {
+    const company = await prisma.company.findUnique({ where: { id: supportCompanyId }, select: { id: true } });
+    if (company) {
+      return {
+        userId: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        companyId: company.id,
+        supportMode: true,
+      };
+    }
+  }
   return {
     userId: user.id,
     email: user.email,

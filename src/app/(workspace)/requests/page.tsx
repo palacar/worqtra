@@ -5,16 +5,20 @@ import { StatusBadge } from "@/components/status-badge";
 import { formatWhen } from "@/lib/dates";
 import { formatAddress } from "@/lib/format";
 import { listRequests } from "@/server/requests";
+import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
+import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
 
 export const metadata = { title: "Requests" };
 
 export default async function RequestsPage() {
   const viewer = await requireViewer();
   const requests = await listRequests(viewer);
+  const blocked = await createsBlocked(viewer);
   return (
     <div>
-      <PageHeader eyebrow="Work" title="Requests" description="Inbound work before it becomes an estimate." action={{ href: "/requests/new", label: "New request" }} />
+      <PageHeader eyebrow="Work" title="Requests" description="Inbound work before it becomes an estimate." action={blocked ? undefined : { href: "/requests/new", label: "New request" }} />
+      {blocked ? <div className="mb-4"><SuspendedCreateNotice /></div> : null}
       <ListSearch targetId="requests-list" placeholder="Search number, title, client, address, or description" />
       <div id="requests-list" className="overflow-x-auto rounded-2xl border border-line bg-paper">
         <table className="w-full min-w-[640px] text-sm">

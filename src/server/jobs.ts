@@ -2,7 +2,7 @@ import type { JobStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { jobProfit, lineAmountCents } from "@/lib/billing-math";
 import { hoursBetween, laborCents } from "@/lib/format";
-import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
+import { accessRole, AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { nextNumber } from "@/server/numbers";
 import { requireActiveCompany, technicianSeesJob } from "@/server/scope";
@@ -66,7 +66,7 @@ export async function createJob(
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "jobs.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const title = input.title.trim();
   if (!title) throw new AuthError("Add a job title.");
   const client = await prisma.client.findFirst({ where: { id: input.clientId, companyId } });
@@ -93,7 +93,7 @@ export async function createJob(
 export async function createJobFromEstimate(viewer: Viewer, estimateId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "jobs.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const estimate = await prisma.estimate.findFirst({ where: { id: estimateId, companyId }, include: { job: true } });
   if (!estimate) throw new AuthError("That estimate is not in your company.");
   if (estimate.job) return estimate.job;
@@ -131,7 +131,7 @@ export async function updateJob(
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "jobs.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const job = await prisma.job.findFirst({ where: { id, companyId } });
   if (!job) throw new AuthError("That job is not in your company.");
   if (input.assignedTechnicianId) {
@@ -152,7 +152,7 @@ export async function updateJob(
 }
 
 export async function jobFinancials(viewer: Viewer, jobId: string) {
-  if (!can(viewer.role, "books.view")) return null;
+  if (!can(accessRole(viewer), "books.view")) return null;
   const companyId = assertCompany(viewer);
   const job = await prisma.job.findFirst({
     where: { id: jobId, companyId },

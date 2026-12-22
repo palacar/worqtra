@@ -69,7 +69,7 @@ export async function createVisit(
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "schedule.manage");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const job = await prisma.job.findFirst({ where: { id: input.jobId, companyId } });
   if (!job || job.status === "CANCELED") throw new AuthError("Choose an open job in your company.");
   const technician = await resolveTechnician(companyId, input.technicianId);
@@ -101,7 +101,7 @@ export async function scheduleRequest(
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "schedule.manage");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const request = await prisma.request.findFirst({ where: { id: input.requestId, companyId } });
   if (!request || request.status === "LOST" || request.status === "CLOSED") {
     throw new AuthError("Choose an open request in your company.");
@@ -128,7 +128,7 @@ export async function scheduleRequest(
 export async function removeFromCalendar(viewer: Viewer, visitId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "schedule.manage");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const visit = await prisma.visit.findFirst({ where: { id: visitId, companyId } });
   if (!visit) throw new AuthError("That calendar entry is not in your company.");
   const updated = await prisma.visit.update({ where: { id: visit.id }, data: { status: "CANCELED" } });
@@ -147,7 +147,7 @@ export async function removeFromCalendar(viewer: Viewer, visitId: string) {
 export async function setVisitStatus(viewer: Viewer, visitId: string, status: "COMPLETED" | "CANCELED") {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "schedule.manage");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const visit = await prisma.visit.findFirst({ where: { id: visitId, companyId } });
   if (!visit) throw new AuthError("That visit is not in your company.");
   return prisma.visit.update({ where: { id: visitId }, data: { status } });

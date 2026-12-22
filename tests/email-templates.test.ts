@@ -161,7 +161,8 @@ describe("company email templates", () => {
     assert.equal(stillOther?.quoteEmailSubject, null);
 
     await assert.rejects(() => updateEmailTemplates(techA, { quoteEmailSubject: "Nope" }), AuthError);
-    await assert.rejects(() => getSettings(techA), AuthError);
+    const techSettings = await getSettings(techA);
+    assert.equal(techSettings.company?.id, adminA.companyId);
     await assert.rejects(
       () =>
         updateSettings(

@@ -10,7 +10,9 @@ import { money } from "@/lib/format";
 import { quoteFilterStatus, quoteOverview } from "@/lib/quote-overview";
 import { moneySearchText } from "@/lib/search-match";
 import { listEstimates } from "@/server/estimates";
+import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
+import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
 
 export const metadata = { title: "Quotes" };
 
@@ -18,6 +20,7 @@ export default async function EstimatesPage() {
   const viewer = await requireViewer();
   const estimates = await listEstimates(viewer);
   const stats = quoteOverview(estimates);
+  const blocked = await createsBlocked(viewer);
   return (
     <div>
       <PageHeader
@@ -25,14 +28,17 @@ export default async function EstimatesPage() {
         title="Quotes"
         description="Drafts, sent quotes, and approvals. Clients open a private link to accept or decline."
         actions={
-          <>
-            <Button asChild>
-              <Link href="/estimates/new">New Quote</Link>
-            </Button>
-            <QuotesMoreActions />
-          </>
+          blocked ? null : (
+            <>
+              <Button asChild>
+                <Link href="/estimates/new">New Quote</Link>
+              </Button>
+              <QuotesMoreActions />
+            </>
+          )
         }
       />
+      {blocked ? <div className="mb-4"><SuspendedCreateNotice /></div> : null}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <OverviewCard
           title="Overview"

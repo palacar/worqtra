@@ -47,7 +47,7 @@ export async function getQuoteTemplate(viewer: Viewer, id: string) {
 
 export async function saveQuoteTemplate(viewer: Viewer, input: unknown, id?: string) {
   const companyId = assertOffice(viewer);
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const data = templateSchema.parse(input);
   const items = data.items.map((item, index) => ({
     name: item.name,
@@ -90,7 +90,7 @@ export async function saveQuoteTemplate(viewer: Viewer, input: unknown, id?: str
 
 export async function deleteQuoteTemplate(viewer: Viewer, id: string) {
   const companyId = assertOffice(viewer);
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const existing = await prisma.quoteTemplate.findFirst({ where: { id, companyId } });
   if (!existing) throw new AuthError("That template is not in your company.");
   await prisma.quoteTemplate.delete({ where: { id } });
@@ -98,7 +98,7 @@ export async function deleteQuoteTemplate(viewer: Viewer, id: string) {
 
 export async function saveEstimateAsTemplate(viewer: Viewer, estimateId: string, name?: string) {
   const companyId = assertOffice(viewer);
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const estimate = await prisma.estimate.findFirst({
     where: { id: estimateId, companyId },
     include: { lines: { orderBy: { sortOrder: "asc" } } },
@@ -125,7 +125,7 @@ export async function saveEstimateAsTemplate(viewer: Viewer, estimateId: string,
 
 export async function applyQuoteTemplate(viewer: Viewer, estimateId: string, templateId: string) {
   const companyId = assertOffice(viewer);
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const [estimate, template] = await Promise.all([
     prisma.estimate.findFirst({ where: { id: estimateId, companyId } }),
     prisma.quoteTemplate.findFirst({ where: { id: templateId, companyId }, include: templateInclude }),

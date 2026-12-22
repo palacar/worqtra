@@ -54,7 +54,7 @@ export async function getRequest(viewer: Viewer, id: string) {
 export async function saveRequest(viewer: Viewer, input: unknown, id?: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "pipeline.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const data = requestSchema.parse(input);
   await requireClient(companyId, data.clientId);
   await requireProperty(companyId, data.clientId, data.propertyId);

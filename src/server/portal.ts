@@ -299,7 +299,7 @@ export async function listQuoteMessages(viewer: Viewer, estimateId: string) {
 export async function replyToQuote(viewer: Viewer, estimateId: string, body: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "estimates.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const estimate = await prisma.estimate.findFirst({ where: { id: estimateId, companyId } });
   if (!estimate) throw new AuthError("That quote is not in your company.");
   return prisma.quoteMessage.create({

@@ -63,7 +63,7 @@ export async function refreshInvoice(invoiceId: string) {
 export async function saveInvoice(viewer: Viewer, input: unknown, id?: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "invoices.write");
-  const company = await requireActiveCompany(companyId);
+  const company = await requireActiveCompany(companyId, viewer);
   const data = invoiceInputSchema.parse(input);
   await requireClient(companyId, data.clientId);
   await requireProperty(companyId, data.clientId, data.propertyId);
@@ -163,7 +163,7 @@ async function copyFinancials(source: {
 export async function createInvoiceFromEstimate(viewer: Viewer, estimateId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "invoices.write");
-  const company = await requireActiveCompany(companyId);
+  const company = await requireActiveCompany(companyId, viewer);
   const estimate = await prisma.estimate.findFirst({
     where: { id: estimateId, companyId },
     include: { lines: { orderBy: { sortOrder: "asc" } }, job: true },
@@ -187,7 +187,7 @@ export async function createInvoiceFromEstimate(viewer: Viewer, estimateId: stri
 export async function createInvoiceFromJob(viewer: Viewer, jobId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "invoices.write");
-  const company = await requireActiveCompany(companyId);
+  const company = await requireActiveCompany(companyId, viewer);
   const job = await prisma.job.findFirst({
     where: { id: jobId, companyId },
     include: { estimate: { include: { lines: { orderBy: { sortOrder: "asc" } } } } },
@@ -231,7 +231,7 @@ export async function sendInvoice(
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "invoices.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const invoice = await getInvoice(viewer, id);
   if (!invoice) throw new AuthError("That invoice is not in your company.");
   if (invoice.status === "VOID") throw new AuthError("Void invoices cannot be sent.");
@@ -277,7 +277,7 @@ export async function recordPayment(
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "invoices.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const invoice = await prisma.invoice.findFirst({ where: { id: invoiceId, companyId } });
   if (!invoice || invoice.status === "VOID") throw new AuthError("That invoice cannot take a payment.");
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
@@ -306,7 +306,7 @@ export async function recordPayment(
 export async function voidInvoice(viewer: Viewer, invoiceId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "invoices.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const invoice = await prisma.invoice.findFirst({ where: { id: invoiceId, companyId } });
   if (!invoice) throw new AuthError("That invoice is not in your company.");
   if (invoice.amountPaidCents > 0) throw new AuthError("Refund recorded payments before voiding this invoice.");

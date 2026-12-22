@@ -7,7 +7,9 @@ import { dateKeyFromUtcNoon, formatWhen } from "@/lib/dates";
 import { clientOptions } from "@/server/clients";
 import { fieldPanelProps } from "@/server/field-view";
 import { getRequest } from "@/server/requests";
+import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
+import { accessRole } from "@/lib/guards";
 
 export const metadata = { title: "Request" };
 
@@ -16,7 +18,8 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
   const request = await getRequest(viewer, (await params).id);
   if (!request) notFound();
   const field = await fieldPanelProps(viewer, { requestId: request.id });
-  const office = viewer.role !== "TECHNICIAN";
+  const office = accessRole(viewer) !== "TECHNICIAN";
+  const blocked = await createsBlocked(viewer);
   const clients = office ? await clientOptions(viewer) : [];
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -30,7 +33,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           </p>
           {request.description ? <p className="mt-4 whitespace-pre-wrap text-sm">{request.description}</p> : null}
           </div>
-          {office ? <RequestMoreMenu requestId={request.id} /> : null}
+          {office ? <RequestMoreMenu requestId={request.id} createsBlocked={blocked} /> : null}
         </div>
         {office ? (
           <div>

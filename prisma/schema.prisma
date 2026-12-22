@@ -38,6 +38,11 @@ enum BillingMode {
   STRIPE
 }
 
+enum SupportTicketStatus {
+  OPEN
+  RESOLVED
+}
+
 enum RequestStatus {
   NEW
   ASSESSED
@@ -172,6 +177,7 @@ model Company {
   fieldNotes    FieldNote[]
   fieldPhotos   FieldPhoto[]
   quoteMessages QuoteMessage[]
+  supportTickets SupportTicket[]
 }
 
 model User {
@@ -203,6 +209,7 @@ model User {
   fieldCheckIns     FieldCheckIn[]
   fieldNotes        FieldNote[]
   fieldPhotos       FieldPhoto[]
+  supportTickets    SupportTicket[]
 
   @@index([companyId])
 }
@@ -718,4 +725,22 @@ model BillingEvent {
   company Company @relation(fields: [companyId], references: [id])
 
   @@index([companyId, createdAt])
+}
+
+model SupportTicket {
+  id            String              @id @default(cuid())
+  companyId     String
+  companyName   String
+  contactEmail  String
+  message       String
+  submittedById String
+  status        SupportTicketStatus @default(OPEN)
+  createdAt     DateTime            @default(now())
+  resolvedAt    DateTime?
+
+  company     Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  submittedBy User    @relation(fields: [submittedById], references: [id])
+
+  @@index([companyId, createdAt])
+  @@index([status, createdAt])
 }

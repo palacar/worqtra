@@ -18,6 +18,7 @@ import { ensureClientPortalToken } from "@/server/clients";
 import { getEstimate, listMessages } from "@/server/estimates";
 import { listQuoteMessages } from "@/server/portal";
 import { appBaseUrl } from "@/server/url";
+import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -30,6 +31,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
   const { id } = await params;
   const estimate = await getEstimate(viewer, id);
   if (!estimate) notFound();
+  const blocked = await createsBlocked(viewer);
   const client = await ensureClientPortalToken(estimate.clientId, estimate.companyId);
   const messages = await listMessages(estimate.companyId, estimate.id);
   const thread = await listQuoteMessages(viewer, estimate.id);
@@ -54,7 +56,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
     <div>
       <div className="mb-4 flex items-center justify-end gap-2">
         <SendDialog kind="estimate" id={estimate.id} {...email} />
-        <EstimateMoreMenu estimateId={estimate.id} portalHref={portalQuote || portalLink} email={email} />
+        <EstimateMoreMenu estimateId={estimate.id} portalHref={portalQuote || portalLink} email={email} createsBlocked={blocked} />
       </div>
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <DocumentPaper
@@ -121,14 +123,14 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
                 <RunButton label="Mark declined" variant="ghost" run={decideEstimateAction.bind(null, estimate.id, "DECLINED", "")} />
               </>
             ) : null}
-            {estimate.status !== "DECLINED" ? (
+            {!blocked && estimate.status !== "DECLINED" ? (
               <RunButton
                 label={estimate.job ? "Open job" : "Convert to Job"}
                 run={jobFromEstimateAction.bind(null, estimate.id)}
                 hrefPrefix="/jobs/"
               />
             ) : null}
-            {estimate.status === "APPROVED" || estimate.status === "CONVERTED" ? (
+            {!blocked && (estimate.status === "APPROVED" || estimate.status === "CONVERTED") ? (
               <RunButton label="Create invoice" run={invoiceFromEstimateAction.bind(null, estimate.id)} hrefPrefix="/invoices/" />
             ) : null}
           </div>

@@ -5,7 +5,9 @@ import { oneParam } from "@/lib/format";
 import { prisma } from "@/lib/db";
 import { clientOptions } from "@/server/clients";
 import { listQuoteTemplates, serializeQuoteTemplate } from "@/server/quote-templates";
+import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
+import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
 
 export const metadata = { title: "New estimate" };
 
@@ -24,6 +26,14 @@ export default async function NewEstimatePage({
     ? await prisma.request.findFirst({ where: { id: requestId, companyId: viewer.companyId! } })
     : null;
   const today = todayKey();
+  if (await createsBlocked(viewer)) {
+    return (
+      <div>
+        <PageHeader eyebrow="Quotes" title="New quote" />
+        <SuspendedCreateNotice />
+      </div>
+    );
+  }
   return (
     <div>
       <PageHeader eyebrow="Quotes" title="New quote" description="Import a template or start from scratch. Client and property stay put when a template is imported." />

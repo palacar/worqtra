@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { money } from "@/lib/format";
-import { assertCompany, type Viewer } from "@/lib/guards";
+import { accessRole, assertCompany, type Viewer } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { normalizeQuery, recordMatches } from "@/lib/search-match";
 import { technicianSeesJob } from "@/server/scope";
@@ -37,23 +37,23 @@ export async function searchWorkspace(viewer: Viewer, rawQuery: string): Promise
   const companyId = assertCompany(viewer);
   const groups: SearchGroup[] = [];
 
-  if (can(viewer.role, "clients.manage") || viewer.role === "TECHNICIAN") {
+  if (can(accessRole(viewer), "clients.manage") || viewer.role === "TECHNICIAN") {
     const clients = await searchClients(viewer, companyId, query);
     if (clients.length) groups.push({ key: "clients", label: "Clients & properties", items: clients });
   }
-  if (can(viewer.role, "pipeline.view") || viewer.role === "TECHNICIAN") {
+  if (can(accessRole(viewer), "pipeline.view") || viewer.role === "TECHNICIAN") {
     const requests = await searchRequests(companyId, query, viewer);
     if (requests.length) groups.push({ key: "requests", label: "Requests", items: requests });
   }
-  if (can(viewer.role, "estimates.view")) {
+  if (can(accessRole(viewer), "estimates.view")) {
     const estimates = await searchEstimates(companyId, query);
     if (estimates.length) groups.push({ key: "estimates", label: "Estimates", items: estimates });
   }
-  if (can(viewer.role, "jobs.view")) {
+  if (can(accessRole(viewer), "jobs.view")) {
     const jobs = await searchJobs(viewer, companyId, query);
     if (jobs.length) groups.push({ key: "jobs", label: "Jobs", items: jobs });
   }
-  if (can(viewer.role, "invoices.view")) {
+  if (can(accessRole(viewer), "invoices.view")) {
     const invoices = await searchInvoices(companyId, query);
     if (invoices.length) groups.push({ key: "invoices", label: "Invoices", items: invoices });
   }

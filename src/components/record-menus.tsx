@@ -41,12 +41,16 @@ import {
   voidInvoiceAction,
 } from "@/server/actions";
 
-export function RequestMoreMenu({ requestId }: { requestId: string }) {
+export function RequestMoreMenu({ requestId, createsBlocked = false }: { requestId: string; createsBlocked?: boolean }) {
   return (
     <MoreMenu
       items={[
-        { label: "Convert to Quote", icon: FileText, tone: "copper", run: () => estimateFromRequestAction(requestId), hrefPrefix: "/estimates/" },
-        { label: "Convert to Job", icon: Briefcase, tone: "moss", run: () => jobFromRequestAction(requestId), hrefPrefix: "/jobs/" },
+        ...(createsBlocked
+          ? []
+          : [
+              { label: "Convert to Quote", icon: FileText, tone: "copper" as const, run: () => estimateFromRequestAction(requestId), hrefPrefix: "/estimates/" },
+              { label: "Convert to Job", icon: Briefcase, tone: "moss" as const, run: () => jobFromRequestAction(requestId), hrefPrefix: "/jobs/" },
+            ]),
         { label: "Archive", icon: Archive, dividerBefore: true, run: () => archiveRequestAction(requestId) },
         { label: "Print", icon: Printer, href: `/requests/${requestId}/print`, external: true },
         { label: "Delete", icon: Trash2, tone: "danger", dividerBefore: true, confirm: "Delete this request? Linked quotes and jobs stay on file.", run: () => deleteRequestAction(requestId), hrefPrefix: "/requests" },
@@ -59,9 +63,11 @@ export function EstimateMoreMenu({
   estimateId,
   portalHref,
   email,
+  createsBlocked = false,
 }: {
   estimateId: string;
   portalHref: string;
+  createsBlocked?: boolean;
   email: {
     number: string;
     clientName: string;
@@ -81,8 +87,12 @@ export function EstimateMoreMenu({
             icon: Mail,
             children: [{ label: "Email", onSelect: async () => { setEmailOpen(true); return { ok: true as const }; } }],
           },
-          { label: "Convert to Job", icon: Briefcase, tone: "moss", run: () => jobFromEstimateAction(estimateId), hrefPrefix: "/jobs/" },
-          { label: "Create Similar Quote", icon: Copy, run: () => duplicateEstimateAction(estimateId), hrefPrefix: "/estimates/" },
+          ...(createsBlocked
+            ? []
+            : [
+                { label: "Convert to Job", icon: Briefcase, tone: "moss" as const, run: () => jobFromEstimateAction(estimateId), hrefPrefix: "/jobs/" },
+                { label: "Create Similar Quote", icon: Copy, run: () => duplicateEstimateAction(estimateId), hrefPrefix: "/estimates/" },
+              ]),
           { label: "Save as Template", icon: LayoutTemplate, run: () => saveEstimateAsTemplateAction(estimateId), hrefPrefix: "/estimates/templates/" },
           {
             label: "Mark as...",
@@ -109,15 +119,19 @@ export function EstimateMoreMenu({
   );
 }
 
-export function JobMoreMenu({ jobId }: { jobId: string }) {
+export function JobMoreMenu({ jobId, createsBlocked = false }: { jobId: string; createsBlocked?: boolean }) {
   const [signing, setSigning] = useState(false);
   return (
     <>
       <MoreMenu
         items={[
           { label: "Close Job", icon: CheckCircle2, tone: "moss", run: () => completeJobAction(jobId) },
-          { label: "Create Similar Job", icon: Copy, run: () => duplicateJobAction(jobId), hrefPrefix: "/jobs/" },
-          { label: "Create Invoice", icon: Receipt, tone: "copper", run: () => invoiceFromJobAction(jobId), hrefPrefix: "/invoices/" },
+          ...(createsBlocked
+            ? []
+            : [
+                { label: "Create Similar Job", icon: Copy, run: () => duplicateJobAction(jobId), hrefPrefix: "/jobs/" },
+                { label: "Create Invoice", icon: Receipt, tone: "copper" as const, run: () => invoiceFromJobAction(jobId), hrefPrefix: "/invoices/" },
+              ]),
           { label: "Collect Signature", icon: PenLine, dividerBefore: true, run: async () => { setSigning(true); return { ok: true as const }; } },
           { label: "Print or Save PDF", icon: Printer, href: `/jobs/${jobId}/print`, external: true },
           { label: "Delete", icon: Trash2, tone: "danger", dividerBefore: true, confirm: "Delete this job?", run: () => deleteJobAction(jobId), hrefPrefix: "/jobs" },
@@ -137,9 +151,11 @@ export function InvoiceMoreMenu({
   invoiceId,
   portalHref,
   email,
+  createsBlocked = false,
 }: {
   invoiceId: string;
   portalHref: string;
+  createsBlocked?: boolean;
   email: {
     number: string;
     clientName: string;
@@ -158,7 +174,7 @@ export function InvoiceMoreMenu({
           icon: Mail,
           children: [{ label: "Email", onSelect: async () => { setEmailOpen(true); return { ok: true as const }; } }],
         },
-        { label: "Create Similar Invoice", icon: Copy, run: () => duplicateInvoiceAction(invoiceId), hrefPrefix: "/invoices/" },
+        ...(createsBlocked ? [] : [{ label: "Create Similar Invoice", icon: Copy, run: () => duplicateInvoiceAction(invoiceId), hrefPrefix: "/invoices/" }]),
         { label: "Preview as Client", icon: Eye, href: portalHref, external: true },
         { label: "Print or Save PDF", icon: Printer, href: `/api/invoices/${invoiceId}/pdf`, external: true },
         { label: "Close Invoice", icon: CheckCircle2, tone: "moss", dividerBefore: true, confirm: "Close this invoice and mark the remaining balance paid?", run: () => closeInvoiceAction(invoiceId) },

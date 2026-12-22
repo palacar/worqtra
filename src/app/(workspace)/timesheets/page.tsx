@@ -1,3 +1,4 @@
+import { accessRole } from "@/lib/guards";
 import Link from "next/link";
 import { ClockPanel } from "@/components/clock-panel";
 import { PageHeader } from "@/components/page-header";
@@ -88,7 +89,7 @@ export default async function TimesheetsPage({
                     {entry.reviewNote ? <p className="text-xs text-stone-500">{entry.reviewNote}</p> : null}
                   </td>
                   <td className="px-4 py-3">
-                    {can(viewer.role, "time.approve") ? (
+                    {can(accessRole(viewer), "time.approve") ? (
                       <div className="space-y-2">
                         {entry.status === "SUBMITTED" ? (
                           <div className="flex gap-2">

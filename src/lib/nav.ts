@@ -13,13 +13,17 @@ export type NavIcon =
   | "reports"
   | "team"
   | "settings"
-  | "companies";
+  | "companies"
+  | "support";
 
-export type NavItem = { href: string; label: string; icon: NavIcon; primary?: boolean };
+export type NavItem = { href: string; label: string; icon: NavIcon; primary?: boolean; badge?: number };
 
 export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN"): NavItem[] {
   if (role === "MASTER") {
-    return [{ href: "/master", label: "Companies", icon: "companies", primary: true }];
+    return [
+      { href: "/master", label: "Companies", icon: "companies", primary: true },
+      { href: "/master/support", label: "Support", icon: "support", primary: true },
+    ];
   }
   if (role === "TECHNICIAN") {
     return [
@@ -28,6 +32,7 @@ export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN"): Nav
       { href: "/jobs", label: "Jobs", icon: "jobs", primary: true },
       { href: "/timesheets", label: "Time", icon: "time", primary: true },
       { href: "/expenses", label: "Expenses", icon: "expenses" },
+      { href: "/settings", label: "Support", icon: "settings" },
     ];
   }
   const items: NavItem[] = [

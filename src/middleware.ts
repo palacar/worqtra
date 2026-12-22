@@ -21,7 +21,7 @@ export async function middleware(request: NextRequest) {
   }
 
   const role = session?.role;
-  const blockedForTech = ["/pipeline", "/clients", "/estimates", "/invoices", "/requests", "/bookkeeping", "/reports", "/team", "/settings"];
+  const blockedForTech = ["/pipeline", "/clients", "/estimates", "/invoices", "/requests", "/bookkeeping", "/reports", "/team"];
   const technicianRequestDetail = /^\/requests\/(?!new$)[^/]+$/.test(pathname);
   const technicianApiBlocked = ["/api/estimates", "/api/invoices", "/api/reports"];
   if (
@@ -35,7 +35,15 @@ export async function middleware(request: NextRequest) {
   if (role === "MANAGER" && pathname.startsWith("/team")) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
-  if (role === "MASTER" && !pathname.startsWith("/master") && pathname !== "/account" && !pathname.startsWith("/api") && !isPublic) {
+  const supportCompanyId = request.cookies.get("supportCompanyId")?.value;
+  if (
+    role === "MASTER" &&
+    !supportCompanyId &&
+    !pathname.startsWith("/master") &&
+    pathname !== "/account" &&
+    !pathname.startsWith("/api") &&
+    !isPublic
+  ) {
     return NextResponse.redirect(new URL("/master", request.url));
   }
   if (role && role !== "MASTER" && pathname.startsWith("/master")) {

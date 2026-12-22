@@ -3,7 +3,9 @@ import { PageHeader } from "@/components/page-header";
 import { addDateKey, todayKey } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { clientOptions } from "@/server/clients";
+import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
+import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
 
 export const metadata = { title: "New invoice" };
 
@@ -12,6 +14,14 @@ export default async function NewInvoicePage() {
   const clients = await clientOptions(viewer);
   const company = await prisma.company.findUnique({ where: { id: viewer.companyId! } });
   const today = todayKey();
+  if (await createsBlocked(viewer)) {
+    return (
+      <div>
+        <PageHeader eyebrow="Invoices" title="New invoice" />
+        <SuspendedCreateNotice />
+      </div>
+    );
+  }
   return (
     <div>
       <PageHeader eyebrow="Invoices" title="New invoice" description="Use this for work that did not start as an estimate. Otherwise create the invoice from the job or estimate so the lines come along." />

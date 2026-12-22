@@ -35,7 +35,7 @@ async function assertAdminRemains(companyId: string, userId: string, next: { act
 export async function createMember(viewer: Viewer, input: unknown) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "team.manage");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const data = memberSchema.parse(input);
   const count = await prisma.user.count({ where: { companyId } });
   return prisma.user.create({
@@ -59,7 +59,7 @@ export async function updateMember(
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "team.manage");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const current = await assertAdminRemains(companyId, userId, input);
   if (input.role === "MASTER" as Role) throw new AuthError("That role cannot be assigned here.");
   return prisma.user.update({

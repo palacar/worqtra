@@ -1,3 +1,4 @@
+import { accessRole } from "@/lib/guards";
 import Link from "next/link";
 import { ExpenseForm } from "@/components/editors";
 import { PageHeader } from "@/components/page-header";
@@ -51,7 +52,7 @@ export default async function ExpensesPage() {
                   <td className="px-4 py-3 text-right">{money(expense.amountCents)}</td>
                   <td className="px-4 py-3">
                     <StatusBadge status={expense.status} />
-                    {can(viewer.role, "expenses.approve") && expense.status === "SUBMITTED" ? (
+                    {can(accessRole(viewer), "expenses.approve") && expense.status === "SUBMITTED" ? (
                       <div className="mt-2 flex gap-2">
                         <RunButton label="Approve" run={reviewExpenseAction.bind(null, expense.id, "APPROVED", "")} />
                         <RunButton label="Reject" variant="ghost" run={reviewExpenseAction.bind(null, expense.id, "REJECTED", "")} />

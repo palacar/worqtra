@@ -44,6 +44,7 @@ const ICONS: Record<NavIcon, typeof LayoutDashboard> = {
   team: Users,
   settings: Settings,
   companies: Building2,
+  support: Inbox,
 };
 
 function active(pathname: string, href: string) {
@@ -58,6 +59,7 @@ export function Shell({
   userName,
   nav,
   banner,
+  topBanner,
   children,
 }: {
   section: string;
@@ -66,6 +68,7 @@ export function Shell({
   userName: string;
   nav: NavItem[];
   banner?: string | null;
+  topBanner?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -88,7 +91,8 @@ export function Shell({
           )}
         >
           <Icon className="h-4 w-4" />
-          {item.label}
+          <span className="flex-1">{item.label}</span>
+          {item.badge ? <span className="rounded-full bg-copper px-1.5 text-[10px] font-semibold text-white">{item.badge}</span> : null}
         </Link>
       );
     });
@@ -170,6 +174,7 @@ export function Shell({
             <GlobalSearch />
           </div>
         </div>
+        {topBanner}
         {banner ? (
           <div className="no-print border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950 sm:px-8">{banner}</div>
         ) : null}

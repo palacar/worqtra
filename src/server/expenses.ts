@@ -31,7 +31,7 @@ export async function listExpenses(viewer: Viewer) {
 export async function createExpense(viewer: Viewer, input: unknown, file: File | null) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "expenses.view");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const data = expenseSchema.parse(input);
   if (data.jobId) await requireJob(viewer, data.jobId);
   let receiptPath: string | null = null;
@@ -64,7 +64,7 @@ export async function createExpense(viewer: Viewer, input: unknown, file: File |
 export async function reviewExpense(viewer: Viewer, id: string, decision: "APPROVED" | "REJECTED", reviewNote = "") {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "expenses.approve");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const expense = await prisma.expense.findFirst({ where: { id, companyId } });
   if (!expense) throw new AuthError("That expense is not in your company.");
   if (expense.status !== "SUBMITTED") throw new AuthError("Only submitted expenses can be reviewed.");

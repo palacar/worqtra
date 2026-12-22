@@ -15,7 +15,7 @@ function assertSignature(data: string) {
 export async function createJobFromRequest(viewer: Viewer, requestId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "jobs.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const request = await prisma.request.findFirst({
     where: { id: requestId, companyId },
     include: { jobs: { where: { status: { not: "CANCELED" } }, orderBy: { createdAt: "desc" } } },
@@ -45,7 +45,7 @@ export async function createJobFromRequest(viewer: Viewer, requestId: string) {
 export async function archiveRequest(viewer: Viewer, requestId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "pipeline.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const request = await prisma.request.findFirst({ where: { id: requestId, companyId } });
   if (!request) throw new AuthError("That request is not in your company.");
   return prisma.request.update({ where: { id: request.id }, data: { status: "CLOSED" } });
@@ -54,7 +54,7 @@ export async function archiveRequest(viewer: Viewer, requestId: string) {
 export async function deleteRequest(viewer: Viewer, requestId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "pipeline.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const request = await prisma.request.findFirst({ where: { id: requestId, companyId } });
   if (!request) throw new AuthError("That request is not in your company.");
   await prisma.$transaction([
@@ -71,7 +71,7 @@ export async function deleteRequest(viewer: Viewer, requestId: string) {
 export async function duplicateEstimate(viewer: Viewer, estimateId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "estimates.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const estimate = await prisma.estimate.findFirst({
     where: { id: estimateId, companyId },
     include: { lines: { orderBy: { sortOrder: "asc" } } },
@@ -117,7 +117,7 @@ export async function duplicateEstimate(viewer: Viewer, estimateId: string) {
 export async function markEstimateAwaiting(viewer: Viewer, estimateId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "estimates.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const estimate = await prisma.estimate.findFirst({ where: { id: estimateId, companyId } });
   if (!estimate) throw new AuthError("That quote is not in your company.");
   if (estimate.status === "CONVERTED" || estimate.status === "DECLINED") {
@@ -136,7 +136,7 @@ export async function collectEstimateSignature(
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "estimates.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const estimate = await prisma.estimate.findFirst({ where: { id: estimateId, companyId } });
   if (!estimate) throw new AuthError("That quote is not in your company.");
   if (estimate.status === "DECLINED") throw new AuthError("A declined quote cannot be signed.");
@@ -160,7 +160,7 @@ export async function collectEstimateSignature(
 export async function deleteEstimate(viewer: Viewer, estimateId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "estimates.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const estimate = await prisma.estimate.findFirst({
     where: { id: estimateId, companyId },
     include: { job: true, invoices: { select: { id: true } } },
@@ -175,7 +175,7 @@ export async function deleteEstimate(viewer: Viewer, estimateId: string) {
 export async function duplicateJob(viewer: Viewer, jobId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "jobs.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const job = await prisma.job.findFirst({
     where: { id: jobId, companyId },
     include: { estimate: { include: { lines: { orderBy: { sortOrder: "asc" } } } } },
@@ -206,7 +206,7 @@ export async function collectJobSignature(
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "jobs.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const job = await prisma.job.findFirst({ where: { id: jobId, companyId } });
   if (!job) throw new AuthError("That job is not in your company.");
   const name = input.name.trim();
@@ -224,7 +224,7 @@ export async function collectJobSignature(
 export async function deleteJob(viewer: Viewer, jobId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "jobs.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const job = await prisma.job.findFirst({
     where: { id: jobId, companyId },
     include: { invoices: { select: { id: true } } },
@@ -245,7 +245,7 @@ export async function deleteJob(viewer: Viewer, jobId: string) {
 export async function duplicateInvoice(viewer: Viewer, invoiceId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "invoices.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const invoice = await prisma.invoice.findFirst({
     where: { id: invoiceId, companyId },
     include: { lines: { orderBy: { sortOrder: "asc" } } },
@@ -295,7 +295,7 @@ export async function duplicateInvoice(viewer: Viewer, invoiceId: string) {
 export async function closeInvoice(viewer: Viewer, invoiceId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "invoices.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const invoice = await prisma.invoice.findFirst({ where: { id: invoiceId, companyId } });
   if (!invoice) throw new AuthError("That invoice is not in your company.");
   if (invoice.status === "VOID") throw new AuthError("A void invoice cannot be closed.");
@@ -312,7 +312,7 @@ export async function closeInvoice(viewer: Viewer, invoiceId: string) {
 export async function deleteInvoice(viewer: Viewer, invoiceId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "invoices.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const invoice = await prisma.invoice.findFirst({
     where: { id: invoiceId, companyId },
     include: { payments: { select: { id: true } } },

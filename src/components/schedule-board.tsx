@@ -53,6 +53,7 @@ export function ScheduleBoard({
   jobs,
   requests,
   people,
+  createsBlocked = false,
 }: {
   days: string[];
   today: string;
@@ -62,6 +63,7 @@ export function ScheduleBoard({
   jobs: Option[];
   requests: Option[];
   people: { id: string; name: string }[];
+  createsBlocked?: boolean;
 }) {
   const router = useRouter();
   const [menu, setMenu] = useState<Menu>(null);
@@ -234,7 +236,9 @@ export function ScheduleBoard({
                     ["existing-job", "Add existing job"],
                     ["existing-request", "Add existing request"],
                   ] as const
-                ).map(([kind, label]) => (
+                )
+                  .filter(([kind]) => !createsBlocked || (kind !== "new-request" && kind !== "new-job"))
+                  .map(([kind, label]) => (
                   <button
                     key={kind}
                     type="button"

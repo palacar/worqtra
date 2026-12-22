@@ -72,7 +72,7 @@ export async function getClient(viewer: Viewer, id: string) {
 export async function saveClient(viewer: Viewer, input: unknown, id?: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "clients.manage");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const data = clientSchema.parse(input);
   const payload = {
     name: data.name,
@@ -91,7 +91,7 @@ export async function saveClient(viewer: Viewer, input: unknown, id?: string) {
 export async function addProperty(viewer: Viewer, clientId: string, input: unknown) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "clients.manage");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const client = await prisma.client.findFirst({ where: { id: clientId, companyId } });
   if (!client) return null;
   const data = propertySchema.parse(input);

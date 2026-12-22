@@ -18,6 +18,7 @@ import { listMessages } from "@/server/estimates";
 import { ensureClientPortalToken } from "@/server/clients";
 import { getInvoice } from "@/server/invoices";
 import { appBaseUrl } from "@/server/url";
+import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 
 export const metadata = { title: "Invoice" };
@@ -27,6 +28,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const { id } = await params;
   const invoice = await getInvoice(viewer, id);
   if (!invoice) notFound();
+  const blocked = await createsBlocked(viewer);
   const messages = await listMessages(invoice.companyId, invoice.id);
   const status = invoiceDisplayStatus(invoice);
   const link = `${await appBaseUrl()}/p/i/${invoice.publicToken}`;
@@ -53,7 +55,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           <PaymentDialog invoiceId={invoice.id} balanceCents={invoice.balanceCents} today={todayKey()} label="Collect Payment" />
         ) : null}
         {invoice.status !== "VOID" ? <SendDialog kind="invoice" id={invoice.id} {...email} /> : null}
-        <InvoiceMoreMenu invoiceId={invoice.id} portalHref={portalInvoice} email={email} />
+        <InvoiceMoreMenu invoiceId={invoice.id} portalHref={portalInvoice} email={email} createsBlocked={blocked} />
       </div>
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <DocumentPaper

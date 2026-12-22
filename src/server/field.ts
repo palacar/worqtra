@@ -4,7 +4,7 @@ import path from "path";
 import { zipSync } from "fflate";
 import type { FieldPhotoCategory } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { AuthError, assertCompany, type Viewer } from "@/lib/guards";
+import { accessRole, AuthError, assertCompany, type Viewer } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { mimeForKey, resolveUpload, uploadsRoot } from "@/lib/storage";
 import { technicianSeesJob } from "@/server/scope";
@@ -41,7 +41,7 @@ export async function requireFieldTarget(viewer: Viewer, target: FieldTarget) {
     if (viewer.role === "TECHNICIAN" && !technicianSeesJob(job, viewer.userId)) {
       throw new AuthError("That job is not assigned to you.");
     }
-    if (viewer.role !== "TECHNICIAN" && !can(viewer.role, "jobs.view")) {
+    if (viewer.role !== "TECHNICIAN" && !can(accessRole(viewer), "jobs.view")) {
       throw new AuthError("Your role cannot do that.");
     }
     return { companyId, jobId: job.id, requestId: null as string | null, label: job.number };
@@ -52,7 +52,7 @@ export async function requireFieldTarget(viewer: Viewer, target: FieldTarget) {
   if (viewer.role === "TECHNICIAN") {
     const allowed = await technicianSeesRequest(companyId, request.id, viewer.userId);
     if (!allowed) throw new AuthError("That request is not assigned to you.");
-  } else if (!can(viewer.role, "pipeline.view")) {
+  } else if (!can(accessRole(viewer), "pipeline.view")) {
     throw new AuthError("Your role cannot do that.");
   }
   return { companyId, jobId: null as string | null, requestId: request.id, label: request.number };
@@ -76,7 +76,7 @@ export async function checkIn(
   photo?: File | null,
 ) {
   const scope = await requireFieldTarget(viewer, target);
-  await requireActiveCompany(scope.companyId);
+  await requireActiveCompany(scope.companyId, viewer);
   const open = await prisma.fieldCheckIn.findFirst({
     where: { companyId: scope.companyId, userId: viewer.userId, checkOutAt: null, ...targetWhere(target) },
   });
@@ -98,7 +98,7 @@ export async function checkIn(
 
 export async function checkOut(viewer: Viewer, target: FieldTarget, note: string, photo?: File | null) {
   const scope = await requireFieldTarget(viewer, target);
-  await requireActiveCompany(scope.companyId);
+  await requireActiveCompany(scope.companyId, viewer);
   const open = await prisma.fieldCheckIn.findFirst({
     where: { companyId: scope.companyId, userId: viewer.userId, checkOutAt: null, ...targetWhere(target) },
   });
@@ -115,7 +115,7 @@ export async function checkOut(viewer: Viewer, target: FieldTarget, note: string
 
 export async function addFieldNote(viewer: Viewer, target: FieldTarget, body: string) {
   const scope = await requireFieldTarget(viewer, target);
-  await requireActiveCompany(scope.companyId);
+  await requireActiveCompany(scope.companyId, viewer);
   const text = body.trim();
   if (!text) throw new AuthError("Write a field note.");
   return prisma.fieldNote.create({
@@ -144,7 +144,7 @@ export async function saveFieldPhoto(
   checkInId?: string | null,
 ) {
   const scope = await requireFieldTarget(viewer, target);
-  await requireActiveCompany(scope.companyId);
+  await requireActiveCompany(scope.companyId, viewer);
   const kind = extensionFor(file);
   const typeOk = !file.type || ALLOWED.has(file.type) || file.type === "image/jpg";
   if (!typeOk) throw new AuthError("Upload a JPG, PNG, or WEBP photo.");
@@ -172,7 +172,7 @@ export async function saveFieldPhoto(
 export async function updateFieldNote(viewer: Viewer, noteId: string, body: string) {
   if (viewer.role === "TECHNICIAN") throw new AuthError("Technicians cannot edit notes.");
   const companyId = assertCompany(viewer);
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const note = await prisma.fieldNote.findFirst({ where: { id: noteId, companyId } });
   if (!note) throw new AuthError("That note is not in your company.");
   await requireFieldTarget(viewer, { jobId: note.jobId, requestId: note.requestId });
@@ -184,7 +184,7 @@ export async function updateFieldNote(viewer: Viewer, noteId: string, body: stri
 export async function deleteFieldNote(viewer: Viewer, noteId: string) {
   if (viewer.role === "TECHNICIAN") throw new AuthError("Technicians cannot delete notes.");
   const companyId = assertCompany(viewer);
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const note = await prisma.fieldNote.findFirst({ where: { id: noteId, companyId } });
   if (!note) throw new AuthError("That note is not in your company.");
   await requireFieldTarget(viewer, { jobId: note.jobId, requestId: note.requestId });
@@ -196,7 +196,7 @@ export async function deleteFieldPhoto(viewer: Viewer, photoId: string) {
   if (viewer.role !== "ADMIN" && viewer.role !== "MANAGER") {
     throw new AuthError("Only an admin or manager can delete a photo.");
   }
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const photo = await prisma.fieldPhoto.findFirst({ where: { id: photoId, companyId } });
   if (!photo) throw new AuthError("That photo is not in your company.");
   await requireFieldTarget(viewer, { jobId: photo.jobId, requestId: photo.requestId });

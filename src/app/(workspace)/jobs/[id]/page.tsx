@@ -10,12 +10,14 @@ import { StatusBadge } from "@/components/status-badge";
 import { formatAddress, formatHours, formatPercent, laborCents, mapsHref, money } from "@/lib/format";
 import { hoursBetween } from "@/lib/format";
 import { formatWhen } from "@/lib/dates";
+import { accessRole } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { completeAndInvoiceAction, completeJobAction, invoiceFromJobAction } from "@/server/actions";
 import { fieldPanelProps } from "@/server/field-view";
 import { jobFinancials, getJob } from "@/server/jobs";
 import { listCrew } from "@/server/schedule";
 import { openTimeEntry } from "@/server/time";
+import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 
 export const metadata = { title: "Job" };
@@ -25,11 +27,12 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const { id } = await params;
   const job = await getJob(viewer, id);
   if (!job) notFound();
+  const blocked = await createsBlocked(viewer);
   const financials = await jobFinancials(viewer, job.id);
-  const crew = can(viewer.role, "jobs.write") ? await listCrew(viewer) : [];
+  const crew = can(accessRole(viewer), "jobs.write") ? await listCrew(viewer) : [];
   const open = viewer.role === "TECHNICIAN" ? await openTimeEntry(viewer) : null;
   const address = job.property ? formatAddress(job.property) : "";
-  const showMoney = can(viewer.role, "invoices.view");
+  const showMoney = can(accessRole(viewer), "invoices.view");
   const field = await fieldPanelProps(viewer, { jobId: job.id });
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -43,7 +46,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             <span className="text-sm text-stone-600">{job.client.name}</span>
           </div>
           </div>
-          {can(viewer.role, "jobs.write") ? <JobMoreMenu jobId={job.id} /> : null}
+          {can(accessRole(viewer), "jobs.write") ? <JobMoreMenu jobId={job.id} createsBlocked={blocked} /> : null}
         </div>
         {address ? (
           <a className="block text-sm text-copper" href={mapsHref(address)}>
@@ -135,7 +138,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             jobs={[{ id: job.id, label: `${job.number} · ${job.title}` }]}
           />
         ) : null}
-        {can(viewer.role, "jobs.write") ? (
+        {can(accessRole(viewer), "jobs.write") ? (
           <div className="rounded-2xl border border-line bg-paper p-4">
             <JobStatusForm
               jobId={job.id}
@@ -148,10 +151,10 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               {job.status !== "COMPLETED" && job.status !== "CANCELED" ? (
                 <RunButton label="Mark job completed" run={completeJobAction.bind(null, job.id)} />
               ) : null}
-              {job.status !== "CANCELED" ? (
+              {!blocked && job.status !== "CANCELED" ? (
                 <RunButton label="Complete & create invoice" run={completeAndInvoiceAction.bind(null, job.id)} hrefPrefix="/invoices/" />
               ) : null}
-              <RunButton label="Create invoice" run={invoiceFromJobAction.bind(null, job.id)} hrefPrefix="/invoices/" hrefSuffix="/edit" />
+              {blocked ? null : <RunButton label="Create invoice" run={invoiceFromJobAction.bind(null, job.id)} hrefPrefix="/invoices/" hrefSuffix="/edit" />}
             </div>
             {job.estimate ? (
               <Link className="mt-3 block text-sm text-copper" href={`/estimates/${job.estimate.id}`}>

@@ -31,7 +31,7 @@ export async function updateTimeEntry(
   if (viewer.role === "TECHNICIAN") throw new AuthError("Technicians cannot edit timesheets.");
   const companyId = assertCompany(viewer);
   assertCan(viewer, "time.approve");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const entry = await prisma.timeEntry.findFirst({ where: { id, companyId } });
   if (!entry) throw new AuthError("That time entry is not in your company.");
   if (input.jobId) await requireJob(viewer, input.jobId);
@@ -54,7 +54,7 @@ export async function deleteTimeEntry(viewer: Viewer, id: string) {
   if (viewer.role === "TECHNICIAN") throw new AuthError("Technicians cannot delete timesheets.");
   const companyId = assertCompany(viewer);
   assertCan(viewer, "time.approve");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const entry = await prisma.timeEntry.findFirst({ where: { id, companyId } });
   if (!entry) throw new AuthError("That time entry is not in your company.");
   await prisma.timeEntry.delete({ where: { id } });
@@ -71,7 +71,7 @@ export async function openTimeEntry(viewer: Viewer) {
 export async function clockIn(viewer: Viewer, jobId?: string | null) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "time.view");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const open = await openTimeEntry(viewer);
   if (open) throw new AuthError("You are already clocked in. Clock out before starting another entry.");
   if (jobId) await requireJob(viewer, jobId);
@@ -83,7 +83,7 @@ export async function clockIn(viewer: Viewer, jobId?: string | null) {
 export async function clockOut(viewer: Viewer, notes?: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "time.view");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const open = await openTimeEntry(viewer);
   if (!open) throw new AuthError("You are not clocked in.");
   return prisma.timeEntry.update({
@@ -95,7 +95,7 @@ export async function clockOut(viewer: Viewer, notes?: string) {
 export async function reviewTimeEntry(viewer: Viewer, id: string, decision: "APPROVED" | "REJECTED", reviewNote = "") {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "time.approve");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   const entry = await prisma.timeEntry.findFirst({ where: { id, companyId } });
   if (!entry) throw new AuthError("That time entry is not in your company.");
   if (entry.status !== "SUBMITTED") throw new AuthError("Only submitted time can be reviewed.");

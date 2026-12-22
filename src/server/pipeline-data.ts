@@ -67,7 +67,7 @@ export async function movePipelineCard(
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "pipeline.write");
-  await requireActiveCompany(companyId);
+  await requireActiveCompany(companyId, viewer);
   if (input.column === "paid") {
     throw new AuthError("Record a payment on the invoice to move this into Paid.");
   }

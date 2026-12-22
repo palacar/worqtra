@@ -2,7 +2,9 @@ import { RequestForm } from "@/components/editors";
 import { PageHeader } from "@/components/page-header";
 import { oneParam } from "@/lib/format";
 import { clientOptions } from "@/server/clients";
+import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
+import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
 
 export const metadata = { title: "New request" };
 
@@ -14,6 +16,14 @@ export default async function NewRequestPage({
   const viewer = await requireViewer();
   const clients = await clientOptions(viewer);
   const clientId = oneParam((await searchParams).client) || clients[0]?.id;
+  if (await createsBlocked(viewer)) {
+    return (
+      <div className="max-w-xl">
+        <PageHeader eyebrow="Requests" title="New request" />
+        <SuspendedCreateNotice />
+      </div>
+    );
+  }
   return (
     <div className="max-w-xl">
       <PageHeader eyebrow="Requests" title="New request" />

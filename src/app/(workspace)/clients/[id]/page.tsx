@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { formatAddress, money } from "@/lib/format";
 import { getClient } from "@/server/clients";
 import { appBaseUrl } from "@/server/url";
+import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 
 export const metadata = { title: "Client" };
@@ -15,6 +16,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const client = await getClient(viewer, (await params).id);
   if (!client) notFound();
   const portalLink = `${await appBaseUrl()}/portal/${client.portalToken}`;
+  const blocked = await createsBlocked(viewer);
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-4">
@@ -23,12 +25,16 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <p className="text-sm text-stone-600">{[client.email, client.phone].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
-          <Link className="rounded-lg bg-copper px-3 py-2 text-white" href={`/estimates/new?client=${client.id}`}>
-            New estimate
-          </Link>
-          <Link className="rounded-lg border border-line bg-paper px-3 py-2" href={`/requests/new?client=${client.id}`}>
-            New request
-          </Link>
+          {blocked ? null : (
+            <>
+              <Link className="rounded-lg bg-copper px-3 py-2 text-white" href={`/estimates/new?client=${client.id}`}>
+                New estimate
+              </Link>
+              <Link className="rounded-lg border border-line bg-paper px-3 py-2" href={`/requests/new?client=${client.id}`}>
+                New request
+              </Link>
+            </>
+          )}
           <a className="rounded-lg border border-line bg-paper px-3 py-2" href={portalLink}>
             Open client portal
           </a>

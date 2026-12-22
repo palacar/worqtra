@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { BillingControls } from "@/components/editors";
+import { MasterCompanyActions } from "@/components/master-company-actions";
 import { StatusBadge } from "@/components/status-badge";
 import { formatWhen } from "@/lib/dates";
 import { money } from "@/lib/format";
@@ -54,9 +55,12 @@ export default async function TenantPage({ params }: { params: Promise<{ id: str
           ))}
         </ul>
       </div>
-      <aside className="rounded-2xl border border-line bg-paper p-5">
-        <h2 className="mb-3 font-serif text-2xl">Subscription</h2>
-        <BillingControls companyId={company.id} plan={company.plan} status={company.subscriptionStatus} suspended={company.status === "SUSPENDED"} />
+      <aside className="space-y-4">
+        <div className="rounded-2xl border border-line bg-paper p-5">
+          <h2 className="mb-3 font-serif text-2xl">Subscription</h2>
+          <BillingControls companyId={company.id} plan={company.plan} status={company.subscriptionStatus} suspended={company.status === "SUSPENDED"} />
+        </div>
+        <MasterCompanyActions companyId={company.id} companyName={company.name} />
       </aside>
     </div>
   );
