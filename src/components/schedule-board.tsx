@@ -106,7 +106,7 @@ export function ScheduleBoard({
               key={day}
               type="button"
               onClick={(event) => openDay(day, event)}
-              className={`rounded-t-lg px-2 py-2 text-left text-sm ${day === today ? "bg-copper text-white" : "bg-paper"}`}
+              className={`rounded-t-lg border border-b-0 border-[#e5e7eb] px-2 py-2 text-left text-sm ${day === today ? "border-copper bg-copper text-white" : "bg-[#f8fafc] text-[#0f172a]"}`}
             >
               {formatWeekday(day)}
             </button>
@@ -121,9 +121,16 @@ export function ScheduleBoard({
           {columns.map((column) => (
             <div
               key={column.day}
-              className="relative h-[640px] rounded-b-xl border border-line bg-paper"
+              className="relative h-[640px] rounded-b-xl border border-[#e5e7eb] bg-white"
               onClick={(event) => openDay(column.day, event)}
             >
+              {Array.from({ length: 11 }, (_, index) => (
+                <div
+                  key={index}
+                  className="pointer-events-none absolute left-0 right-0 border-t border-[#e5e7eb]"
+                  style={{ top: `${(index / 11) * 100}%` }}
+                />
+              ))}
               {column.items
                 .filter((item) => item.endMin > START && item.startMin < END)
                 .map((item) => {
@@ -160,7 +167,7 @@ export function ScheduleBoard({
 
       <div className="space-y-4 lg:hidden">
         {columns.map((column) => (
-          <section key={column.day} className="rounded-2xl border border-line bg-paper p-4">
+          <section key={column.day} className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <button type="button" className="font-serif text-xl" onClick={(event) => openDay(column.day, event)}>
               {formatWeekday(column.day)}
             </button>
@@ -171,7 +178,7 @@ export function ScheduleBoard({
                 <li key={item.id}>
                   <button
                     type="button"
-                    className="w-full rounded-xl border border-line p-3 text-left text-sm"
+                    className="w-full rounded-lg border border-[#e2e8f0] bg-white p-3 text-left text-sm hover:bg-[#f8fafc]"
                     onClick={(event) => openItem(item, event)}
                   >
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-copper">{item.kind === "request" ? "Request" : "Job"}</span>
@@ -190,48 +197,50 @@ export function ScheduleBoard({
 
       {menu ? (
         <div
-          className="fixed z-50 w-56 rounded-xl border border-line bg-paper p-1 shadow-lg"
-          style={{ left: Math.min(menu.x, window.innerWidth - 240), top: Math.min(menu.y, window.innerHeight - 220) }}
+          className="fixed z-50 w-60 overflow-hidden rounded-xl border border-[#e2e8f0] bg-white shadow-[0_10px_25px_-5px_rgba(15,23,42,0.12),0_4px_10px_-4px_rgba(15,23,42,0.06)]"
+          style={{ left: Math.min(menu.x, window.innerWidth - 256), top: Math.min(menu.y, window.innerHeight - 240) }}
           onClick={(event) => event.stopPropagation()}
         >
           {menu.type === "day" ? (
             <>
-              <p className="px-3 py-2 text-xs text-stone-500">{formatWeekday(menu.date)}</p>
-              {(
-                [
-                  ["new-request", "New request"],
-                  ["new-job", "New job"],
-                  ["existing-job", "Add existing job"],
-                  ["existing-request", "Add existing request"],
-                ] as const
-              ).map(([kind, label]) => (
-                <button
-                  key={kind}
-                  type="button"
-                  className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-sand"
-                  onClick={() => {
-                    setDate(menu.date);
-                    setDialog(kind);
-                    setMenu(null);
-                    setError(null);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
+              <p className="border-b border-[#e2e8f0] px-3 py-2 text-xs font-medium text-[#64748b]">Add to {formatWeekday(menu.date)}</p>
+              <div className="p-1">
+                {(
+                  [
+                    ["new-request", "New request"],
+                    ["new-job", "New job"],
+                    ["existing-job", "Add existing job"],
+                    ["existing-request", "Add existing request"],
+                  ] as const
+                ).map(([kind, label]) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    className="block w-full rounded-lg px-3 py-2 text-left text-sm text-[#0f172a] hover:bg-[#f8fafc]"
+                    onClick={() => {
+                      setDate(menu.date);
+                      setDialog(kind);
+                      setMenu(null);
+                      setError(null);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </>
           ) : (
-            <>
-              <Link href={menu.item.href} className="block rounded-lg px-3 py-2 text-sm hover:bg-sand">
+            <div className="p-1">
+              <Link href={menu.item.href} className="block rounded-lg px-3 py-2 text-sm text-[#0f172a] hover:bg-[#f8fafc]">
                 Open {menu.item.kind}
               </Link>
-              <Link href={`${menu.item.href}#check-in`} className="block rounded-lg px-3 py-2 text-sm hover:bg-sand">
+              <Link href={`${menu.item.href}#check-in`} className="block rounded-lg px-3 py-2 text-sm text-[#0f172a] hover:bg-[#f8fafc]">
                 Check in
               </Link>
               {canManage ? (
                 <button
                   type="button"
-                  className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-sand"
+                  className="mt-1 block w-full rounded-lg border-t border-[#e2e8f0] px-3 py-2 text-left text-sm text-[#0f172a] hover:bg-[#f8fafc]"
                   disabled={pending}
                   onClick={() =>
                     void run(async () => {
@@ -242,10 +251,10 @@ export function ScheduleBoard({
                   }
                 >
                   Remove from calendar
-                  <span className="block text-xs text-stone-500">Keeps the {menu.item.kind}</span>
+                  <span className="block text-xs text-[#64748b]">Keeps the {menu.item.kind}</span>
                 </button>
               ) : null}
-            </>
+            </div>
           )}
         </div>
       ) : null}

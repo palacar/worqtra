@@ -41,7 +41,7 @@ export function PipelineBoard({ cards }: { cards: PipelineCard[] }) {
           return (
             <section
               key={column.id}
-              className={`w-72 shrink-0 rounded-2xl border bg-white/60 p-3 ${over === column.id ? "border-copper bg-copper-soft" : "border-line"}`}
+              className={`w-72 shrink-0 rounded-xl border bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${over === column.id ? "border-copper bg-copper-soft" : "border-line"}`}
               onDragOver={(event) => {
                 event.preventDefault();
                 setOver(column.id);

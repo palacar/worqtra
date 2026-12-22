@@ -94,7 +94,7 @@ export function renderPdf(payload: PdfPayload) {
     y += 8;
 
     const cols = [left, 360, 420, 490];
-    pdf.rect(left, y, width, 20).fill("#f3efe7");
+    pdf.rect(left, y, width, 20).fill("#f8fafc");
     pdf.fillColor("#44403c").font("Helvetica-Bold").fontSize(8);
     pdf.text("DESCRIPTION", cols[0] + 6, y + 6, { width: 280 });
     pdf.text("QTY", cols[1], y + 6, { width: 50, align: "right" });

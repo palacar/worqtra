@@ -94,7 +94,7 @@ export function Shell({
     });
 
   return (
-    <div className="flex min-h-screen bg-sand">
+    <div className="flex min-h-screen bg-white">
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-ink text-sand lg:flex">
         <div className="px-5 pb-4 pt-6">
           <Link href={nav[0]?.href ?? "/"} className="flex items-center gap-2">
@@ -137,7 +137,7 @@ export function Shell({
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-sand/95 px-4 py-3 backdrop-blur lg:hidden">
+        <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-[#f8fafc]/95 px-4 py-3 backdrop-blur lg:hidden">
           {searchOpen ? (
             <div className="flex w-full items-center gap-2">
               <GlobalSearch autoFocus onNavigate={() => setSearchOpen(false)} />
@@ -165,7 +165,7 @@ export function Shell({
             </>
           )}
         </header>
-        <div className="no-print sticky top-0 z-30 hidden items-center justify-end border-b border-line bg-sand/95 px-8 py-3 backdrop-blur lg:flex">
+        <div className="no-print sticky top-0 z-30 hidden items-center justify-end border-b border-line bg-[#f8fafc]/95 px-8 py-3 backdrop-blur lg:flex">
           <div className="w-full max-w-md">
             <GlobalSearch />
           </div>

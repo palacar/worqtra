@@ -113,7 +113,7 @@ export function GlobalSearch({
         }}
       />
       {open && query.trim().length >= 2 ? (
-        <div id={listId} role="listbox" className="absolute right-0 z-50 mt-2 max-h-[70vh] w-full min-w-[16rem] overflow-y-auto rounded-xl border border-line bg-paper shadow-lg max-lg:fixed max-lg:left-3 max-lg:right-3 max-lg:top-16 max-lg:w-auto">
+        <div id={listId} role="listbox" className="absolute right-0 z-50 mt-2 max-h-[70vh] w-full min-w-[16rem] overflow-y-auto rounded-xl border border-[#e2e8f0] bg-white shadow-[0_10px_25px_-5px_rgba(15,23,42,0.12),0_4px_10px_-4px_rgba(15,23,42,0.06)] max-lg:fixed max-lg:left-3 max-lg:right-3 max-lg:top-16 max-lg:w-auto">
           {loading && hits.length === 0 ? <p className="px-3 py-3 text-sm text-stone-500">Searching…</p> : null}
           {!loading && hits.length === 0 ? <p className="px-3 py-3 text-sm text-stone-500">No matches</p> : null}
           {groups.map((group) => (
@@ -127,7 +127,7 @@ export function GlobalSearch({
                     type="button"
                     role="option"
                     aria-selected={index === active}
-                    className={`block w-full px-3 py-2 text-left ${index === active ? "bg-copper-soft" : "hover:bg-sand"}`}
+                    className={`block w-full px-3 py-2 text-left ${index === active ? "bg-copper-soft" : "hover:bg-[#f8fafc]"}`}
                     onMouseEnter={() => setActive(index)}
                     onClick={() => go(hit)}
                   >

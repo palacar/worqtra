@@ -38,6 +38,12 @@ export default async function DashboardPage() {
         </div>
       ) : (
         <>
+          <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <WorkflowCard label="Requests" value={String(data.metrics.openRequests)} hint="Open before a quote" href="/requests" accent="#0369a1" />
+            <WorkflowCard label="Estimates" value={String(data.metrics.openEstimates)} hint="Drafts and waiting" href="/estimates" accent="#9a3412" />
+            <WorkflowCard label="Jobs" value={String(data.metrics.openJobs)} hint="Scheduled or underway" href="/jobs" accent="#1f6b4a" />
+            <WorkflowCard label="Invoices" value={String(data.metrics.openInvoices)} hint="Still unpaid" href="/invoices" accent="#4338ca" />
+          </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <Metric label="Outstanding" value={money(data.metrics.outstandingCents)} href="/bookkeeping" />
             <Metric label="Overdue invoices" value={String(data.metrics.overdueCount)} href="/invoices" />
@@ -88,11 +94,39 @@ export default async function DashboardPage() {
   );
 }
 
+function WorkflowCard({
+  label,
+  value,
+  hint,
+  href,
+  accent,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  href: string;
+  accent: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="overflow-hidden rounded-xl border border-[#e2e8f0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-slate-300"
+    >
+      <span className="block h-[3px]" style={{ background: accent }} />
+      <span className="block p-4">
+        <span className="block text-xs font-medium uppercase tracking-[0.14em] text-[#64748b]">{label}</span>
+        <span className="mt-1 block font-serif text-3xl text-[#0f172a]">{value}</span>
+        <span className="mt-1 block text-sm text-[#64748b]">{hint}</span>
+      </span>
+    </Link>
+  );
+}
+
 function Metric({ label, value, href }: { label: string; value: string; href: string }) {
   return (
-    <Link href={href} className="rounded-2xl border border-line bg-paper p-4 transition hover:border-copper">
-      <p className="text-xs uppercase tracking-[0.14em] text-stone-500">{label}</p>
-      <p className="mt-1 font-serif text-3xl">{value}</p>
+    <Link href={href} className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-slate-300">
+      <p className="text-xs uppercase tracking-[0.14em] text-[#64748b]">{label}</p>
+      <p className="mt-1 font-serif text-3xl text-[#0f172a]">{value}</p>
     </Link>
   );
 }
