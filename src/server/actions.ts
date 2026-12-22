@@ -37,6 +37,9 @@ import { updateSettings } from "@/server/settings";
 import { createMember, updateMember, updateOwnAccount } from "@/server/team";
 import { clockIn, clockOut, deleteTimeEntry, reviewTimeEntry, updateTimeEntry } from "@/server/time";
 import { declinePortalQuote, postPortalQuoteMessage, replyToQuote, signPortalQuote, submitPortalRequest } from "@/server/portal";
+import { clearPortalSession, requestPortalMagicLink } from "@/server/portal-auth";
+import { clearPortalSessionCookie, readPortalSessionCookie } from "@/lib/portal-session";
+import { smtpConfigured } from "@/lib/mail";
 import {
   archiveRequest,
   closeInvoice,
@@ -249,6 +252,23 @@ export async function declinePortalQuoteAction(token: string, estimateId: string
   });
   if (result.ok) refresh(`/portal/${token}`, `/portal/${token}/quotes/${estimateId}`);
   return result;
+}
+
+export async function requestPortalLoginAction(email: string) {
+  const baseUrl = await appBaseUrl();
+  const result = await requestPortalMagicLink(email, baseUrl);
+  return {
+    ok: true as const,
+    notice: result.notice,
+    demo: result.demo || !smtpConfigured(),
+  };
+}
+
+export async function logoutPortalAction() {
+  const sessionToken = await readPortalSessionCookie();
+  await clearPortalSession(sessionToken);
+  await clearPortalSessionCookie();
+  redirect("/portal/login");
 }
 
 export async function submitPortalRequestAction(

@@ -220,6 +220,8 @@ model Client {
   jobs      Job[]
   invoices  Invoice[]
   quoteMessages QuoteMessage[]
+  portalMagicLinks PortalMagicLink[]
+  portalSessions PortalSession[]
 
   @@index([companyId])
 }
@@ -622,6 +624,31 @@ model Message {
   company Company @relation(fields: [companyId], references: [id])
 
   @@index([companyId, documentId])
+}
+
+model PortalMagicLink {
+  id        String    @id @default(cuid())
+  clientId  String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, expiresAt])
+}
+
+model PortalSession {
+  id        String   @id @default(cuid())
+  clientId  String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
 }
 
 model QuoteMessage {

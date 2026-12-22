@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
 import { getViewer } from "@/server/viewer";
@@ -29,6 +30,9 @@ export default async function LoginPage() {
           <h1 className="font-serif text-4xl">Sign in</h1>
           <p className="mb-6 mt-2 text-sm text-stone-600">Use your company account. Platform billing lives on the master login.</p>
           <LoginForm />
+          <Link href="/portal/login" className="mt-4 inline-block text-sm text-copper">
+            Client Portal Sign In
+          </Link>
         </div>
       </section>
     </main>

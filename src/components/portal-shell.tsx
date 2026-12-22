@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { CalendarDays, FileText, Mail, Menu, Receipt, Wrench, X } from "lucide-react";
+import { CalendarDays, FileText, LogOut, Mail, Menu, Receipt, Wrench, X } from "lucide-react";
+import { logoutPortalAction } from "@/server/actions";
 
 const NAV = [
   { href: "requests", label: "Requests", icon: Wrench },
@@ -63,6 +64,12 @@ export function PortalShell({
             <p className="mt-1 text-sm text-[#64748b]">{clientName}</p>
           </div>
           {nav}
+          <form action={logoutPortalAction} className="mt-6 px-2">
+            <button type="submit" className="inline-flex items-center gap-2 text-sm text-[#64748b] hover:text-[#0f172a]">
+              <LogOut className="h-4 w-4" />
+              Log Out
+            </button>
+          </form>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex items-center justify-between border-b border-[#e2e8f0] px-4 py-3 lg:hidden">
@@ -74,7 +81,17 @@ export function PortalShell({
               {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </header>
-          {open ? <div className="border-b border-[#e2e8f0] px-4 py-3 lg:hidden">{nav}</div> : null}
+          {open ? (
+            <div className="border-b border-[#e2e8f0] px-4 py-3 lg:hidden">
+              {nav}
+              <form action={logoutPortalAction} className="mt-3">
+                <button type="submit" className="inline-flex items-center gap-2 text-sm text-[#64748b]">
+                  <LogOut className="h-4 w-4" />
+                  Log Out
+                </button>
+              </form>
+            </div>
+          ) : null}
           <main className="flex-1 px-4 py-6 sm:px-8">{children}</main>
         </div>
       </div>
