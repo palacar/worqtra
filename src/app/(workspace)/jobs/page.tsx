@@ -16,7 +16,10 @@ export default async function JobsPage() {
   return (
     <div>
       <PageHeader eyebrow="Work" title={viewer.role === "TECHNICIAN" ? "My jobs" : "Jobs"} description="Jobs come from approved estimates. Technicians only see work assigned to them." />
-      <ListSearch targetId="jobs-list" placeholder="Search number, title, client, address, or amount" />
+      <ListSearch
+        targetId="jobs-list"
+        placeholder={viewer.role === "TECHNICIAN" ? "Search number, title, client, or address" : "Search number, title, client, address, or amount"}
+      />
       <div id="jobs-list" className="overflow-x-auto rounded-2xl border border-line bg-paper">
         <table className="w-full min-w-[680px] text-sm">
           <thead className="text-left text-xs uppercase tracking-wide text-stone-500">
@@ -31,7 +34,7 @@ export default async function JobsPage() {
           <tbody>
             {jobs.map((job) => {
               const next = job.visits.find((visit) => visit.startsAt >= new Date() && visit.status === "SCHEDULED") ?? job.visits[0];
-              const amount = job.estimate?.totalCents ?? job.invoices[0]?.totalCents ?? null;
+              const amount = viewer.role === "TECHNICIAN" ? null : (job.estimate?.totalCents ?? job.invoices[0]?.totalCents ?? null);
               return (
                 <tr
                   key={job.id}

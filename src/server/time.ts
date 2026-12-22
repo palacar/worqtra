@@ -16,7 +16,48 @@ export async function listTimeEntries(viewer: Viewer, fromKey: string, toKey: st
     },
     include: { user: true, job: true, approvedBy: true },
     orderBy: { clockIn: "desc" },
+  }).then((entries) =>
+    viewer.role === "TECHNICIAN"
+      ? entries.map((entry) => ({ ...entry, user: { ...entry.user, hourlyCostCents: 0 } }))
+      : entries,
+  );
+}
+
+export async function updateTimeEntry(
+  viewer: Viewer,
+  id: string,
+  input: { clockIn?: Date; clockOut?: Date | null; jobId?: string | null; notes?: string },
+) {
+  if (viewer.role === "TECHNICIAN") throw new AuthError("Technicians cannot edit timesheets.");
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "time.approve");
+  await requireActiveCompany(companyId);
+  const entry = await prisma.timeEntry.findFirst({ where: { id, companyId } });
+  if (!entry) throw new AuthError("That time entry is not in your company.");
+  if (input.jobId) await requireJob(viewer, input.jobId);
+  const clockIn = input.clockIn ?? entry.clockIn;
+  const clockOut = input.clockOut === undefined ? entry.clockOut : input.clockOut;
+  if (clockOut && clockOut <= clockIn) throw new AuthError("The end time has to be after the start.");
+  return prisma.timeEntry.update({
+    where: { id },
+    data: {
+      clockIn,
+      clockOut,
+      jobId: input.jobId === undefined ? entry.jobId : input.jobId,
+      notes: input.notes === undefined ? entry.notes : input.notes.trim(),
+      status: clockOut ? (entry.status === "OPEN" ? "SUBMITTED" : entry.status) : "OPEN",
+    },
   });
+}
+
+export async function deleteTimeEntry(viewer: Viewer, id: string) {
+  if (viewer.role === "TECHNICIAN") throw new AuthError("Technicians cannot delete timesheets.");
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "time.approve");
+  await requireActiveCompany(companyId);
+  const entry = await prisma.timeEntry.findFirst({ where: { id, companyId } });
+  if (!entry) throw new AuthError("That time entry is not in your company.");
+  await prisma.timeEntry.delete({ where: { id } });
 }
 
 export async function openTimeEntry(viewer: Viewer) {

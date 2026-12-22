@@ -169,6 +169,28 @@ export async function saveFieldPhoto(
   });
 }
 
+export async function updateFieldNote(viewer: Viewer, noteId: string, body: string) {
+  if (viewer.role === "TECHNICIAN") throw new AuthError("Technicians cannot edit notes.");
+  const companyId = assertCompany(viewer);
+  await requireActiveCompany(companyId);
+  const note = await prisma.fieldNote.findFirst({ where: { id: noteId, companyId } });
+  if (!note) throw new AuthError("That note is not in your company.");
+  await requireFieldTarget(viewer, { jobId: note.jobId, requestId: note.requestId });
+  const text = body.trim();
+  if (!text) throw new AuthError("Write a field note.");
+  return prisma.fieldNote.update({ where: { id: note.id }, data: { body: text } });
+}
+
+export async function deleteFieldNote(viewer: Viewer, noteId: string) {
+  if (viewer.role === "TECHNICIAN") throw new AuthError("Technicians cannot delete notes.");
+  const companyId = assertCompany(viewer);
+  await requireActiveCompany(companyId);
+  const note = await prisma.fieldNote.findFirst({ where: { id: noteId, companyId } });
+  if (!note) throw new AuthError("That note is not in your company.");
+  await requireFieldTarget(viewer, { jobId: note.jobId, requestId: note.requestId });
+  await prisma.fieldNote.delete({ where: { id: note.id } });
+}
+
 export async function deleteFieldPhoto(viewer: Viewer, photoId: string) {
   const companyId = assertCompany(viewer);
   if (viewer.role !== "ADMIN" && viewer.role !== "MANAGER") {

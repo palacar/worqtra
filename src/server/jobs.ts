@@ -36,7 +36,7 @@ export async function listJobs(viewer: Viewer) {
     orderBy: { createdAt: "desc" },
   });
   if (viewer.role !== "TECHNICIAN") return jobs;
-  return jobs.filter((job) => technicianSeesJob(job, viewer.userId));
+  return jobs.filter((job) => technicianSeesJob(job, viewer.userId)).map((job) => ({ ...job, estimate: null, invoices: [] }));
 }
 
 export async function getJob(viewer: Viewer, id: string) {
@@ -45,6 +45,18 @@ export async function getJob(viewer: Viewer, id: string) {
   const job = await prisma.job.findFirst({ where: { id, companyId }, include: jobInclude });
   if (!job) return null;
   if (viewer.role === "TECHNICIAN" && !technicianSeesJob(job, viewer.userId)) return null;
+  if (viewer.role === "TECHNICIAN") {
+    return {
+      ...job,
+      estimate: null,
+      invoices: [],
+      expenses: [],
+      timeEntries: job.timeEntries.map((entry) => ({
+        ...entry,
+        user: { ...entry.user, hourlyCostCents: 0 },
+      })),
+    };
+  }
   return job;
 }
 

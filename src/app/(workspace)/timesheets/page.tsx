@@ -6,7 +6,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { addDateKey, formatWeekday, formatWhen, mondayKey, todayKey } from "@/lib/dates";
 import { formatHours, hoursBetween, laborCents, money, oneParam } from "@/lib/format";
 import { can } from "@/lib/permissions";
-import { reviewTimeAction } from "@/server/actions";
+import { deleteTimeEntryAction, reviewTimeAction, updateTimeEntryAction } from "@/server/actions";
 import { assignableJobs, listTimeEntries, openTimeEntry } from "@/server/time";
 import { requireViewer } from "@/server/viewer";
 
@@ -78,7 +78,7 @@ export default async function TimesheetsPage({
                   </td>
                   <td className="px-4 py-3">
                     {entry.clockOut ? formatHours(hrs) : "Open"}
-                    {entry.status === "APPROVED" ? (
+                    {entry.status === "APPROVED" && viewer.role !== "TECHNICIAN" ? (
                       <p className="text-xs text-stone-500">{money(laborCents(hrs, entry.user.hourlyCostCents))}</p>
                     ) : null}
                   </td>
@@ -88,10 +88,33 @@ export default async function TimesheetsPage({
                     {entry.reviewNote ? <p className="text-xs text-stone-500">{entry.reviewNote}</p> : null}
                   </td>
                   <td className="px-4 py-3">
-                    {can(viewer.role, "time.approve") && entry.status === "SUBMITTED" ? (
-                      <div className="flex gap-2">
-                        <RunButton label="Approve" run={reviewTimeAction.bind(null, entry.id, "APPROVED", "")} />
-                        <RunButton label="Reject" variant="ghost" run={reviewTimeAction.bind(null, entry.id, "REJECTED", "Needs a correction")} />
+                    {can(viewer.role, "time.approve") ? (
+                      <div className="space-y-2">
+                        {entry.status === "SUBMITTED" ? (
+                          <div className="flex gap-2">
+                            <RunButton label="Approve" run={reviewTimeAction.bind(null, entry.id, "APPROVED", "")} />
+                            <RunButton label="Reject" variant="ghost" run={reviewTimeAction.bind(null, entry.id, "REJECTED", "Needs a correction")} />
+                          </div>
+                        ) : null}
+                        <form
+                          className="flex flex-wrap gap-1"
+                          action={async (formData) => {
+                            "use server";
+                            await updateTimeEntryAction(entry.id, {
+                              clockIn: String(formData.get("clockIn") ?? ""),
+                              clockOut: String(formData.get("clockOut") ?? ""),
+                              notes: String(formData.get("notes") ?? ""),
+                            });
+                          }}
+                        >
+                          <input type="hidden" name="clockIn" value={entry.clockIn.toISOString()} />
+                          <input type="hidden" name="clockOut" value={entry.clockOut?.toISOString() ?? ""} />
+                          <input name="notes" defaultValue={entry.notes} className="h-8 rounded border border-line px-2 text-xs" aria-label="Timesheet note" />
+                          <button className="text-xs text-copper" type="submit">
+                            Save
+                          </button>
+                        </form>
+                        <RunButton label="Delete" variant="ghost" confirm="Delete this timesheet entry?" run={deleteTimeEntryAction.bind(null, entry.id)} />
                       </div>
                     ) : null}
                   </td>

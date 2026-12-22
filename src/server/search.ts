@@ -41,8 +41,8 @@ export async function searchWorkspace(viewer: Viewer, rawQuery: string): Promise
     const clients = await searchClients(viewer, companyId, query);
     if (clients.length) groups.push({ key: "clients", label: "Clients & properties", items: clients });
   }
-  if (can(viewer.role, "pipeline.view")) {
-    const requests = await searchRequests(companyId, query);
+  if (can(viewer.role, "pipeline.view") || viewer.role === "TECHNICIAN") {
+    const requests = await searchRequests(companyId, query, viewer);
     if (requests.length) groups.push({ key: "requests", label: "Requests", items: requests });
   }
   if (can(viewer.role, "estimates.view")) {
@@ -157,7 +157,7 @@ async function searchClients(viewer: Viewer, companyId: string, query: string): 
   }));
 }
 
-async function searchRequests(companyId: string, query: string): Promise<SearchHit[]> {
+async function searchRequests(companyId: string, query: string, viewer: Viewer): Promise<SearchHit[]> {
   const requests = await prisma.request.findMany({
     where: {
       companyId,
@@ -171,11 +171,15 @@ async function searchRequests(companyId: string, query: string): Promise<SearchH
         { property: { postalCode: contains(query) } },
       ],
     },
-    include: { client: true, property: true },
+    include: { client: true, property: true, visits: { select: { technicianId: true, status: true } } },
     orderBy: { createdAt: "desc" },
-    take: LIMIT,
+    take: viewer.role === "TECHNICIAN" ? 40 : LIMIT,
   });
-  return requests.map((request) => ({
+  const visible =
+    viewer.role === "TECHNICIAN"
+      ? requests.filter((request) => request.visits?.some((visit) => visit.technicianId === viewer.userId && visit.status !== "CANCELED"))
+      : requests;
+  return visible.slice(0, LIMIT).map((request) => ({
     id: request.id,
     href: `/requests/${request.id}`,
     title: `${request.number} · ${request.title}`,
@@ -218,7 +222,7 @@ async function searchJobs(viewer: Viewer, companyId: string, query: string): Pro
   return jobs
     .filter((job) => viewer.role !== "TECHNICIAN" || technicianSeesJob(job, viewer.userId))
     .filter((job) => {
-      const amount = job.estimate?.totalCents ?? job.invoices[0]?.totalCents ?? null;
+      const amount = viewer.role === "TECHNICIAN" ? null : (job.estimate?.totalCents ?? job.invoices[0]?.totalCents ?? null);
       return recordMatches(
         `${job.number} ${job.title} ${job.client.name} ${addressOf(job.property)}`,
         query,

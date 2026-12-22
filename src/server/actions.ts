@@ -35,7 +35,7 @@ import { movePipelineCard } from "@/server/pipeline-data";
 import { createVisit, removeFromCalendar, scheduleRequest, setVisitStatus } from "@/server/schedule";
 import { updateSettings } from "@/server/settings";
 import { createMember, updateMember, updateOwnAccount } from "@/server/team";
-import { clockIn, clockOut, reviewTimeEntry } from "@/server/time";
+import { clockIn, clockOut, deleteTimeEntry, reviewTimeEntry, updateTimeEntry } from "@/server/time";
 import { appBaseUrl } from "@/server/url";
 import { requireViewer } from "@/server/viewer";
 
@@ -350,6 +350,33 @@ export async function clockInAction(jobId?: string | null) {
     return {};
   });
   if (result.ok) refresh("/timesheets", "/dashboard");
+  return result;
+}
+
+export async function updateTimeEntryAction(
+  id: string,
+  input: { clockIn: string; clockOut: string; notes: string },
+) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await updateTimeEntry(viewer, id, {
+      clockIn: new Date(input.clockIn),
+      clockOut: input.clockOut ? new Date(input.clockOut) : null,
+      notes: input.notes,
+    });
+    return {};
+  });
+  if (result.ok) refresh("/timesheets", "/bookkeeping", "/reports");
+  return result;
+}
+
+export async function deleteTimeEntryAction(id: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await deleteTimeEntry(viewer, id);
+    return {};
+  });
+  if (result.ok) refresh("/timesheets", "/bookkeeping", "/reports");
   return result;
 }
 
