@@ -227,7 +227,7 @@ export async function createInvoiceFromJob(viewer: Viewer, jobId: string) {
 export async function sendInvoice(
   viewer: Viewer,
   id: string,
-  input: { to: string; note?: string; baseUrl: string },
+  input: { to: string; note?: string; baseUrl: string; skipDelivery?: boolean },
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "invoices.write");
@@ -238,27 +238,30 @@ export async function sendInvoice(
   const to = input.to.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new AuthError("Enter an email address.");
   const link = `${input.baseUrl}/p/i/${invoice.publicToken}`;
-  const content = documentEmail({
-    company: invoice.company.name,
-    docLabel: "invoice",
-    number: invoice.number,
-    total: money(invoice.balanceCents),
-    link,
-    note: input.note,
-  });
-  const subject = `Invoice ${invoice.number} from ${invoice.company.name}`;
-  const delivered = await deliverEmail({ to, subject, ...content });
-  await prisma.message.create({
-    data: {
-      companyId,
-      kind: "INVOICE",
-      documentId: invoice.id,
-      toEmail: to,
-      subject,
-      status: delivered.status,
-      error: delivered.error,
-    },
-  });
+  let delivered: { status: "STUBBED" | "SENT" | "FAILED"; error: string | null } = { status: "STUBBED", error: null };
+  if (!input.skipDelivery) {
+    const content = documentEmail({
+      company: invoice.company.name,
+      docLabel: "invoice",
+      number: invoice.number,
+      total: money(invoice.balanceCents),
+      link,
+      note: input.note,
+    });
+    const subject = `Invoice ${invoice.number} from ${invoice.company.name}`;
+    delivered = await deliverEmail({ to, subject, ...content });
+    await prisma.message.create({
+      data: {
+        companyId,
+        kind: "INVOICE",
+        documentId: invoice.id,
+        toEmail: to,
+        subject,
+        status: delivered.status,
+        error: delivered.error,
+      },
+    });
+  }
   if (invoice.status === "DRAFT") {
     await prisma.invoice.update({ where: { id }, data: { status: "SENT", sentAt: new Date() } });
   } else if (invoice.status === "SENT" || invoice.status === "VIEWED") {

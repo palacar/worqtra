@@ -179,7 +179,7 @@ export async function ensureEstimateForRequest(viewer: Viewer, requestId: string
 export async function sendEstimate(
   viewer: Viewer,
   id: string,
-  input: { to: string; note?: string; baseUrl: string },
+  input: { to: string; note?: string; baseUrl: string; skipDelivery?: boolean },
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "estimates.write");
@@ -192,27 +192,30 @@ export async function sendEstimate(
   const to = input.to.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new AuthError("Enter an email address.");
   const link = `${input.baseUrl}/p/e/${estimate.publicToken}`;
-  const content = documentEmail({
-    company: estimate.company.name,
-    docLabel: "estimate",
-    number: estimate.number,
-    total: money(estimate.totalCents),
-    link,
-    note: input.note,
-  });
-  const subject = `Estimate ${estimate.number} from ${estimate.company.name}`;
-  const delivered = await deliverEmail({ to, subject, ...content });
-  await prisma.message.create({
-    data: {
-      companyId,
-      kind: "ESTIMATE",
-      documentId: estimate.id,
-      toEmail: to,
-      subject,
-      status: delivered.status,
-      error: delivered.error,
-    },
-  });
+  let delivered: { status: "STUBBED" | "SENT" | "FAILED"; error: string | null } = { status: "STUBBED", error: null };
+  if (!input.skipDelivery) {
+    const content = documentEmail({
+      company: estimate.company.name,
+      docLabel: "estimate",
+      number: estimate.number,
+      total: money(estimate.totalCents),
+      link,
+      note: input.note,
+    });
+    const subject = `Estimate ${estimate.number} from ${estimate.company.name}`;
+    delivered = await deliverEmail({ to, subject, ...content });
+    await prisma.message.create({
+      data: {
+        companyId,
+        kind: "ESTIMATE",
+        documentId: estimate.id,
+        toEmail: to,
+        subject,
+        status: delivered.status,
+        error: delivered.error,
+      },
+    });
+  }
   const nextStatus: EstimateStatus =
     estimate.status === "DRAFT" || estimate.status === "SENT" || estimate.status === "VIEWED" || estimate.status === "CHANGES_REQUESTED"
       ? "SENT"

@@ -8,6 +8,7 @@ import {
   Copy,
   Eye,
   FileText,
+  Mail,
   PenLine,
   Printer,
   Receipt,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { CollectSignature } from "@/components/collect-signature";
 import { MoreMenu } from "@/components/more-menu";
+import { SendDialog } from "@/components/send-dialog";
 import {
   archiveRequestAction,
   closeInvoiceAction,
@@ -51,12 +53,34 @@ export function RequestMoreMenu({ requestId }: { requestId: string }) {
   );
 }
 
-export function EstimateMoreMenu({ estimateId, portalHref }: { estimateId: string; portalHref: string }) {
+export function EstimateMoreMenu({
+  estimateId,
+  portalHref,
+  email,
+}: {
+  estimateId: string;
+  portalHref: string;
+  email: {
+    number: string;
+    clientName: string;
+    companyName: string;
+    companyEmail: string;
+    defaultTo: string;
+    totalCents: number;
+    dateLabel: string;
+  };
+}) {
   const [signing, setSigning] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
   return (
     <>
       <MoreMenu
         items={[
+          {
+            label: "Send as...",
+            icon: Mail,
+            children: [{ label: "Email", onSelect: async () => { setEmailOpen(true); return { ok: true as const }; } }],
+          },
           { label: "Convert to Job", icon: Briefcase, tone: "moss", run: () => jobFromEstimateAction(estimateId), hrefPrefix: "/jobs/" },
           { label: "Create Similar Quote", icon: Copy, run: () => duplicateEstimateAction(estimateId), hrefPrefix: "/estimates/" },
           {
@@ -79,6 +103,7 @@ export function EstimateMoreMenu({ estimateId, portalHref }: { estimateId: strin
         title="Collect signature"
         save={(name, signatureData) => collectEstimateSignatureAction(estimateId, name, signatureData)}
       />
+      <SendDialog kind="estimate" id={estimateId} open={emailOpen} onOpenChange={setEmailOpen} showTrigger={false} {...email} />
     </>
   );
 }
@@ -107,10 +132,33 @@ export function JobMoreMenu({ jobId }: { jobId: string }) {
   );
 }
 
-export function InvoiceMoreMenu({ invoiceId, portalHref }: { invoiceId: string; portalHref: string }) {
+export function InvoiceMoreMenu({
+  invoiceId,
+  portalHref,
+  email,
+}: {
+  invoiceId: string;
+  portalHref: string;
+  email: {
+    number: string;
+    clientName: string;
+    companyName: string;
+    companyEmail: string;
+    defaultTo: string;
+    totalCents: number;
+    dateLabel: string;
+  };
+}) {
+  const [emailOpen, setEmailOpen] = useState(false);
   return (
+    <>
     <MoreMenu
       items={[
+        {
+          label: "Send as...",
+          icon: Mail,
+          children: [{ label: "Email", onSelect: async () => { setEmailOpen(true); return { ok: true as const }; } }],
+        },
         { label: "Create Similar Invoice", icon: Copy, run: () => duplicateInvoiceAction(invoiceId), hrefPrefix: "/invoices/" },
         { label: "Preview as Client", icon: Eye, href: portalHref, external: true },
         { label: "Print or Save PDF", icon: Printer, href: `/api/invoices/${invoiceId}/pdf`, external: true },
@@ -119,5 +167,7 @@ export function InvoiceMoreMenu({ invoiceId, portalHref }: { invoiceId: string; 
         { label: "Delete", icon: Trash2, tone: "danger", dividerBefore: true, confirm: "Delete this invoice?", run: () => deleteInvoiceAction(invoiceId), hrefPrefix: "/invoices" },
       ]}
     />
+    <SendDialog kind="invoice" id={invoiceId} open={emailOpen} onOpenChange={setEmailOpen} showTrigger={false} {...email} />
+    </>
   );
 }

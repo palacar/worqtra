@@ -39,8 +39,31 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
   const discount = estimate.subtotalCents - (estimate.totalCents - estimate.taxCents);
   return (
     <div>
-      <div className="mb-4 flex justify-end">
-        <EstimateMoreMenu estimateId={estimate.id} portalHref={portalQuote || portalLink} />
+      <div className="mb-4 flex items-center justify-end gap-2">
+        <SendDialog
+          kind="estimate"
+          id={estimate.id}
+          number={estimate.number}
+          clientName={estimate.client.name}
+          companyName={estimate.company.name}
+          companyEmail={estimate.company.email}
+          defaultTo={estimate.client.email}
+          totalCents={estimate.totalCents}
+          dateLabel={formatWhen(estimate.issueDate)}
+        />
+        <EstimateMoreMenu
+          estimateId={estimate.id}
+          portalHref={portalQuote || portalLink}
+          email={{
+            number: estimate.number,
+            clientName: estimate.client.name,
+            companyName: estimate.company.name,
+            companyEmail: estimate.company.email,
+            defaultTo: estimate.client.email,
+            totalCents: estimate.totalCents,
+            dateLabel: formatWhen(estimate.issueDate),
+          }}
+        />
       </div>
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <DocumentPaper
@@ -91,7 +114,6 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
             <a className="text-sm text-copper" href={`/api/estimates/${estimate.id}/pdf`}>
               Download PDF
             </a>
-            <SendDialog kind="estimate" id={estimate.id} defaultTo={estimate.client.email} label="Email estimate" />
             {estimate.status !== "DRAFT" ? <CopyLink url={link} /> : null}
             {portalLink ? (
               <>

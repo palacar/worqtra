@@ -17,7 +17,14 @@ export function smtpConfigured() {
   return Boolean(process.env.SMTP_HOST);
 }
 
-export async function deliverEmail(input: { to: string; subject: string; html: string; text: string }) {
+export async function deliverEmail(input: {
+  to: string;
+  cc?: string;
+  subject: string;
+  html: string;
+  text: string;
+  attachments?: { filename: string; content: Buffer; contentType?: string }[];
+}) {
   const from = process.env.SMTP_FROM || "Worqtra <estimates@worqtra.test>";
   if (!process.env.SMTP_HOST) {
     return { status: "STUBBED" as const, error: null as string | null };
@@ -34,9 +41,15 @@ export async function deliverEmail(input: { to: string; subject: string; html: s
     await transport.sendMail({
       from,
       to: input.to,
+      cc: input.cc || undefined,
       subject: input.subject,
       html: input.html,
       text: input.text,
+      attachments: input.attachments?.map((file) => ({
+        filename: file.filename,
+        content: file.content,
+        contentType: file.contentType,
+      })),
     });
     return { status: "SENT" as const, error: null };
   } catch (error) {
@@ -45,6 +58,38 @@ export async function deliverEmail(input: { to: string; subject: string; html: s
       error: error instanceof Error ? error.message : "Email could not be sent.",
     };
   }
+}
+
+export function parseEmailList(value: string) {
+  const parts = value
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+  if (parts.length === 0) throw new Error("Enter at least one email address.");
+  for (const part of parts) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(part)) throw new Error(`"${part}" is not a valid email address.`);
+  }
+  return [...new Set(parts)];
+}
+
+export function portalDocumentEmail(input: {
+  message: string;
+  link: string;
+  buttonLabel: string;
+}) {
+  const paragraphs = input.message
+    .trim()
+    .split(/\n{2,}/)
+    .map((block) => `<p>${escapeHtml(block).replaceAll("\n", "<br>")}</p>`)
+    .join("");
+  const html = `<div style="font-family:Georgia,serif;color:#0f172a;line-height:1.5">
+    ${paragraphs}
+    <p><a href="${escapeHtml(input.link)}" style="display:inline-block;background:#1f6b4a;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px">${escapeHtml(input.buttonLabel)}</a></p>
+    <p style="font-size:13px;color:#666">Or copy this link:<br>${escapeHtml(input.link)}</p>
+    <p style="font-size:12px;color:#888">Sent with Worqtra</p>
+  </div>`;
+  const text = `${input.message.trim()}\n\n${input.buttonLabel}: ${input.link}\n\nSent with Worqtra`;
+  return { html, text };
 }
 
 export function documentEmail(input: {

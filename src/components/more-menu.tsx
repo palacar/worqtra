@@ -15,6 +15,7 @@ export type MoreMenuItem = {
   dividerBefore?: boolean;
   children?: { label: string; onSelect: () => Promise<{ ok: true; id?: string } | { ok: false; error: string }> }[];
   run?: () => Promise<{ ok: true; id?: string } | { ok: false; error: string }>;
+  onPick?: () => void;
   hrefPrefix?: string;
 };
 
@@ -102,6 +103,11 @@ export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
                   onClick={() => {
                     if (item.children) {
                       setSubmenu((current) => (current === item.label ? null : item.label));
+                      return;
+                    }
+                    if (item.onPick) {
+                      setOpen(false);
+                      item.onPick();
                       return;
                     }
                     void activate(item);

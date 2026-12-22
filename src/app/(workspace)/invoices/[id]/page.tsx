@@ -38,7 +38,32 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         {invoice.status !== "VOID" && invoice.balanceCents > 0 ? (
           <PaymentDialog invoiceId={invoice.id} balanceCents={invoice.balanceCents} today={todayKey()} label="Collect Payment" />
         ) : null}
-        <InvoiceMoreMenu invoiceId={invoice.id} portalHref={portalInvoice} />
+        {invoice.status !== "VOID" ? (
+          <SendDialog
+            kind="invoice"
+            id={invoice.id}
+            number={invoice.number}
+            clientName={invoice.client.name}
+            companyName={invoice.company.name}
+            companyEmail={invoice.company.email}
+            defaultTo={invoice.client.email}
+            totalCents={invoice.totalCents}
+            dateLabel={formatWhen(invoice.issueDate)}
+          />
+        ) : null}
+        <InvoiceMoreMenu
+          invoiceId={invoice.id}
+          portalHref={portalInvoice}
+          email={{
+            number: invoice.number,
+            clientName: invoice.client.name,
+            companyName: invoice.company.name,
+            companyEmail: invoice.company.email,
+            defaultTo: invoice.client.email,
+            totalCents: invoice.totalCents,
+            dateLabel: formatWhen(invoice.issueDate),
+          }}
+        />
       </div>
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <DocumentPaper
@@ -85,7 +110,6 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             <a className="text-sm text-copper" href={`/api/invoices/${invoice.id}/pdf`}>
               Download PDF
             </a>
-            {invoice.status !== "VOID" ? <SendDialog kind="invoice" id={invoice.id} defaultTo={invoice.client.email} label="Email invoice" /> : null}
             {invoice.status !== "DRAFT" && invoice.status !== "VOID" ? <CopyLink url={link} /> : null}
             {invoice.status !== "VOID" && invoice.balanceCents > 0 ? (
               <PaymentDialog invoiceId={invoice.id} balanceCents={invoice.balanceCents} today={todayKey()} label="Collect Payment" />
