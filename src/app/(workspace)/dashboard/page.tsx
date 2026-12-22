@@ -4,20 +4,29 @@ import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { formatAddress, formatHours, mapsHref, money } from "@/lib/format";
 import { formatTimeFromMinutes, formatWhen, zonedParts } from "@/lib/dates";
+import { langOf, localeOf, messages } from "@/lib/i18n";
 import { assignableJobs } from "@/server/time";
 import { getDashboard } from "@/server/dashboard";
 import { recentClientActivity } from "@/server/portal";
 import { requireViewer } from "@/server/viewer";
 
-export const metadata = { title: "Today" };
+export async function generateMetadata() {
+  const viewer = await requireViewer();
+  const lang = viewer.role === "TECHNICIAN" ? langOf(viewer) : "en";
+  return { title: messages(lang).today };
+}
 
 export default async function DashboardPage() {
   const viewer = await requireViewer();
   const data = await getDashboard(viewer);
   const activity = viewer.role === "TECHNICIAN" ? null : await recentClientActivity(viewer);
   const jobs = await assignableJobs(viewer);
+  const lang = viewer.role === "TECHNICIAN" ? langOf(viewer) : "en";
+  const copy = messages(lang);
+  const locale = localeOf(lang);
   const hour = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", hourCycle: "h23" }).format(new Date());
-  const greeting = Number(hour) < 12 ? "Good morning" : Number(hour) < 17 ? "Good afternoon" : "Good evening";
+  const greeting =
+    Number(hour) < 12 ? copy.goodMorning : Number(hour) < 17 ? copy.goodAfternoon : copy.goodEvening;
 
   return (
     <div>
@@ -26,7 +35,7 @@ export default async function DashboardPage() {
         title={`${greeting}, ${viewer.name.split(" ")[0]}`}
         description={
           viewer.role === "TECHNICIAN"
-            ? "Your visits on the board and hours logged."
+            ? copy.todaySubtitle
             : "Estimates waiting on a yes, visits on the board, and money still out."
         }
       />
@@ -35,11 +44,14 @@ export default async function DashboardPage() {
           <ClockPanel
             open={data.openClock ? { clockIn: data.openClock.clockIn.toISOString(), jobTitle: data.openClock.job?.title ?? null } : null}
             jobs={jobs.map((job) => ({ id: job.id, label: `${job.number} · ${job.title}` }))}
+            copy={copy}
           />
           <section className="rounded-2xl border border-line bg-paper p-5">
-            <h2 className="font-serif text-2xl">Today&apos;s visits</h2>
-            <VisitList visits={data.visits} />
-            <p className="mt-4 text-sm text-stone-500">{formatHours(data.weekHours)} hours logged in the last 7 days.</p>
+            <h2 className="font-serif text-2xl">{copy.todaysVisits}</h2>
+            <VisitList visits={data.visits} locale={locale} copy={copy} />
+            <p className="mt-4 text-sm text-stone-500">
+              {formatHours(data.weekHours)} {copy.hoursLogged}
+            </p>
           </section>
         </div>
       ) : (
@@ -87,7 +99,7 @@ export default async function DashboardPage() {
           <div className="mt-6 grid gap-4 lg:grid-cols-2">
             <section className="rounded-2xl border border-line bg-paper p-5">
               <h2 className="font-serif text-2xl">On the schedule today</h2>
-              <VisitList visits={data.visits} />
+              <VisitList visits={data.visits} locale="en-US" copy={messages("en")} />
             </section>
             <section className="space-y-4">
               <div className="rounded-2xl border border-line bg-paper p-5">
@@ -165,6 +177,8 @@ function Metric({ label, value, href }: { label: string; value: string; href: st
 
 function VisitList({
   visits,
+  locale,
+  copy,
 }: {
   visits: {
     id: string;
@@ -174,8 +188,10 @@ function VisitList({
     job: { id: string; title: string; client: { name: string }; property: { line1: string; city: string; state: string; postalCode: string } | null } | null;
     request: { id: string; title: string; client: { name: string }; property: { line1: string; city: string; state: string; postalCode: string } | null } | null;
   }[];
+  locale: string;
+  copy: ReturnType<typeof messages>;
 }) {
-  if (visits.length === 0) return <p className="mt-3 text-sm text-stone-500">No visits on today&apos;s board.</p>;
+  if (visits.length === 0) return <p className="mt-3 text-sm text-stone-500">{copy.noVisits}</p>;
   return (
     <ul className="mt-3 space-y-3">
       {visits.map((visit) => {
@@ -187,13 +203,13 @@ function VisitList({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <Link href={href} className="font-medium hover:text-copper">
-                  {place?.title ?? "Scheduled visit"}
+                  {place?.title ?? copy.scheduledVisit}
                 </Link>
                 <p className="text-sm text-stone-600">
-                  {place?.client.name ?? "Client"} · {visit.technician?.name ?? "Unassigned"}
+                  {place?.client.name ?? copy.client} · {visit.technician?.name ?? copy.unassigned}
                 </p>
                 <p className="text-sm text-stone-500">
-                  {formatWhen(visit.startsAt)} · {formatTimeFromMinutes(zonedParts(visit.startsAt).minutes)} – {formatTimeFromMinutes(zonedParts(visit.endsAt).minutes)}
+                  {formatWhen(visit.startsAt, false, locale)} · {formatTimeFromMinutes(zonedParts(visit.startsAt).minutes, locale)} – {formatTimeFromMinutes(zonedParts(visit.endsAt).minutes, locale)}
                 </p>
               </div>
             </div>

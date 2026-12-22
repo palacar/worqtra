@@ -7,11 +7,15 @@ import { JobMoreMenu } from "@/components/record-menus";
 import { SignedApproval } from "@/components/signed-approval";
 import { RunButton } from "@/components/run-button";
 import { StatusBadge } from "@/components/status-badge";
+import { TranslatedText } from "@/components/translated-text";
 import { formatAddress, formatHours, formatPercent, laborCents, mapsHref, money } from "@/lib/format";
 import { hoursBetween } from "@/lib/format";
 import { formatWhen } from "@/lib/dates";
 import { accessRole } from "@/lib/guards";
+import { langOf, localeOf, messages, statusText } from "@/lib/i18n";
+import { statusLabel } from "@/lib/labels";
 import { can } from "@/lib/permissions";
+import { translatedOrNull } from "@/lib/translate";
 import { completeAndInvoiceAction, completeJobAction, invoiceFromJobAction } from "@/server/actions";
 import { fieldPanelProps } from "@/server/field-view";
 import { jobFinancials, getJob } from "@/server/jobs";
@@ -20,7 +24,11 @@ import { openTimeEntry } from "@/server/time";
 import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 
-export const metadata = { title: "Job" };
+export async function generateMetadata() {
+  const viewer = await requireViewer();
+  const lang = viewer.role === "TECHNICIAN" ? langOf(viewer) : "en";
+  return { title: viewer.role === "TECHNICIAN" ? messages(lang).job : "Job" };
+}
 
 export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireViewer();
@@ -34,6 +42,11 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const address = job.property ? formatAddress(job.property) : "";
   const showMoney = can(accessRole(viewer), "invoices.view");
   const field = await fieldPanelProps(viewer, { jobId: job.id });
+  const technician = viewer.role === "TECHNICIAN";
+  const lang = technician ? langOf(viewer) : "en";
+  const copy = messages(lang);
+  const locale = localeOf(lang);
+  const descriptionEs = technician ? await translatedOrNull(job.description, lang) : null;
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-4">
@@ -42,7 +55,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           <p className="text-xs uppercase tracking-[0.16em] text-copper">{job.number}</p>
           <h1 className="font-serif text-4xl">{job.title}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <StatusBadge status={job.status} />
+            <StatusBadge status={job.status} lang={lang} />
             <span className="text-sm text-stone-600">{job.client.name}</span>
           </div>
           </div>
@@ -54,7 +67,19 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           </a>
         ) : null}
         {job.client.phone ? <a className="block text-sm" href={`tel:${job.client.phone}`}>{job.client.phone}</a> : null}
-        {job.description ? <p className="whitespace-pre-wrap text-sm text-stone-700">{job.description}</p> : null}
+        {job.description ? (
+          technician ? (
+            <TranslatedText
+              original={job.description}
+              translated={descriptionEs}
+              viewOriginal={copy.viewOriginal}
+              viewTranslation={copy.viewTranslation}
+              className="whitespace-pre-wrap text-sm text-stone-700"
+            />
+          ) : (
+            <p className="whitespace-pre-wrap text-sm text-stone-700">{job.description}</p>
+          )
+        ) : null}
         {showMoney && job.estimate?.lines?.length ? (
           <section className="rounded-2xl border border-line bg-paper p-4">
             <h2 className="font-serif text-2xl">Quote lines</h2>
@@ -72,17 +97,17 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         ) : null}
         {job.internalNote && viewer.role !== "TECHNICIAN" ? <p className="text-sm text-stone-500">Note: {job.internalNote}</p> : null}
         <section className="rounded-2xl border border-line bg-paper p-4">
-          <h2 className="font-serif text-2xl">Visits</h2>
+          <h2 className="font-serif text-2xl">{technician ? copy.visits : "Visits"}</h2>
           <ul className="mt-3 space-y-2 text-sm">
             {job.visits.filter((visit) => visit.status !== "CANCELED").map((visit) => (
               <li key={visit.id} className="flex justify-between gap-3">
                 <span>
-                  {formatWhen(visit.startsAt, true)} · {visit.technician?.name ?? "Unassigned"}
+                  {formatWhen(visit.startsAt, true, locale)} · {visit.technician?.name ?? (technician ? copy.unassigned : "Unassigned")}
                 </span>
-                <StatusBadge status={visit.status} />
+                <StatusBadge status={visit.status} lang={lang} />
               </li>
             ))}
-            {job.visits.length === 0 ? <li className="text-stone-500">Nothing scheduled. Add a visit from the schedule.</li> : null}
+            {job.visits.length === 0 ? <li className="text-stone-500">{technician ? copy.nothingScheduled : "Nothing scheduled. Add a visit from the schedule."}</li> : null}
           </ul>
         </section>
         <FieldPanel jobId={job.id} {...field} />
@@ -104,13 +129,13 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         ) : null}
         {viewer.role === "TECHNICIAN" ? (
           <section>
-            <h2 className="mb-2 font-serif text-2xl">Your time</h2>
+            <h2 className="mb-2 font-serif text-2xl">{copy.yourTime}</h2>
             <ul className="space-y-1 text-sm">
               {job.timeEntries
                 .filter((entry) => entry.userId === viewer.userId)
                 .map((entry) => (
                   <li key={entry.id}>
-                    {formatWhen(entry.clockIn, true)} · {entry.clockOut ? `${formatHours(hoursBetween(entry.clockIn, entry.clockOut))} hrs` : "Open"} · {entry.status}
+                    {formatWhen(entry.clockIn, true, locale)} · {entry.clockOut ? `${formatHours(hoursBetween(entry.clockIn, entry.clockOut))} ${copy.hrs}` : copy.open} · {statusText(lang, entry.status, statusLabel(entry.status))}
                   </li>
                 ))}
             </ul>
@@ -136,6 +161,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           <ClockPanel
             open={open ? { clockIn: open.clockIn.toISOString(), jobTitle: open.job?.title ?? null } : null}
             jobs={[{ id: job.id, label: `${job.number} · ${job.title}` }]}
+            copy={copy}
           />
         ) : null}
         {can(accessRole(viewer), "jobs.write") ? (

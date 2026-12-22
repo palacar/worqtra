@@ -6,12 +6,17 @@ import { RunButton } from "@/components/run-button";
 import { StatusBadge } from "@/components/status-badge";
 import { addDateKey, formatWeekday, formatWhen, mondayKey, todayKey } from "@/lib/dates";
 import { formatHours, hoursBetween, laborCents, money, oneParam } from "@/lib/format";
+import { langOf, localeOf, messages } from "@/lib/i18n";
 import { can } from "@/lib/permissions";
 import { deleteTimeEntryAction, reviewTimeAction, updateTimeEntryAction } from "@/server/actions";
 import { assignableJobs, listTimeEntries, openTimeEntry } from "@/server/time";
 import { requireViewer } from "@/server/viewer";
 
-export const metadata = { title: "Timesheets" };
+export async function generateMetadata() {
+  const viewer = await requireViewer();
+  const lang = viewer.role === "TECHNICIAN" ? langOf(viewer) : "en";
+  return { title: viewer.role === "TECHNICIAN" ? messages(lang).timesheets : "Timesheets" };
+}
 
 export default async function TimesheetsPage({
   searchParams,
@@ -22,6 +27,10 @@ export default async function TimesheetsPage({
   const params = await searchParams;
   const start = oneParam(params.week) || mondayKey(todayKey());
   const end = addDateKey(start, 6);
+  const technician = viewer.role === "TECHNICIAN";
+  const lang = technician ? langOf(viewer) : "en";
+  const copy = messages(lang);
+  const locale = localeOf(lang);
   const [entries, open, jobs] = await Promise.all([
     listTimeEntries(viewer, start, end),
     openTimeEntry(viewer),
@@ -31,43 +40,44 @@ export default async function TimesheetsPage({
   return (
     <div>
       <PageHeader
-        eyebrow="Time"
-        title="Timesheets"
+        eyebrow={technician ? copy.time : "Time"}
+        title={technician ? copy.timesheets : "Timesheets"}
         description={
-          viewer.role === "TECHNICIAN"
-            ? "Clock in against a job and track your hours."
+          technician
+            ? copy.timesheetsSubtitle
             : "Clock in against a job. Managers approve submitted time before it hits job cost."
         }
       />
       <div className="mb-4 flex gap-2 text-sm">
         <Link className="rounded-lg border border-line bg-paper px-3 py-2" href={`/timesheets?week=${addDateKey(start, -7)}`}>
-          Previous week
+          {technician ? copy.previousWeek : "Previous week"}
         </Link>
         <Link className="rounded-lg border border-line bg-paper px-3 py-2" href="/timesheets">
-          This week
+          {technician ? copy.thisWeek : "This week"}
         </Link>
         <Link className="rounded-lg border border-line bg-paper px-3 py-2" href={`/timesheets?week=${addDateKey(start, 7)}`}>
-          Next week
+          {technician ? copy.nextWeek : "Next week"}
         </Link>
         <span className="self-center text-stone-500">
-          {formatWeekday(start)} – {formatWeekday(end)} · {formatHours(hours)} hrs
+          {formatWeekday(start, locale)} – {formatWeekday(end, locale)} · {formatHours(hours)} {technician ? copy.hrs : "hrs"}
         </span>
       </div>
       <div className="mb-6 max-w-md">
         <ClockPanel
           open={open ? { clockIn: open.clockIn.toISOString(), jobTitle: open.job?.title ?? null } : null}
           jobs={jobs.map((job) => ({ id: job.id, label: `${job.number} · ${job.title}` }))}
+          copy={technician ? copy : undefined}
         />
       </div>
       <div className="overflow-x-auto rounded-2xl border border-line bg-paper">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="text-left text-xs uppercase tracking-wide text-stone-500">
             <tr>
-              <th className="px-4 py-3">Person</th>
-              <th className="px-4 py-3">In</th>
-              <th className="px-4 py-3">Hours</th>
-              <th className="px-4 py-3">Job</th>
-              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">{technician ? copy.person : "Person"}</th>
+              <th className="px-4 py-3">{technician ? copy.in : "In"}</th>
+              <th className="px-4 py-3">{technician ? copy.hours : "Hours"}</th>
+              <th className="px-4 py-3">{technician ? copy.jobCol : "Job"}</th>
+              <th className="px-4 py-3">{technician ? copy.statusCol : "Status"}</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
@@ -78,18 +88,18 @@ export default async function TimesheetsPage({
                 <tr key={entry.id} className="border-t border-line align-top">
                   <td className="px-4 py-3">{entry.user.name}</td>
                   <td className="px-4 py-3">
-                    {formatWhen(entry.clockIn, true)}
+                    {formatWhen(entry.clockIn, true, locale)}
                     {entry.notes ? <p className="text-xs text-stone-500">{entry.notes}</p> : null}
                   </td>
                   <td className="px-4 py-3">
-                    {entry.clockOut ? formatHours(hrs) : "Open"}
+                    {entry.clockOut ? formatHours(hrs) : technician ? copy.open : "Open"}
                     {entry.status === "APPROVED" && viewer.role !== "TECHNICIAN" ? (
                       <p className="text-xs text-stone-500">{money(laborCents(hrs, entry.user.hourlyCostCents))}</p>
                     ) : null}
                   </td>
                   <td className="px-4 py-3">{entry.job ? <Link href={`/jobs/${entry.job.id}`}>{entry.job.number}</Link> : "—"}</td>
                   <td className="px-4 py-3">
-                    <StatusBadge status={entry.status} />
+                    <StatusBadge status={entry.status} lang={lang} />
                     {entry.reviewNote ? <p className="text-xs text-stone-500">{entry.reviewNote}</p> : null}
                   </td>
                   <td className="px-4 py-3">

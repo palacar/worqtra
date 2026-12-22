@@ -105,8 +105,8 @@ export function zonedParts(date: Date) {
   };
 }
 
-export function formatWhen(date: Date, withTime = false) {
-  return new Intl.DateTimeFormat("en-US", {
+export function formatWhen(date: Date, withTime = false, locale = "en-US") {
+  return new Intl.DateTimeFormat(locale, {
     timeZone: BUSINESS_TZ,
     month: "short",
     day: "numeric",
@@ -115,9 +115,9 @@ export function formatWhen(date: Date, withTime = false) {
   }).format(date);
 }
 
-export function formatWeekday(dateKey: string) {
+export function formatWeekday(dateKey: string, locale = "en-US") {
   const noon = dateKeyToNoonUtc(dateKey);
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat(locale, {
     timeZone: BUSINESS_TZ,
     weekday: "short",
     month: "short",
@@ -125,10 +125,11 @@ export function formatWeekday(dateKey: string) {
   }).format(noon);
 }
 
-export function formatTimeFromMinutes(minutes: number) {
+export function formatTimeFromMinutes(minutes: number, locale = "en-US") {
   const h24 = Math.floor(minutes / 60);
   const m = minutes % 60;
-  const suffix = h24 >= 12 ? "PM" : "AM";
+  const spanish = locale.toLowerCase().startsWith("es");
+  const suffix = h24 >= 12 ? (spanish ? "p.m." : "PM") : spanish ? "a.m." : "AM";
   const h12 = h24 % 12 || 12;
   return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
 }

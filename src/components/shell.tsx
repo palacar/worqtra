@@ -24,7 +24,9 @@ import {
   X,
 } from "lucide-react";
 import { GlobalSearch } from "@/components/global-search";
+import { LanguageToggle } from "@/components/language-toggle";
 import { logoutAction } from "@/server/actions";
+import type { Lang } from "@/lib/i18n";
 import type { NavIcon, NavItem } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
@@ -61,6 +63,12 @@ export function Shell({
   banner,
   topBanner,
   searchPlaceholder = "Search clients, jobs, invoices",
+  language = "en",
+  showLanguage = false,
+  accountLabel = "Account",
+  signOutLabel = "Sign out",
+  moreLabel = "More",
+  closeLabel = "Close",
   children,
 }: {
   section: string;
@@ -71,6 +79,12 @@ export function Shell({
   banner?: string | null;
   topBanner?: React.ReactNode;
   searchPlaceholder?: string;
+  language?: Lang;
+  showLanguage?: boolean;
+  accountLabel?: string;
+  signOutLabel?: string;
+  moreLabel?: string;
+  closeLabel?: string;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -114,13 +128,18 @@ export function Shell({
         <div className="shrink-0 border-t border-white/10 p-4">
           <p className="truncate text-sm text-white">{userName}</p>
           <p className="text-xs text-stone-300">{subtitle}</p>
+          {showLanguage ? (
+            <div className="mt-3">
+              <LanguageToggle language={language} />
+            </div>
+          ) : null}
           <div className="mt-3 flex gap-3 text-xs text-stone-300">
             <Link href="/account" className="hover:text-white">
-              Account
+              {accountLabel}
             </Link>
             <form action={logoutAction}>
               <button className="inline-flex items-center gap-1 text-stone-300 hover:text-white" type="submit">
-                <LogOut className="h-3.5 w-3.5" /> Sign out
+                <LogOut className="h-3.5 w-3.5" /> {signOutLabel}
               </button>
             </form>
           </div>
@@ -138,6 +157,14 @@ export function Shell({
               </button>
             </div>
             <nav className="space-y-1">{links(() => setOpen(false))}</nav>
+            {showLanguage ? (
+              <div className="mt-4">
+                <LanguageToggle language={language} />
+              </div>
+            ) : null}
+            <Link href="/account" onClick={() => setOpen(false)} className="mt-4 block text-sm text-stone-300">
+              {accountLabel}
+            </Link>
           </div>
         </div>
       ) : null}
@@ -148,7 +175,7 @@ export function Shell({
             <div className="flex w-full items-center gap-2">
               <GlobalSearch autoFocus onNavigate={() => setSearchOpen(false)} placeholder={searchPlaceholder} />
               <button type="button" className="shrink-0 text-sm text-copper" onClick={() => setSearchOpen(false)}>
-                Close
+                {closeLabel}
               </button>
             </div>
           ) : (
@@ -160,11 +187,12 @@ export function Shell({
                 <p className="truncate text-sm font-medium">{title}</p>
                 <p className="truncate text-xs text-stone-500">{subtitle}</p>
               </div>
+              {showLanguage ? <LanguageToggle language={language} tone="light" /> : null}
               <button type="button" aria-label="Search" onClick={() => setSearchOpen(true)} className="rounded-md p-2 hover:bg-white">
                 <Search className="h-5 w-5" />
               </button>
               <form action={logoutAction}>
-                <button aria-label="Sign out" type="submit" className="rounded-md p-2 hover:bg-white">
+                <button aria-label={signOutLabel} type="submit" className="rounded-md p-2 hover:bg-white">
                   <LogOut className="h-4 w-4" />
                 </button>
               </form>
@@ -197,7 +225,7 @@ export function Shell({
         {nav.length > primary.length ? (
           <button onClick={() => setOpen(true)} className="flex flex-col items-center gap-1 py-2 text-[11px] text-stone-500">
             <Menu className="h-4 w-4" />
-            More
+            {moreLabel}
           </button>
         ) : null}
       </nav>

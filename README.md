@@ -71,6 +71,7 @@ Line Remodeling is on the Pro plan and active. Harborlight Electric is on the Te
 | `SMTP_FROM` | no | From address on outbound mail |
 | `UPLOADS_DIR` | no | Directory for logos and receipts. Defaults to `storage/uploads` |
 | `SEED_DEMO` | no | When `true`, the Render start script loads demo data into an empty database |
+| `OPENAI_API_KEY` | no | When set, Spanish technicians can see translated job descriptions and field notes |
 
 ## What works
 
@@ -87,6 +88,7 @@ Line Remodeling is on the Pro plan and active. Harborlight Electric is on the Te
 - Books: receivables aging, payment and expense ledgers, profit and loss, profit per job
 - Reports for revenue, outstanding invoices, job profitability, labor hours, and expenses by category, with date filters and CSV export
 - Roles enforced on the server: Admin, Manager, Technician, and platform Master
+- Technicians can switch the app between English and Español. The choice is saved on their account
 - Company data is scoped by `companyId` on every query. A user in one company cannot load another company's records by id
 - Master can create a company and its first admin, change plan, mark the subscription active, past due, or canceled, and suspend or reinstate the workspace
 

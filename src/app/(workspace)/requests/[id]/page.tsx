@@ -3,7 +3,10 @@ import { notFound } from "next/navigation";
 import { RequestForm } from "@/components/editors";
 import { FieldPanel } from "@/components/field-panel";
 import { RequestMoreMenu } from "@/components/record-menus";
+import { TranslatedText } from "@/components/translated-text";
 import { dateKeyFromUtcNoon, formatWhen } from "@/lib/dates";
+import { langOf, localeOf, messages } from "@/lib/i18n";
+import { translatedOrNull } from "@/lib/translate";
 import { clientOptions } from "@/server/clients";
 import { fieldPanelProps } from "@/server/field-view";
 import { getRequest } from "@/server/requests";
@@ -21,6 +24,10 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
   const office = accessRole(viewer) !== "TECHNICIAN";
   const blocked = await createsBlocked(viewer);
   const clients = office ? await clientOptions(viewer) : [];
+  const lang = office ? "en" : langOf(viewer);
+  const copy = messages(lang);
+  const locale = localeOf(lang);
+  const descriptionEs = office ? null : await translatedOrNull(request.description, lang);
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="space-y-4">
@@ -29,9 +36,21 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           <p className="text-xs uppercase tracking-[0.16em] text-copper">{request.number}</p>
           <h1 className="font-serif text-4xl">{request.title}</h1>
           <p className="mt-2 text-sm text-stone-600">
-            {request.client.name} · opened {formatWhen(request.createdAt)}
+            {request.client.name} · {office ? "opened" : copy.opened} {formatWhen(request.createdAt, false, locale)}
           </p>
-          {request.description ? <p className="mt-4 whitespace-pre-wrap text-sm">{request.description}</p> : null}
+          {request.description ? (
+            office ? (
+              <p className="mt-4 whitespace-pre-wrap text-sm">{request.description}</p>
+            ) : (
+              <TranslatedText
+                original={request.description}
+                translated={descriptionEs}
+                viewOriginal={copy.viewOriginal}
+                viewTranslation={copy.viewTranslation}
+                className="mt-4 whitespace-pre-wrap text-sm"
+              />
+            )
+          ) : null}
           </div>
           {office ? <RequestMoreMenu requestId={request.id} createsBlocked={blocked} /> : null}
         </div>

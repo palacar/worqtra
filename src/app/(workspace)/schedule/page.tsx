@@ -7,6 +7,7 @@ import { RunButton } from "@/components/run-button";
 import { removeFromCalendarAction, setVisitStatusAction } from "@/server/actions";
 import { addDateKey, formatWhen, mondayKey, todayKey, zonedParts } from "@/lib/dates";
 import { oneParam } from "@/lib/format";
+import { langOf, localeOf, messages } from "@/lib/i18n";
 import { can } from "@/lib/permissions";
 import { layoutVisits } from "@/lib/pipeline";
 import { listCrew, listVisits } from "@/server/schedule";
@@ -16,7 +17,11 @@ import { listRequests } from "@/server/requests";
 import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 
-export const metadata = { title: "Schedule" };
+export async function generateMetadata() {
+  const viewer = await requireViewer();
+  const lang = viewer.role === "TECHNICIAN" ? langOf(viewer) : "en";
+  return { title: viewer.role === "TECHNICIAN" ? messages(lang).schedule : "Schedule" };
+}
 
 export default async function SchedulePage({
   searchParams,
@@ -32,6 +37,10 @@ export default async function SchedulePage({
   const anchor = view === "day" ? focus : mondayKey(focus);
   const days = view === "day" ? [focus] : Array.from({ length: 7 }, (_, index) => addDateKey(anchor, index));
   const canManage = can(accessRole(viewer), "schedule.manage");
+  const technician = viewer.role === "TECHNICIAN";
+  const lang = technician ? langOf(viewer) : "en";
+  const copy = messages(lang);
+  const locale = localeOf(lang);
   const [visits, crew, jobs, clients, requests] = await Promise.all([
     listVisits(viewer, days[0], days[days.length - 1], tech),
     listCrew(viewer),
@@ -59,10 +68,10 @@ export default async function SchedulePage({
         const item: CalendarItem = {
           id: visit.id,
           kind: request && !job ? "request" : "job",
-          title: request && !job ? request.title : (job?.title ?? "Visit"),
+          title: request && !job ? request.title : (job?.title ?? (technician ? copy.scheduledVisit : "Visit")),
           clientName: request && !job ? request.client.name : (job?.client.name ?? ""),
           href: request && !job ? `/requests/${request.id}` : `/jobs/${visit.jobId}`,
-          technicianName: visit.technician?.name ?? "Unassigned",
+          technicianName: visit.technician?.name ?? (technician ? copy.unassigned : "Unassigned"),
           color: visit.technician?.color ?? (request && !job ? "#1f6b4a" : "#9a3412"),
           startMin: start.minutes,
           endMin: end.minutes,
@@ -77,22 +86,26 @@ export default async function SchedulePage({
 
   return (
     <div>
-      <PageHeader eyebrow="Crew" title="Schedule" description="Visits are shown in Central time. Technicians only see their own day." />
+      <PageHeader
+        eyebrow={technician ? copy.crew : "Crew"}
+        title={technician ? copy.schedule : "Schedule"}
+        description={technician ? copy.scheduleSubtitle : "Visits are shown in Central time. Technicians only see their own day."}
+      />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Link className="rounded-lg border border-line bg-paper px-3 py-2 text-sm" href={query(prev)}>
-          Previous
+          {technician ? copy.previous : "Previous"}
         </Link>
         <Link className="rounded-lg border border-line bg-paper px-3 py-2 text-sm" href={query(today)}>
-          Today
+          {technician ? copy.today : "Today"}
         </Link>
         <Link className="rounded-lg border border-line bg-paper px-3 py-2 text-sm" href={query(next)}>
-          Next
+          {technician ? copy.next : "Next"}
         </Link>
         <Link className={`rounded-lg px-3 py-2 text-sm ${view === "day" ? "bg-ink text-white" : "border border-line bg-paper"}`} href={query(focus, "day")}>
-          Day
+          {technician ? copy.day : "Day"}
         </Link>
         <Link className={`rounded-lg px-3 py-2 text-sm ${view === "week" ? "bg-ink text-white" : "border border-line bg-paper"}`} href={query(focus, "week")}>
-          Week
+          {technician ? copy.week : "Week"}
         </Link>
         {viewer.role !== "TECHNICIAN"
           ? crew.map((person) => (
@@ -140,6 +153,8 @@ export default async function SchedulePage({
           .filter((request) => request.status !== "LOST" && request.status !== "CLOSED")
           .map((request) => ({ id: request.id, label: `${request.number} · ${request.title} · ${request.client.name}` }))}
         people={crew.map((person) => ({ id: person.id, name: person.name }))}
+        locale={locale}
+        labels={technician ? { openDay: copy.openDay, request: copy.request, job: copy.job } : undefined}
       />
 
       {canManage ? (

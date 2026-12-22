@@ -8,10 +8,29 @@ import { Button } from "@/components/ui/button";
 export function ClockPanel({
   open,
   jobs,
+  copy,
 }: {
   open: { clockIn: string; jobTitle: string | null } | null;
   jobs: { id: string; label: string }[];
+  copy?: {
+    notClockedIn: string;
+    onTheClock: string;
+    ready: string;
+    clockIn: string;
+    clockOut: string;
+    noJob: string;
+    shiftNote: string;
+  };
 }) {
+  const labels = copy ?? {
+    notClockedIn: "Not clocked in",
+    onTheClock: "On the clock",
+    ready: "Ready",
+    clockIn: "Clock in",
+    clockOut: "Clock out",
+    noJob: "No job",
+    shiftNote: "Note for this shift",
+  };
   const router = useRouter();
   const jobRef = useRef<HTMLSelectElement>(null);
   const [notes, setNotes] = useState("");
@@ -48,25 +67,25 @@ export function ClockPanel({
 
   return (
     <div className="rounded-2xl border border-line bg-ink p-5 text-sand">
-      <p className="text-xs uppercase tracking-[0.16em] text-stone-400">{open ? "On the clock" : "Not clocked in"}</p>
-      <p className="mt-1 font-serif text-4xl text-white">{open ? `${hh}:${mm}:${ss}` : "Ready"}</p>
+      <p className="text-xs uppercase tracking-[0.16em] text-stone-400">{open ? labels.onTheClock : labels.notClockedIn}</p>
+      <p className="mt-1 font-serif text-4xl text-white">{open ? `${hh}:${mm}:${ss}` : labels.ready}</p>
       {open?.jobTitle ? <p className="mt-1 text-sm text-stone-300">{open.jobTitle}</p> : null}
       {open ? (
         <div className="mt-4 space-y-2">
           <input
             className="h-10 w-full rounded-lg border border-white/10 bg-white/10 px-3 text-sm text-white"
-            placeholder="Note for this shift"
+            placeholder={labels.shiftNote}
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
           />
           <Button type="button" onClick={clockOut} disabled={pending}>
-            Clock out
+            {labels.clockOut}
           </Button>
         </div>
       ) : (
         <div className="mt-4 space-y-2">
           <select ref={jobRef} defaultValue={jobs[0]?.id ?? ""} className="h-10 w-full rounded-lg border border-white/10 bg-white/10 px-3 text-sm">
-            <option value="">No job</option>
+            <option value="">{labels.noJob}</option>
             {jobs.map((job) => (
               <option key={job.id} value={job.id}>
                 {job.label}
@@ -74,7 +93,7 @@ export function ClockPanel({
             ))}
           </select>
           <Button type="button" onClick={clockIn} disabled={pending}>
-            Clock in
+            {labels.clockIn}
           </Button>
         </div>
       )}

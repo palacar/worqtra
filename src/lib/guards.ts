@@ -7,6 +7,7 @@ export type Viewer = {
   role: RoleName;
   companyId: string | null;
   supportMode?: boolean;
+  preferredLanguage?: "en" | "es";
 };
 
 export class AuthError extends Error {

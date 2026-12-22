@@ -18,7 +18,7 @@ export type NavIcon =
 
 export type NavItem = { href: string; label: string; icon: NavIcon; primary?: boolean; badge?: number };
 
-export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN"): NavItem[] {
+export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN", lang: "en" | "es" = "en"): NavItem[] {
   if (role === "MASTER") {
     return [
       { href: "/master", label: "Companies", icon: "companies", primary: true },
@@ -26,12 +26,13 @@ export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN"): Nav
     ];
   }
   if (role === "TECHNICIAN") {
+    const es = lang === "es";
     return [
-      { href: "/dashboard", label: "Today", icon: "dashboard", primary: true },
-      { href: "/schedule", label: "Schedule", icon: "schedule", primary: true },
-      { href: "/jobs", label: "Jobs", icon: "jobs", primary: true },
-      { href: "/timesheets", label: "Time", icon: "time", primary: true },
-      { href: "/settings", label: "Support", icon: "settings" },
+      { href: "/dashboard", label: es ? "Hoy" : "Today", icon: "dashboard", primary: true },
+      { href: "/schedule", label: es ? "Agenda" : "Schedule", icon: "schedule", primary: true },
+      { href: "/jobs", label: es ? "Trabajos" : "Jobs", icon: "jobs", primary: true },
+      { href: "/timesheets", label: es ? "Horas" : "Time", icon: "time", primary: true },
+      { href: "/settings", label: es ? "Soporte" : "Support", icon: "settings" },
     ];
   }
   const items: NavItem[] = [

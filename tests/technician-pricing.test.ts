@@ -87,13 +87,19 @@ describe("technician pricing lockdown", () => {
     const settings = source("src/app/(workspace)/settings/page.tsx");
     const layout = source("src/app/(workspace)/layout.tsx");
     const nav = source("src/lib/nav.ts");
+    const i18n = source("src/lib/i18n.ts");
 
-    assert.match(dashboard, /Your visits on the board and hours logged\./);
-    assert.match(jobs, /Jobs assigned to you\./);
-    assert.match(timesheets, /Clock in against a job and track your hours\./);
-    assert.match(settings, /Send a support note if you need help with the app\./);
+    assert.match(i18n, /Your visits on the board and hours logged\./);
+    assert.match(i18n, /Jobs assigned to you\./);
+    assert.match(i18n, /Clock in against a job and track your hours\./);
+    assert.match(i18n, /Send a support note if you need help with the app\./);
+    assert.match(i18n, /Search assigned jobs\.\.\./);
+    assert.match(dashboard, /todaySubtitle/);
+    assert.match(jobs, /jobsSubtitle/);
+    assert.match(timesheets, /timesheetsSubtitle/);
+    assert.match(settings, /supportSubtitle/);
     assert.match(settings, /settings\.technician/);
-    assert.match(layout, /Search assigned jobs\.\.\./);
+    assert.match(layout, /searchAssigned/);
     assert.equal(navFor("TECHNICIAN").some((item) => /expense/i.test(item.label) || item.href === "/expenses"), false);
     assert.match(nav, /href: "\/expenses", label: "Expenses"/);
   });

@@ -54,6 +54,8 @@ export function ScheduleBoard({
   requests,
   people,
   createsBlocked = false,
+  locale = "en-US",
+  labels,
 }: {
   days: string[];
   today: string;
@@ -64,7 +66,10 @@ export function ScheduleBoard({
   requests: Option[];
   people: { id: string; name: string }[];
   createsBlocked?: boolean;
+  locale?: string;
+  labels?: { openDay: string; request: string; job: string };
 }) {
+  const copy = labels ?? { openDay: "Open day.", request: "Request", job: "Job" };
   const router = useRouter();
   const [menu, setMenu] = useState<Menu>(null);
   const [dialog, setDialog] = useState<DialogKind>(null);
@@ -128,13 +133,13 @@ export function ScheduleBoard({
               onClick={(event) => openDay(day, event)}
               className={`rounded-t-lg border border-b-0 border-[#e5e7eb] px-2 py-2 text-left text-sm ${day === today ? "border-copper bg-copper text-white" : "bg-[#f8fafc] text-[#0f172a]"}`}
             >
-              {formatWeekday(day)}
+              {formatWeekday(day, locale)}
             </button>
           ))}
           <div className="relative h-[640px]">
             {Array.from({ length: 11 }, (_, index) => (
               <div key={index} className="absolute left-0 right-0 text-[11px] text-stone-400" style={{ top: `${(index / 11) * 100}%` }}>
-                {formatTimeFromMinutes(START + index * 60)}
+                {formatTimeFromMinutes(START + index * 60, locale)}
               </div>
             ))}
           </div>
@@ -172,10 +177,10 @@ export function ScheduleBoard({
                         background: item.color,
                       }}
                     >
-                      <span className="block text-[10px] uppercase tracking-wide opacity-90">{item.kind === "request" ? "Request" : "Job"}</span>
+                      <span className="block text-[10px] uppercase tracking-wide opacity-90">{item.kind === "request" ? copy.request : copy.job}</span>
                       <span className="block font-medium">{item.title}</span>
                       <span className="block opacity-90">
-                        {formatTimeFromMinutes(item.startMin)} · {item.clientName}
+                        {formatTimeFromMinutes(item.startMin, locale)} · {item.clientName}
                       </span>
                     </button>
                   );
@@ -189,10 +194,10 @@ export function ScheduleBoard({
         {columns.map((column) => (
           <section key={column.day} className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <button type="button" className="font-serif text-xl" onClick={(event) => openDay(column.day, event)}>
-              {formatWeekday(column.day)}
+              {formatWeekday(column.day, locale)}
             </button>
             {canManage ? <p className="text-xs text-stone-500">Tap the date to add work.</p> : null}
-            {column.items.length === 0 ? <p className="mt-2 text-sm text-stone-500">Open day.</p> : null}
+            {column.items.length === 0 ? <p className="mt-2 text-sm text-stone-500">{copy.openDay}</p> : null}
             <ul className="mt-2 space-y-2">
               {column.items.map((item) => (
                 <li key={item.id}>
@@ -201,10 +206,10 @@ export function ScheduleBoard({
                     className="w-full rounded-lg border border-[#e2e8f0] bg-white p-3 text-left text-sm hover:bg-[#f8fafc]"
                     onClick={(event) => openItem(item, event)}
                   >
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-copper">{item.kind === "request" ? "Request" : "Job"}</span>
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-copper">{item.kind === "request" ? copy.request : copy.job}</span>
                     <span className="mt-1 block font-medium">{item.title}</span>
                     <span className="block text-stone-600">
-                      {formatTimeFromMinutes(item.startMin)} – {formatTimeFromMinutes(item.endMin)} · {item.technicianName}
+                      {formatTimeFromMinutes(item.startMin, locale)} – {formatTimeFromMinutes(item.endMin, locale)} · {item.technicianName}
                     </span>
                     <span className="block text-stone-500">{item.clientName}</span>
                   </button>

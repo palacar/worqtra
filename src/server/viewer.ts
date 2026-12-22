@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import type { Viewer } from "@/lib/guards";
+import { normalizeLang } from "@/lib/i18n";
 import { readSession, SESSION_COOKIE } from "@/lib/jwt";
 import { SUPPORT_COOKIE } from "@/lib/session";
 
@@ -24,6 +25,7 @@ export async function getViewer(): Promise<Viewer | null> {
         role: user.role,
         companyId: company.id,
         supportMode: true,
+        preferredLanguage: normalizeLang(user.preferredLanguage),
       };
     }
   }
@@ -33,6 +35,7 @@ export async function getViewer(): Promise<Viewer | null> {
     name: user.name,
     role: user.role,
     companyId: user.companyId,
+    preferredLanguage: normalizeLang(user.preferredLanguage),
   };
 }
 

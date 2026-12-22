@@ -6,23 +6,29 @@ import { PageHeader } from "@/components/page-header";
 import { effectiveEmailTemplates } from "@/lib/email-templates";
 import { money } from "@/lib/format";
 import { accessRole } from "@/lib/guards";
+import { langOf, messages } from "@/lib/i18n";
 import { can } from "@/lib/permissions";
 import { PLANS, monthlyCents } from "@/lib/plans";
 import { companyLogoSrc } from "@/lib/storage";
 import { getSettings } from "@/server/settings";
 import { requireViewer } from "@/server/viewer";
 
-export const metadata = { title: "Settings" };
+export async function generateMetadata() {
+  const viewer = await requireViewer();
+  if (viewer.role === "TECHNICIAN") return { title: messages(langOf(viewer)).supportTitle };
+  return { title: "Settings" };
+}
 
 export default async function SettingsPage() {
   const viewer = await requireViewer();
   const settings = await getSettings(viewer);
   if (!settings.company) return null;
   if (settings.technician) {
+    const copy = messages(langOf(viewer));
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Company" title="Support" description="Send a support note if you need help with the app." />
-        <SupportForm companyName={settings.company.name} email={viewer.email || settings.company.email} />
+        <PageHeader eyebrow={copy.support} title={copy.supportTitle} description={copy.supportSubtitle} />
+        <SupportForm companyName={settings.company.name} email={viewer.email || settings.company.email} copy={copy} />
       </div>
     );
   }

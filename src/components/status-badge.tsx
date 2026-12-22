@@ -1,4 +1,5 @@
 import { statusLabel } from "@/lib/labels";
+import { statusText, type Lang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const TONE: Record<string, string> = {
@@ -34,7 +35,7 @@ const TONE: Record<string, string> = {
   INCOMPLETE: "bg-amber-100 text-amber-950",
 };
 
-export function StatusBadge({ status, className }: { status: string; className?: string }) {
+export function StatusBadge({ status, className, lang = "en" }: { status: string; className?: string; lang?: Lang }) {
   return (
     <span
       className={cn(
@@ -43,7 +44,7 @@ export function StatusBadge({ status, className }: { status: string; className?:
         className,
       )}
     >
-      {statusLabel(status)}
+      {statusText(lang, status, statusLabel(status))}
     </span>
   );
 }

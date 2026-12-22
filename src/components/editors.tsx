@@ -550,7 +550,30 @@ function Field({ name, label, defaultValue, type = "text" }: { name: string; lab
   );
 }
 
-export function AccountForm({ name, phone }: { name: string; phone: string }) {
+export function AccountForm({
+  name,
+  phone,
+  labels,
+}: {
+  name: string;
+  phone: string;
+  labels?: {
+    name: string;
+    phone: string;
+    currentPassword: string;
+    newPassword: string;
+    saveAccount: string;
+    saved: string;
+  };
+}) {
+  const copy = labels ?? {
+    name: "Name",
+    phone: "Phone",
+    currentPassword: "Current password",
+    newPassword: "New password",
+    saveAccount: "Save account",
+    saved: "Saved.",
+  };
   const { error, pending, submit } = useSubmit();
   const [done, setDone] = useState(false);
   return (
@@ -571,13 +594,13 @@ export function AccountForm({ name, phone }: { name: string; phone: string }) {
         });
       }}
     >
-      <Field name="name" label="Name" defaultValue={name} />
-      <Field name="phone" label="Phone" defaultValue={phone} />
-      <Field name="current" label="Current password" type="password" />
-      <Field name="next" label="New password" type="password" />
+      <Field name="name" label={copy.name} defaultValue={name} />
+      <Field name="phone" label={copy.phone} defaultValue={phone} />
+      <Field name="current" label={copy.currentPassword} type="password" />
+      <Field name="next" label={copy.newPassword} type="password" />
       <ErrorLine error={error} />
-      {done ? <p className="text-sm text-moss">Saved.</p> : null}
-      <Button disabled={pending}>Save account</Button>
+      {done ? <p className="text-sm text-moss">{copy.saved}</p> : null}
+      <Button disabled={pending}>{copy.saveAccount}</Button>
     </form>
   );
 }
