@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   createScheduledJobAction,
   createScheduledRequestAction,
@@ -69,6 +69,24 @@ export function ScheduleBoard({
   const [date, setDate] = useState(days[0] ?? today);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (!menu) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenu(null);
+    }
+    function onPointer(event: MouseEvent) {
+      const target = event.target;
+      if (target instanceof Element && target.closest("[data-schedule-menu]")) return;
+      setMenu(null);
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onPointer);
+    };
+  }, [menu]);
 
   function openDay(nextDate: string, event: React.MouseEvent) {
     if (!canManage) return;
@@ -197,8 +215,12 @@ export function ScheduleBoard({
 
       {menu ? (
         <div
+          data-schedule-menu
           className="fixed z-50 w-60 overflow-hidden rounded-xl border border-[#e2e8f0] bg-white shadow-[0_10px_25px_-5px_rgba(15,23,42,0.12),0_4px_10px_-4px_rgba(15,23,42,0.06)]"
-          style={{ left: Math.min(menu.x, window.innerWidth - 256), top: Math.min(menu.y, window.innerHeight - 240) }}
+          style={{
+            left: Math.max(8, Math.min(menu.x, window.innerWidth - 248)),
+            top: Math.max(8, Math.min(menu.y, window.innerHeight - 248)),
+          }}
           onClick={(event) => event.stopPropagation()}
         >
           {menu.type === "day" ? (
