@@ -63,11 +63,9 @@ export function EstimateMoreMenu({
   email: {
     number: string;
     clientName: string;
-    companyName: string;
-    companyEmail: string;
     defaultTo: string;
-    totalCents: number;
-    dateLabel: string;
+    defaultSubject: string;
+    defaultMessage: string;
   };
 }) {
   const [signing, setSigning] = useState(false);
@@ -142,11 +140,9 @@ export function InvoiceMoreMenu({
   email: {
     number: string;
     clientName: string;
-    companyName: string;
-    companyEmail: string;
     defaultTo: string;
-    totalCents: number;
-    dateLabel: string;
+    defaultSubject: string;
+    defaultMessage: string;
   };
 }) {
   const [emailOpen, setEmailOpen] = useState(false);

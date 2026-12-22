@@ -19,9 +19,21 @@ const settingsSchema = z.object({
   invoiceTerms: z.string().max(4000).optional().default(""),
 });
 
+const emailTemplateSchema = z.object({
+  quoteEmailSubject: z.string().max(200).optional().default(""),
+  quoteEmailBody: z.string().max(4000).optional().default(""),
+  invoiceEmailSubject: z.string().max(200).optional().default(""),
+  invoiceEmailBody: z.string().max(4000).optional().default(""),
+});
+
+function blankToNull(value: string) {
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
 export async function getSettings(viewer: Viewer) {
   const companyId = assertCompany(viewer);
-  assertCan(viewer, "company.settings");
+  assertCan(viewer, "company.emailTemplates");
   const [company, users] = await Promise.all([
     prisma.company.findUnique({ where: { id: companyId } }),
     prisma.user.count({ where: { companyId, active: true } }),
@@ -47,5 +59,34 @@ export async function updateSettings(viewer: Viewer, input: unknown, logo: File 
   return prisma.company.update({
     where: { id: companyId },
     data: { ...data, email: data.email.toLowerCase(), logoPath },
+  });
+}
+
+export async function updateEmailTemplates(viewer: Viewer, input: unknown) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "company.emailTemplates");
+  await requireActiveCompany(companyId);
+  const data = emailTemplateSchema.parse(input);
+  return prisma.company.update({
+    where: { id: companyId },
+    data: {
+      quoteEmailSubject: blankToNull(data.quoteEmailSubject),
+      quoteEmailBody: blankToNull(data.quoteEmailBody),
+      invoiceEmailSubject: blankToNull(data.invoiceEmailSubject),
+      invoiceEmailBody: blankToNull(data.invoiceEmailBody),
+    },
+  });
+}
+
+export async function resetEmailTemplate(viewer: Viewer, kind: "quote" | "invoice") {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "company.emailTemplates");
+  await requireActiveCompany(companyId);
+  return prisma.company.update({
+    where: { id: companyId },
+    data:
+      kind === "quote"
+        ? { quoteEmailSubject: null, quoteEmailBody: null }
+        : { invoiceEmailSubject: null, invoiceEmailBody: null },
   });
 }

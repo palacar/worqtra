@@ -33,7 +33,7 @@ import {
 import { createTenant, setTenantAccess, setTenantPlan, setTenantSubscription } from "@/server/master";
 import { movePipelineCard } from "@/server/pipeline-data";
 import { createVisit, removeFromCalendar, scheduleRequest, setVisitStatus } from "@/server/schedule";
-import { updateSettings } from "@/server/settings";
+import { resetEmailTemplate, updateEmailTemplates, updateSettings } from "@/server/settings";
 import { createMember, updateMember, updateOwnAccount } from "@/server/team";
 import { clockIn, clockOut, deleteTimeEntry, reviewTimeEntry, updateTimeEntry } from "@/server/time";
 import { declinePortalQuote, postPortalQuoteMessage, replyToQuote, signPortalQuote, submitPortalRequest } from "@/server/portal";
@@ -616,6 +616,26 @@ export async function updateSettingsAction(formData: FormData) {
       },
       logo instanceof File ? logo : null,
     );
+    return {};
+  });
+  if (result.ok) refresh("/settings");
+  return result;
+}
+
+export async function updateEmailTemplatesAction(input: unknown) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await updateEmailTemplates(viewer, input);
+    return {};
+  });
+  if (result.ok) refresh("/settings");
+  return result;
+}
+
+export async function resetEmailTemplateAction(kind: "quote" | "invoice") {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await resetEmailTemplate(viewer, kind);
     return {};
   });
   if (result.ok) refresh("/settings");

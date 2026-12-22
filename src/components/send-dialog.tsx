@@ -1,24 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { money } from "@/lib/format";
 
 export function SendDialog({
   kind,
   id,
   number,
   clientName,
-  companyName,
-  companyEmail,
   defaultTo,
-  totalCents,
-  dateLabel,
+  defaultSubject,
+  defaultMessage,
   open,
   onOpenChange,
   showTrigger = true,
@@ -27,31 +24,15 @@ export function SendDialog({
   id: string;
   number: string;
   clientName: string;
-  companyName: string;
-  companyEmail: string;
   defaultTo: string;
-  totalCents: number;
-  dateLabel: string;
+  defaultSubject: string;
+  defaultMessage: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   showTrigger?: boolean;
 }) {
   const router = useRouter();
   const noun = kind === "estimate" ? "quote" : "invoice";
-  const defaultSubject = kind === "estimate" ? `Quote from ${companyName} - ${dateLabel}` : `Invoice #${number} from ${companyName}`;
-  const defaultMessage = useMemo(
-    () =>
-      [
-        `Hi ${clientName},`,
-        "",
-        `Please review ${noun} #${number} from ${companyName} for ${money(totalCents)}, dated ${dateLabel}.`,
-        "",
-        "Thank you,",
-        companyName,
-        companyEmail,
-      ].join("\n"),
-    [clientName, companyEmail, companyName, dateLabel, noun, number, totalCents],
-  );
   const [internalOpen, setInternalOpen] = useState(false);
   const dialogOpen = open ?? internalOpen;
   const setDialogOpen = onOpenChange ?? setInternalOpen;
@@ -64,6 +45,13 @@ export function SendDialog({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ link: string; delivery: string } | null>(null);
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (!dialogOpen) return;
+    setTo(defaultTo);
+    setSubject(defaultSubject);
+    setMessage(defaultMessage);
+  }, [defaultMessage, defaultSubject, defaultTo, dialogOpen]);
   const pdfName = `${noun}_${number}.pdf`;
 
   async function onSubmit(event: React.FormEvent) {

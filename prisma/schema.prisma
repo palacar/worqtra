@@ -136,6 +136,10 @@ model Company {
   defaultTaxPercent    Decimal            @default(0) @db.Decimal(6, 3)
   estimateTerms        String             @default("")
   invoiceTerms         String             @default("")
+  quoteEmailSubject    String?
+  quoteEmailBody       String?
+  invoiceEmailSubject  String?
+  invoiceEmailBody     String?
   status               CompanyStatus      @default(ACTIVE)
   plan                 Plan               @default(STARTER)
   subscriptionStatus   SubscriptionStatus @default(TRIALING)

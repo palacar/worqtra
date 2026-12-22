@@ -8,6 +8,7 @@ import { RunButton } from "@/components/run-button";
 import { SendDialog } from "@/components/send-dialog";
 import { invoiceDisplayStatus } from "@/lib/billing-math";
 import { formatWhen, todayKey } from "@/lib/dates";
+import { invoiceEmailDraft } from "@/lib/email-templates";
 import { money } from "@/lib/format";
 import { PAYMENT_LABEL } from "@/lib/labels";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
@@ -32,38 +33,27 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const client = await ensureClientPortalToken(invoice.clientId, invoice.companyId);
   const portalInvoice = client ? `${await appBaseUrl()}/portal/${client.portalToken}/invoices/${invoice.id}` : link;
   const editable = invoice.status !== "VOID" && invoice.status !== "PAID" && invoice.amountPaidCents === 0;
+  const emailDraft = invoiceEmailDraft(invoice.company, {
+    clientName: invoice.client.name,
+    number: invoice.number,
+    totalCents: invoice.totalCents,
+    issueDate: invoice.issueDate,
+    dueDate: invoice.dueDate,
+  });
+  const email = {
+    number: invoice.number,
+    clientName: invoice.client.name,
+    defaultTo: invoice.client.email,
+    ...emailDraft,
+  };
   return (
     <div>
       <div className="mb-4 flex items-center justify-end gap-2">
         {invoice.status !== "VOID" && invoice.balanceCents > 0 ? (
           <PaymentDialog invoiceId={invoice.id} balanceCents={invoice.balanceCents} today={todayKey()} label="Collect Payment" />
         ) : null}
-        {invoice.status !== "VOID" ? (
-          <SendDialog
-            kind="invoice"
-            id={invoice.id}
-            number={invoice.number}
-            clientName={invoice.client.name}
-            companyName={invoice.company.name}
-            companyEmail={invoice.company.email}
-            defaultTo={invoice.client.email}
-            totalCents={invoice.totalCents}
-            dateLabel={formatWhen(invoice.issueDate)}
-          />
-        ) : null}
-        <InvoiceMoreMenu
-          invoiceId={invoice.id}
-          portalHref={portalInvoice}
-          email={{
-            number: invoice.number,
-            clientName: invoice.client.name,
-            companyName: invoice.company.name,
-            companyEmail: invoice.company.email,
-            defaultTo: invoice.client.email,
-            totalCents: invoice.totalCents,
-            dateLabel: formatWhen(invoice.issueDate),
-          }}
-        />
+        {invoice.status !== "VOID" ? <SendDialog kind="invoice" id={invoice.id} {...email} /> : null}
+        <InvoiceMoreMenu invoiceId={invoice.id} portalHref={portalInvoice} email={email} />
       </div>
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <DocumentPaper

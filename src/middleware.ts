@@ -32,7 +32,7 @@ export async function middleware(request: NextRequest) {
     if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     return new NextResponse("Forbidden", { status: 403 });
   }
-  if (role === "MANAGER" && (pathname.startsWith("/team") || pathname.startsWith("/settings"))) {
+  if (role === "MANAGER" && pathname.startsWith("/team")) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
   if (role === "MASTER" && !pathname.startsWith("/master") && pathname !== "/account" && !pathname.startsWith("/api") && !isPublic) {

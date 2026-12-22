@@ -20,6 +20,7 @@ export const PERMISSIONS = [
   "reports.view",
   "team.manage",
   "company.settings",
+  "company.emailTemplates",
   "tenants.manage",
 ] as const;
 
@@ -45,6 +46,7 @@ const MANAGER: Permission[] = [
   "expenses.approve",
   "books.view",
   "reports.view",
+  "company.emailTemplates",
 ];
 
 const ADMIN: Permission[] = [...MANAGER, "team.manage", "company.settings"];
@@ -65,7 +67,7 @@ export function can(role: RoleName, permission: Permission) {
 export function permissionForPath(pathname: string): Permission | null {
   if (pathname.startsWith("/master")) return "tenants.manage";
   if (pathname.startsWith("/team")) return "team.manage";
-  if (pathname.startsWith("/settings")) return "company.settings";
+  if (pathname.startsWith("/settings")) return "company.emailTemplates";
   if (pathname.startsWith("/reports")) return "reports.view";
   if (pathname.startsWith("/bookkeeping")) return "books.view";
   if (pathname.startsWith("/pipeline")) return "pipeline.view";

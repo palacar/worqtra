@@ -112,7 +112,7 @@ Uploads (logos and receipts) are stored under `UPLOADS_DIR`, which defaults to `
 
 - **Master** manages tenants and billing status. The master does not open a company's clients or invoices.
 - **Admin** runs the company, including team and company profile. Billing changes stay with the master.
-- **Manager** runs the pipeline, schedule, approvals, books, and reports.
+- **Manager** runs the pipeline, schedule, approvals, books, reports, and the company email templates.
 - **Technician** sees assigned jobs, their own schedule, their clock, and their expenses.
 
 A suspended company can still sign in. The workspace is frozen except for the account page.

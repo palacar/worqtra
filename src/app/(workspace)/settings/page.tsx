@@ -1,6 +1,9 @@
+import { EmailTemplatesForm } from "@/components/email-templates-form";
 import { SettingsForm } from "@/components/editors";
 import { PageHeader } from "@/components/page-header";
+import { effectiveEmailTemplates } from "@/lib/email-templates";
 import { money } from "@/lib/format";
+import { can } from "@/lib/permissions";
 import { PLANS, monthlyCents } from "@/lib/plans";
 import { readUploadDataUrl } from "@/lib/storage";
 import { getSettings } from "@/server/settings";
@@ -14,17 +17,31 @@ export default async function SettingsPage() {
   if (!company) return null;
   const plan = PLANS[company.plan];
   const logo = readUploadDataUrl(company.logoPath);
+  const canEditProfile = can(viewer.role, "company.settings");
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div>
-        <PageHeader eyebrow="Company" title="Settings" description="This name, logo, color, and tax rate show up on estimates, invoices, and PDFs." />
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Company"
+          title="Settings"
+          description={
+            canEditProfile
+              ? "This name, logo, color, and tax rate show up on estimates, invoices, and PDFs. Email templates fill the quote and invoice send windows."
+              : "Edit the quote and invoice email templates used when this company sends documents."
+          }
+        />
+        {canEditProfile ? (
+          <div className="rounded-2xl border border-line bg-paper p-5">
+            <SettingsForm
+              company={{
+                ...company,
+                defaultTaxPercent: Number(company.defaultTaxPercent),
+              }}
+            />
+          </div>
+        ) : null}
         <div className="rounded-2xl border border-line bg-paper p-5">
-          <SettingsForm
-            company={{
-              ...company,
-              defaultTaxPercent: Number(company.defaultTaxPercent),
-            }}
-          />
+          <EmailTemplatesForm templates={effectiveEmailTemplates(company)} />
         </div>
       </div>
       <aside className="space-y-4">

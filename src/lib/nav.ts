@@ -44,11 +44,11 @@ export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN"): Nav
     { href: "/bookkeeping", label: "Books", icon: "books" },
     { href: "/reports", label: "Reports", icon: "reports" },
   ];
+  if (role === "ADMIN" || role === "MANAGER") {
+    items.push({ href: "/settings", label: "Settings", icon: "settings" });
+  }
   if (role === "ADMIN") {
-    items.push(
-      { href: "/team", label: "Team", icon: "team" },
-      { href: "/settings", label: "Settings", icon: "settings" },
-    );
+    items.push({ href: "/team", label: "Team", icon: "team" });
   }
   return items;
 }

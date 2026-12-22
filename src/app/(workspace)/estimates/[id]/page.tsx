@@ -7,6 +7,7 @@ import { SendDialog } from "@/components/send-dialog";
 import { StatusBadge } from "@/components/status-badge";
 import { estimateDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
+import { quoteEmailDraft } from "@/lib/email-templates";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
 import { readUploadDataUrl } from "@/lib/storage";
 import { EstimateMoreMenu } from "@/components/record-menus";
@@ -37,33 +38,23 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
   const portalLink = client ? `${await appBaseUrl()}/portal/${client.portalToken}` : "";
   const portalQuote = client ? `${portalLink}/quotes/${estimate.id}` : "";
   const discount = estimate.subtotalCents - (estimate.totalCents - estimate.taxCents);
+  const emailDraft = quoteEmailDraft(estimate.company, {
+    clientName: estimate.client.name,
+    number: estimate.number,
+    totalCents: estimate.totalCents,
+    issueDate: estimate.issueDate,
+  });
+  const email = {
+    number: estimate.number,
+    clientName: estimate.client.name,
+    defaultTo: estimate.client.email,
+    ...emailDraft,
+  };
   return (
     <div>
       <div className="mb-4 flex items-center justify-end gap-2">
-        <SendDialog
-          kind="estimate"
-          id={estimate.id}
-          number={estimate.number}
-          clientName={estimate.client.name}
-          companyName={estimate.company.name}
-          companyEmail={estimate.company.email}
-          defaultTo={estimate.client.email}
-          totalCents={estimate.totalCents}
-          dateLabel={formatWhen(estimate.issueDate)}
-        />
-        <EstimateMoreMenu
-          estimateId={estimate.id}
-          portalHref={portalQuote || portalLink}
-          email={{
-            number: estimate.number,
-            clientName: estimate.client.name,
-            companyName: estimate.company.name,
-            companyEmail: estimate.company.email,
-            defaultTo: estimate.client.email,
-            totalCents: estimate.totalCents,
-            dateLabel: formatWhen(estimate.issueDate),
-          }}
-        />
+        <SendDialog kind="estimate" id={estimate.id} {...email} />
+        <EstimateMoreMenu estimateId={estimate.id} portalHref={portalQuote || portalLink} email={email} />
       </div>
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <DocumentPaper
