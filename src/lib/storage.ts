@@ -61,6 +61,12 @@ export function readUploadDataUrl(key: string | null | undefined) {
   return `data:${mime};base64,${buf.toString("base64")}`;
 }
 
+export function companyLogoSrc(company: { id: string; logoPath: string | null | undefined }) {
+  if (!company.logoPath) return null;
+  const file = company.logoPath.split("/")[1] ?? company.logoPath;
+  return `/api/p/logo/${company.id}?v=${encodeURIComponent(file)}`;
+}
+
 export function mimeForKey(key: string) {
   const ext = key.split(".").pop()?.toLowerCase();
   if (ext === "png") return "image/png";

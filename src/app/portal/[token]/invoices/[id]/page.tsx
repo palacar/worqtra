@@ -4,7 +4,7 @@ import { DocumentPaper } from "@/components/document-paper";
 import { invoiceDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
-import { readUploadDataUrl } from "@/lib/storage";
+import { companyLogoSrc } from "@/lib/storage";
 import { getPortalInvoice } from "@/server/portal";
 
 export const metadata = { title: "Invoice" };
@@ -22,7 +22,7 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
       <div className="mt-4">
         <DocumentPaper
           brandColor={invoice.company.brandColor}
-          logoUrl={readUploadDataUrl(invoice.company.logoPath)}
+          logoUrl={companyLogoSrc(invoice.company)}
           companyName={invoice.company.name}
           companyLines={companyLines(invoice.company)}
           docType="Invoice"

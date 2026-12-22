@@ -6,7 +6,7 @@ import { SignedApproval } from "@/components/signed-approval";
 import { estimateDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
-import { readUploadDataUrl } from "@/lib/storage";
+import { companyLogoSrc } from "@/lib/storage";
 import { getPortalQuote, portalQuoteLabel } from "@/server/portal";
 
 export const metadata = { title: "Quote" };
@@ -27,7 +27,7 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
       <div className="mt-3">
         <DocumentPaper
           brandColor={estimate.company.brandColor}
-          logoUrl={readUploadDataUrl(estimate.company.logoPath)}
+          logoUrl={companyLogoSrc(estimate.company)}
           companyName={estimate.company.name}
           companyLines={companyLines(estimate.company)}
           docType="Estimate"

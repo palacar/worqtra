@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { deliverEmail, escapeHtml, smtpConfigured } from "@/lib/mail";
+import { deliverEmail, portalMagicLinkEmail, smtpConfigured } from "@/lib/mail";
 import { hashPortalToken, newPortalSecret } from "@/lib/portal-session";
 
 const MAGIC_LINK_MS = 24 * 60 * 60 * 1000;
@@ -35,14 +35,12 @@ export async function requestPortalMagicLink(email: string, baseUrl: string) {
       },
     });
     const link = `${baseUrl}/portal/auth?token=${encodeURIComponent(token)}`;
-    const subject = `Sign in to your ${client.company.name} client portal`;
-    const html = `<div style="font-family:Georgia,serif;color:#0f172a;line-height:1.5">
-      <p>Use this link to open your ${escapeHtml(client.company.name)} client portal. It expires in 24 hours.</p>
-      <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#9a3412;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px">Open client portal</a></p>
-      <p style="font-size:13px;color:#666">Or copy this link:<br>${escapeHtml(link)}</p>
-    </div>`;
-    const text = `Open your ${client.company.name} client portal:\n${link}\n\nThis link expires in 24 hours.`;
-    const delivered = await deliverEmail({ to: normalized, subject, html, text });
+    const content = portalMagicLinkEmail(client.company.name, link);
+    const delivered = await deliverEmail({
+      to: normalized,
+      fromName: client.company.name,
+      ...content,
+    });
     if (delivered.status === "STUBBED") {
       console.info(`Portal magic link for ${normalized} (${client.company.name}): ${link}`);
     }

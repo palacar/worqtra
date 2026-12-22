@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { CompanyBrandMark } from "@/components/company-brand-mark";
 import { DocumentPaper } from "@/components/document-paper";
 import { PublicDecision } from "@/components/public-forms";
 import { SignedApproval } from "@/components/signed-approval";
@@ -6,10 +7,14 @@ import { estimateDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { onBrandText } from "@/lib/format";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
-import { readUploadDataUrl } from "@/lib/storage";
-import { markEstimateViewed } from "@/server/estimates";
+import { companyLogoSrc, readUploadDataUrl } from "@/lib/storage";
+import { getPublicEstimate, markEstimateViewed } from "@/server/estimates";
 
-export const metadata = { title: "Estimate" };
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
+  const estimate = await getPublicEstimate((await params).token);
+  const company = estimate?.company.name;
+  return { title: { absolute: company ? `Estimate · ${company}` : "Estimate" } };
+}
 
 export default async function PublicEstimatePage({ params }: { params: Promise<{ token: string }> }) {
   const estimate = await markEstimateViewed((await params).token);
@@ -17,15 +22,23 @@ export default async function PublicEstimatePage({ params }: { params: Promise<{
   const status = estimateDisplayStatus(estimate);
   const discount = Math.max(0, estimate.subtotalCents - (estimate.totalCents - estimate.taxCents));
   const decided = estimate.status === "APPROVED" || estimate.status === "DECLINED" || estimate.status === "CONVERTED";
+  const logoUrl = companyLogoSrc(estimate.company);
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-4 py-8">
       <header className="mb-6 rounded-2xl px-5 py-4" style={{ background: estimate.company.brandColor, color: onBrandText(estimate.company.brandColor) }}>
         <p className="text-xs uppercase tracking-[0.16em] opacity-80">Estimate from</p>
-        <h1 className="font-serif text-3xl">{estimate.company.name}</h1>
+        <div className="mt-1">
+          <CompanyBrandMark
+            companyName={estimate.company.name}
+            logoUrl={logoUrl}
+            nameClassName="font-serif text-3xl"
+            logoClassName="h-12 w-auto max-w-full"
+          />
+        </div>
       </header>
       <DocumentPaper
         brandColor={estimate.company.brandColor}
-        logoUrl={readUploadDataUrl(estimate.company.logoPath)}
+        logoUrl={logoUrl ?? readUploadDataUrl(estimate.company.logoPath)}
         companyName={estimate.company.name}
         companyLines={companyLines(estimate.company)}
         docType="Estimate"
@@ -70,7 +83,6 @@ export default async function PublicEstimatePage({ params }: { params: Promise<{
           Download PDF
         </a>
       </section>
-      <p className="no-print mt-6 text-center text-xs text-stone-400">Powered by Worqtra</p>
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { CompanyBrandMark } from "@/components/company-brand-mark";
 import { DocumentPaper } from "@/components/document-paper";
 import { PublicPay } from "@/components/public-forms";
 import { invoiceDisplayStatus } from "@/lib/billing-math";
@@ -6,10 +7,14 @@ import { formatWhen } from "@/lib/dates";
 import { money, onBrandText, oneParam } from "@/lib/format";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
 import { stripeConfigured } from "@/lib/stripe";
-import { readUploadDataUrl } from "@/lib/storage";
-import { confirmCheckout, markInvoiceViewed } from "@/server/invoices";
+import { companyLogoSrc, readUploadDataUrl } from "@/lib/storage";
+import { confirmCheckout, getPublicInvoice, markInvoiceViewed } from "@/server/invoices";
 
-export const metadata = { title: "Invoice" };
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
+  const invoice = await getPublicInvoice((await params).token);
+  const company = invoice?.company.name;
+  return { title: { absolute: company ? `Invoice · ${company}` : "Invoice" } };
+}
 
 export default async function PublicInvoicePage({
   params,
@@ -24,16 +29,24 @@ export default async function PublicInvoicePage({
   const invoice = await markInvoiceViewed(token);
   if (!invoice) notFound();
   const status = invoiceDisplayStatus(invoice);
+  const logoUrl = companyLogoSrc(invoice.company);
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-4 py-8">
       <header className="mb-6 rounded-2xl px-5 py-4" style={{ background: invoice.company.brandColor, color: onBrandText(invoice.company.brandColor) }}>
         <p className="text-xs uppercase tracking-[0.16em] opacity-80">Invoice from</p>
-        <h1 className="font-serif text-3xl">{invoice.company.name}</h1>
+        <div className="mt-1">
+          <CompanyBrandMark
+            companyName={invoice.company.name}
+            logoUrl={logoUrl}
+            nameClassName="font-serif text-3xl"
+            logoClassName="h-12 w-auto max-w-full"
+          />
+        </div>
         <p className="mt-1 text-sm opacity-90">Balance {money(invoice.balanceCents)}</p>
       </header>
       <DocumentPaper
         brandColor={invoice.company.brandColor}
-        logoUrl={readUploadDataUrl(invoice.company.logoPath)}
+        logoUrl={logoUrl ?? readUploadDataUrl(invoice.company.logoPath)}
         companyName={invoice.company.name}
         companyLines={companyLines(invoice.company)}
         docType="Invoice"
@@ -67,7 +80,6 @@ export default async function PublicInvoicePage({
           Download PDF
         </a>
       </section>
-      <p className="no-print mt-6 text-center text-xs text-stone-400">Powered by Worqtra</p>
     </main>
   );
 }

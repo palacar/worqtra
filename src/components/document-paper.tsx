@@ -67,7 +67,7 @@ export function DocumentPaper({
             {logoUrl ? (
               // Company logos are uploaded files, not remote optimized assets.
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoUrl} alt="" className="mb-3 h-12 w-auto object-contain" />
+              <img src={logoUrl} alt={companyName} className="mb-3 h-12 w-auto object-contain" />
             ) : null}
             <p className="font-serif text-2xl" style={{ color: brandColor }}>
               {companyName}

@@ -28,7 +28,17 @@ function safeColor(hex: string) {
 
 export function renderPdf(payload: PdfPayload) {
   return new Promise<Buffer>((resolve, reject) => {
-    const pdf = new PDFDocument({ size: "LETTER", margin: 48 });
+    const docLabel = payload.docType === "ESTIMATE" ? "Estimate" : "Invoice";
+    const pdf = new PDFDocument({
+      size: "LETTER",
+      margin: 48,
+      info: {
+        Title: `${docLabel} ${payload.number}`,
+        Author: payload.companyName,
+        Creator: payload.companyName,
+        Producer: payload.companyName,
+      },
+    });
     const chunks: Buffer[] = [];
     pdf.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
     pdf.on("end", () => resolve(Buffer.concat(chunks)));
@@ -170,9 +180,7 @@ export function renderPdf(payload: PdfPayload) {
 
     if (y < 708) {
       pdf.font("Helvetica").fontSize(8).fillColor("#a8a29e");
-      pdf.text(`Thank you for considering ${payload.companyName}.`, left, 716, { width, align: "center" });
-      pdf.font("Helvetica").fontSize(8).fillColor("#a8a29e");
-      pdf.text("Worqtra", left, 728, { width, align: "center" });
+      pdf.text(`Thank you for considering ${payload.companyName}.`, left, 728, { width, align: "center" });
     }
     pdf.end();
   });

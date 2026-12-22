@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { CalendarDays, FileText, LogOut, Mail, Menu, Receipt, Wrench, X } from "lucide-react";
+import { CompanyBrandMark } from "@/components/company-brand-mark";
 import { logoutPortalAction } from "@/server/actions";
 
 const NAV = [
@@ -19,12 +20,14 @@ export function PortalShell({
   companyName,
   clientName,
   brandColor,
+  logoUrl,
   children,
 }: {
   token: string;
   companyName: string;
   clientName: string;
   brandColor: string;
+  logoUrl?: string | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -60,7 +63,14 @@ export function PortalShell({
             <p className="text-xs uppercase tracking-[0.16em]" style={{ color: brandColor }}>
               Client portal
             </p>
-            <p className="mt-1 font-serif text-2xl">{companyName}</p>
+            <div className="mt-1">
+              <CompanyBrandMark
+                companyName={companyName}
+                logoUrl={logoUrl}
+                nameClassName="font-serif text-2xl"
+                logoClassName="h-12 w-auto max-w-full"
+              />
+            </div>
             <p className="mt-1 text-sm text-[#64748b]">{clientName}</p>
           </div>
           {nav}
@@ -74,7 +84,12 @@ export function PortalShell({
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex items-center justify-between border-b border-[#e2e8f0] px-4 py-3 lg:hidden">
             <div>
-              <p className="font-serif text-lg">{companyName}</p>
+              <CompanyBrandMark
+                companyName={companyName}
+                logoUrl={logoUrl}
+                nameClassName="font-serif text-lg"
+                logoClassName="h-8 w-auto max-w-[10rem]"
+              />
               <p className="text-xs text-[#64748b]">{clientName}</p>
             </div>
             <button type="button" aria-label={open ? "Close menu" : "Open menu"} className="rounded-md p-2 hover:bg-[#f8fafc]" onClick={() => setOpen((value) => !value)}>

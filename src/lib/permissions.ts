@@ -20,6 +20,7 @@ export const PERMISSIONS = [
   "reports.view",
   "team.manage",
   "company.settings",
+  "company.logo",
   "company.emailTemplates",
   "tenants.manage",
 ] as const;
@@ -46,6 +47,7 @@ const MANAGER: Permission[] = [
   "expenses.approve",
   "books.view",
   "reports.view",
+  "company.logo",
   "company.emailTemplates",
 ];
 

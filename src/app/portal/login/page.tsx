@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PortalLoginForm } from "@/components/portal-login-form";
 
-export const metadata = { title: "Client portal sign in" };
+export const metadata = { title: { absolute: "Client Portal" } };
 
 export default async function PortalLoginPage({
   searchParams,

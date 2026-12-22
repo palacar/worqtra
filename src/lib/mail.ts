@@ -17,15 +17,27 @@ export function smtpConfigured() {
   return Boolean(process.env.SMTP_HOST);
 }
 
+export function mailboxAddress(from = process.env.SMTP_FROM) {
+  const raw = from?.trim() || "noreply@localhost";
+  const angled = raw.match(/<([^>]+)>/);
+  return (angled?.[1] || raw).trim();
+}
+
+export function clientFromHeader(displayName: string) {
+  const name = displayName.replace(/["\\]/g, "").trim() || "Client Portal";
+  return `"${name}" <${mailboxAddress()}>`;
+}
+
 export async function deliverEmail(input: {
   to: string;
   cc?: string;
   subject: string;
   html: string;
   text: string;
+  fromName?: string;
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
 }) {
-  const from = process.env.SMTP_FROM || "Worqtra <estimates@worqtra.test>";
+  const from = clientFromHeader(input.fromName || "Client Portal");
   if (!process.env.SMTP_HOST) {
     return { status: "STUBBED" as const, error: null as string | null };
   }
@@ -76,6 +88,7 @@ export function portalDocumentEmail(input: {
   message: string;
   link: string;
   buttonLabel: string;
+  company: string;
 }) {
   const paragraphs = input.message
     .trim()
@@ -86,10 +99,22 @@ export function portalDocumentEmail(input: {
     ${paragraphs}
     <p><a href="${escapeHtml(input.link)}" style="display:inline-block;background:#1f6b4a;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px">${escapeHtml(input.buttonLabel)}</a></p>
     <p style="font-size:13px;color:#666">Or copy this link:<br>${escapeHtml(input.link)}</p>
-    <p style="font-size:12px;color:#888">Sent with Worqtra</p>
+    <p style="font-size:12px;color:#888">${escapeHtml(input.company)}</p>
   </div>`;
-  const text = `${input.message.trim()}\n\n${input.buttonLabel}: ${input.link}\n\nSent with Worqtra`;
+  const text = `${input.message.trim()}\n\n${input.buttonLabel}: ${input.link}\n\n${input.company}`;
   return { html, text };
+}
+
+export function portalMagicLinkEmail(company: string, link: string) {
+  const subject = `Sign in to your ${company} client portal`;
+  const html = `<div style="font-family:Georgia,serif;color:#0f172a;line-height:1.5">
+      <p>Use this link to open your ${escapeHtml(company)} client portal. It expires in 24 hours.</p>
+      <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#9a3412;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px">Open client portal</a></p>
+      <p style="font-size:13px;color:#666">Or copy this link:<br>${escapeHtml(link)}</p>
+      <p style="font-size:12px;color:#888">${escapeHtml(company)}</p>
+    </div>`;
+  const text = `Open your ${company} client portal:\n${link}\n\nThis link expires in 24 hours.\n\n${company}`;
+  return { subject, html, text };
 }
 
 export function documentEmail(input: {
@@ -108,8 +133,8 @@ export function documentEmail(input: {
     ${note}
     <p><a href="${escapeHtml(input.link)}" style="display:inline-block;background:#9a3412;color:#fffaf5;text-decoration:none;padding:10px 16px;border-radius:8px">Open ${escapeHtml(input.docLabel)}</a></p>
     <p style="font-size:13px;color:#666">Or copy this link:<br>${escapeHtml(input.link)}</p>
-    <p style="font-size:12px;color:#888">Sent with Worqtra</p>
+    <p style="font-size:12px;color:#888">${escapeHtml(input.company)}</p>
   </div>`;
-  const text = `${input.company} sent you ${input.docLabel} ${input.number} for ${input.total}.\n${input.note?.trim() ? `${input.note.trim()}\n` : ""}\n${input.link}\n\nSent with Worqtra`;
+  const text = `${input.company} sent you ${input.docLabel} ${input.number} for ${input.total}.\n${input.note?.trim() ? `${input.note.trim()}\n` : ""}\n${input.link}\n\n${input.company}`;
   return { html, text };
 }

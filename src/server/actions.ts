@@ -35,7 +35,7 @@ import { setSupportTicketStatus, submitSupportTicket } from "@/server/support";
 import { clearSupportCookie, setSupportCookie } from "@/lib/session";
 import { movePipelineCard } from "@/server/pipeline-data";
 import { createVisit, removeFromCalendar, scheduleRequest, setVisitStatus } from "@/server/schedule";
-import { resetEmailTemplate, updateEmailTemplates, updateSettings } from "@/server/settings";
+import { resetEmailTemplate, saveCompanyLogo, updateEmailTemplates, updateSettings } from "@/server/settings";
 import { deleteQuoteTemplate, saveEstimateAsTemplate, saveQuoteTemplate } from "@/server/quote-templates";
 import { createMember, updateMember, updateOwnAccount } from "@/server/team";
 import { clockIn, clockOut, deleteTimeEntry, reviewTimeEntry, updateTimeEntry } from "@/server/time";
@@ -665,6 +665,27 @@ export async function updateSettingsAction(formData: FormData) {
       },
       logo instanceof File ? logo : null,
     );
+    return {};
+  });
+  if (result.ok) refresh("/settings");
+  return result;
+}
+
+export async function saveCompanyLogoAction(formData: FormData) {
+  const viewer = await requireViewer();
+  const logo = formData.get("logo");
+  const result = await run(async () => {
+    await saveCompanyLogo(viewer, logo instanceof File ? logo : null, false);
+    return {};
+  });
+  if (result.ok) refresh("/settings");
+  return result;
+}
+
+export async function removeCompanyLogoAction() {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await saveCompanyLogo(viewer, null, true);
     return {};
   });
   if (result.ok) refresh("/settings");

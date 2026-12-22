@@ -535,10 +535,6 @@ export function SettingsForm({
         <Label htmlFor="invoiceTerms">Invoice terms</Label>
         <Textarea id="invoiceTerms" name="invoiceTerms" defaultValue={company.invoiceTerms} />
       </div>
-      <div>
-        <Label htmlFor="logo">Logo</Label>
-        <Input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" />
-      </div>
       <ErrorLine error={error} />
       <Button disabled={pending}>Save company profile</Button>
     </form>

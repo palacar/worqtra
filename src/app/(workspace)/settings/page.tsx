@@ -1,4 +1,5 @@
 import { EmailTemplatesForm } from "@/components/email-templates-form";
+import { LogoForm } from "@/components/logo-form";
 import { SettingsForm } from "@/components/editors";
 import { SupportForm } from "@/components/support-form";
 import { PageHeader } from "@/components/page-header";
@@ -7,7 +8,7 @@ import { money } from "@/lib/format";
 import { accessRole } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { PLANS, monthlyCents } from "@/lib/plans";
-import { readUploadDataUrl } from "@/lib/storage";
+import { companyLogoSrc } from "@/lib/storage";
 import { getSettings } from "@/server/settings";
 import { requireViewer } from "@/server/viewer";
 
@@ -18,9 +19,10 @@ export default async function SettingsPage() {
   const { company, activeUsers } = await getSettings(viewer);
   if (!company) return null;
   const plan = PLANS[company.plan];
-  const logo = readUploadDataUrl(company.logoPath);
+  const logo = companyLogoSrc(company);
   const role = accessRole(viewer);
   const canEditProfile = can(role, "company.settings");
+  const canEditLogo = can(role, "company.logo") || canEditProfile;
   const canEditTemplates = can(role, "company.emailTemplates");
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -31,7 +33,9 @@ export default async function SettingsPage() {
           description={
             canEditProfile
               ? "This name, logo, color, and tax rate show up on estimates, invoices, and PDFs. Email templates fill the quote and invoice send windows."
-              : "Edit the quote and invoice email templates used when this company sends documents."
+              : canEditLogo
+                ? "Upload, replace, or remove the company logo, and edit the quote and invoice email templates."
+                : "Edit the quote and invoice email templates used when this company sends documents."
           }
         />
         {canEditProfile ? (
@@ -42,6 +46,11 @@ export default async function SettingsPage() {
                 defaultTaxPercent: Number(company.defaultTaxPercent),
               }}
             />
+          </div>
+        ) : null}
+        {canEditLogo ? (
+          <div className="rounded-2xl border border-line bg-paper p-5">
+            <LogoForm logoUrl={logo} companyName={company.name} />
           </div>
         ) : null}
         {canEditTemplates ? (
@@ -61,10 +70,10 @@ export default async function SettingsPage() {
           </p>
           <p className="mt-3 text-sm text-stone-600">Plan changes are made by the Worqtra master account. This company cannot change its own subscription.</p>
         </div>
-        {logo ? (
+        {logo && !canEditLogo ? (
           <div className="rounded-2xl border border-line bg-paper p-5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={logo} alt="" className="h-16 w-auto" />
+            <img src={logo} alt={company.name} className="h-16 w-auto object-contain" />
           </div>
         ) : null}
       </aside>

@@ -36,7 +36,7 @@ export async function sendQuoteEmail(viewer: Viewer, id: string, input: SendDocu
   if (!message) throw new AuthError("Add a message.");
   const estimate = await prisma.estimate.findFirst({
     where: { id, companyId: viewer.companyId ?? "" },
-    include: { client: true },
+    include: { client: true, company: true },
   });
   if (!estimate) throw new AuthError("That quote is not in your company.");
   const client = await ensureClientPortalToken(estimate.clientId, estimate.companyId);
@@ -53,12 +53,13 @@ export async function sendQuoteEmail(viewer: Viewer, id: string, input: SendDocu
     message,
     link: portalLink,
     buttonLabel: "View quote in Client Portal",
+    company: estimate.company.name,
   });
   const cc = input.sendCopy ? viewer.email : undefined;
   let delivery: "STUBBED" | "SENT" | "FAILED" = "SENT";
   let error: string | null = null;
   for (const to of recipients) {
-    const delivered = await deliverEmail({ to, cc, subject, ...content, attachments });
+    const delivered = await deliverEmail({ to, cc, subject, fromName: estimate.company.name, ...content, attachments });
     delivery = delivered.status;
     error = delivered.error;
     await prisma.message.create({
@@ -95,7 +96,7 @@ export async function sendInvoiceEmail(viewer: Viewer, id: string, input: SendDo
   if (!message) throw new AuthError("Add a message.");
   const invoice = await prisma.invoice.findFirst({
     where: { id, companyId: viewer.companyId ?? "" },
-    include: { client: true },
+    include: { client: true, company: true },
   });
   if (!invoice) throw new AuthError("That invoice is not in your company.");
   if (invoice.status === "VOID") throw new AuthError("Void invoices cannot be sent.");
@@ -113,12 +114,13 @@ export async function sendInvoiceEmail(viewer: Viewer, id: string, input: SendDo
     message,
     link: portalLink,
     buttonLabel: "View invoice in Client Portal",
+    company: invoice.company.name,
   });
   const cc = input.sendCopy ? viewer.email : undefined;
   let delivery: "STUBBED" | "SENT" | "FAILED" = "SENT";
   let error: string | null = null;
   for (const to of recipients) {
-    const delivered = await deliverEmail({ to, cc, subject, ...content, attachments });
+    const delivered = await deliverEmail({ to, cc, subject, fromName: invoice.company.name, ...content, attachments });
     delivery = delivered.status;
     error = delivered.error;
     await prisma.message.create({

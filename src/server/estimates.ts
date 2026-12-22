@@ -205,7 +205,7 @@ export async function sendEstimate(
       note: input.note,
     });
     const subject = `Estimate ${estimate.number} from ${estimate.company.name}`;
-    delivered = await deliverEmail({ to, subject, ...content });
+    delivered = await deliverEmail({ to, subject, fromName: estimate.company.name, ...content });
     await prisma.message.create({
       data: {
         companyId,

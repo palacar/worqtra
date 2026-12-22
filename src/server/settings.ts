@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { assertCan, assertCompany, type Viewer } from "@/lib/guards";
+import { accessRole, assertCan, assertCompany, AuthError, type Viewer } from "@/lib/guards";
+import { can } from "@/lib/permissions";
 import { removeUpload, saveUpload } from "@/lib/storage";
 import { requireActiveCompany } from "@/server/scope";
 
@@ -59,6 +60,31 @@ export async function updateSettings(viewer: Viewer, input: unknown, logo: File 
     where: { id: companyId },
     data: { ...data, email: data.email.toLowerCase(), logoPath },
   });
+}
+
+function assertCanManageLogo(viewer: Viewer) {
+  const role = accessRole(viewer);
+  if (!can(role, "company.logo") && !can(role, "company.settings")) {
+    throw new AuthError("You do not have permission to do that.");
+  }
+}
+
+export async function saveCompanyLogo(viewer: Viewer, logo: File | null, remove = false) {
+  const companyId = assertCompany(viewer);
+  assertCanManageLogo(viewer);
+  const company = await requireActiveCompany(companyId, viewer);
+  if (remove) {
+    if (company.logoPath) removeUpload(company.logoPath);
+    return prisma.company.update({ where: { id: companyId }, data: { logoPath: null } });
+  }
+  if (!logo || logo.size <= 0) throw new AuthError("Choose a logo image to upload.");
+  const next = await saveUpload(companyId, logo, {
+    prefix: "logo",
+    maxBytes: 2 * 1024 * 1024,
+    allowed: ["image/png", "image/jpeg", "image/webp"],
+  });
+  if (company.logoPath && company.logoPath !== next) removeUpload(company.logoPath);
+  return prisma.company.update({ where: { id: companyId }, data: { logoPath: next } });
 }
 
 export async function updateEmailTemplates(viewer: Viewer, input: unknown) {

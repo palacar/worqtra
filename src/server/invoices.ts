@@ -249,7 +249,7 @@ export async function sendInvoice(
       note: input.note,
     });
     const subject = `Invoice ${invoice.number} from ${invoice.company.name}`;
-    delivered = await deliverEmail({ to, subject, ...content });
+    delivered = await deliverEmail({ to, subject, fromName: invoice.company.name, ...content });
     await prisma.message.create({
       data: {
         companyId,
