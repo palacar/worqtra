@@ -18,6 +18,7 @@ export type PdfPayload = {
   totals: { label: string; value: string; emphasis?: boolean }[];
   notes: string;
   terms: string;
+  signature?: { name: string; signedAt: string; dataUrl: string | null } | null;
 };
 
 function safeColor(hex: string) {
@@ -141,6 +142,29 @@ export function renderPdf(payload: PdfPayload) {
     };
     writeBlock("NOTES", payload.notes);
     writeBlock("TERMS", payload.terms);
+    if (payload.signature) {
+      if (y > 620) {
+        pdf.addPage();
+        y = 48;
+      }
+      y += 10;
+      pdf.font("Helvetica-Bold").fontSize(8).fillColor("#78716c").text("SIGNED APPROVAL", left, y);
+      y += 14;
+      pdf.font("Helvetica").fontSize(10).fillColor("#0f172a").text(`${payload.signature.name} · ${payload.signature.signedAt}`, left, y, { width });
+      y += 16;
+      const png = payload.signature.dataUrl?.startsWith("data:image/png;base64,")
+        ? Buffer.from(payload.signature.dataUrl.slice("data:image/png;base64,".length), "base64")
+        : null;
+      if (png) {
+        try {
+          pdf.image(png, left, y, { fit: [220, 70] });
+          y += 78;
+        } catch {
+          pdf.font("Helvetica").fontSize(9).fillColor("#64748b").text("Signature image could not be drawn.", left, y);
+          y += 14;
+        }
+      }
+    }
 
     pdf.font("Helvetica").fontSize(8).fillColor("#a8a29e");
     pdf.text(`Thank you for considering ${payload.companyName}.`, left, 752, { width, align: "center" });

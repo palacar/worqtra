@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { DocumentPaper } from "@/components/document-paper";
 import { PublicDecision } from "@/components/public-forms";
+import { SignedApproval } from "@/components/signed-approval";
 import { estimateDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { onBrandText } from "@/lib/format";
@@ -45,7 +46,15 @@ export default async function PublicEstimatePage({ params }: { params: Promise<{
         totalCents={estimate.totalCents}
         notes={estimate.notes}
         terms={estimate.terms}
+        signature={
+          estimate.signedAt
+            ? { name: estimate.signedByName, signedAt: estimate.signedAt, dataUrl: estimate.signatureData }
+            : null
+        }
       />
+      <div className="mt-4">
+        <SignedApproval name={estimate.signedByName} signedAt={estimate.signedAt} signatureData={estimate.signatureData} />
+      </div>
       <section className="no-print mt-6 rounded-2xl border border-line bg-paper p-5">
         {decided ? (
           <p className="text-sm">

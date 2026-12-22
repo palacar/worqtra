@@ -2,7 +2,7 @@
 
 Worqtra is a multi-tenant field-service app for home repair and remodeling companies. Line Remodeling LLC is the first workspace. The same product is sold to other service companies on a monthly subscription.
 
-A company keeps its own clients, estimates, jobs, invoices, schedule, time, and expenses. A platform master account opens those companies, suspends them, and tracks subscription status. Technicians get a phone-friendly schedule, clock, and expense form.
+A company keeps its own clients, estimates, jobs, invoices, schedule, time, and expenses. Office staff can convert a request to a quote, share that client's portal link, and convert a quote to a job before or after the client signs. The client portal lets that one client review quotes, sign or decline, message the office, see jobs, and open invoice pay links. A platform master account opens those companies, suspends them, and tracks subscription status. Technicians get a phone-friendly schedule, clock, and expense form.
 
 ## Stack
 

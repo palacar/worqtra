@@ -659,7 +659,7 @@ function user(
 }
 
 function client(companyId: string, name: string, email: string, phone: string, notes: string) {
-  return prisma.client.create({ data: { companyId, name, email, phone, notes } });
+  return prisma.client.create({ data: { companyId, name, email, phone, notes, portalToken: publicToken() } });
 }
 
 function property(companyId: string, clientId: string, label: string, line1: string, city: string, state: string, postalCode: string) {

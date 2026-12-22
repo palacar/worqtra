@@ -97,8 +97,8 @@ export async function createJobFromEstimate(viewer: Viewer, estimateId: string) 
   const estimate = await prisma.estimate.findFirst({ where: { id: estimateId, companyId }, include: { job: true } });
   if (!estimate) throw new AuthError("That estimate is not in your company.");
   if (estimate.job) return estimate.job;
-  if (estimate.status !== "APPROVED" && estimate.status !== "CONVERTED") {
-    throw new AuthError("Approve the estimate before creating a job.");
+  if (estimate.status === "DECLINED") {
+    throw new AuthError("A declined quote cannot become a job.");
   }
   const job = await prisma.job.create({
     data: {
@@ -118,7 +118,7 @@ export async function createJobFromEstimate(viewer: Viewer, estimateId: string) 
   if (estimate.requestId) {
     await prisma.request.updateMany({
       where: { id: estimate.requestId, companyId, status: { notIn: ["LOST", "CLOSED"] } },
-      data: { status: "QUOTED" },
+      data: { status: "CONVERTED" },
     });
   }
   return job;

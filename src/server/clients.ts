@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { assertCan, assertCompany, type Viewer } from "@/lib/guards";
+import { publicToken } from "@/lib/token";
 import { requireActiveCompany } from "@/server/scope";
 
 const clientSchema = z.object({
@@ -45,9 +46,17 @@ export async function listClients(viewer: Viewer, query?: string) {
   });
 }
 
+export async function ensureClientPortalToken(clientId: string, companyId: string) {
+  const client = await prisma.client.findFirst({ where: { id: clientId, companyId } });
+  if (!client) return null;
+  if (client.portalToken) return client;
+  return prisma.client.update({ where: { id: client.id }, data: { portalToken: publicToken() } });
+}
+
 export async function getClient(viewer: Viewer, id: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "clients.manage");
+  await ensureClientPortalToken(id, companyId);
   return prisma.client.findFirst({
     where: { id, companyId },
     include: {
@@ -76,7 +85,7 @@ export async function saveClient(viewer: Viewer, input: unknown, id?: string) {
     if (!existing) return null;
     return prisma.client.update({ where: { id }, data: payload });
   }
-  return prisma.client.create({ data: { ...payload, companyId } });
+  return prisma.client.create({ data: { ...payload, companyId, portalToken: publicToken() } });
 }
 
 export async function addProperty(viewer: Viewer, clientId: string, input: unknown) {

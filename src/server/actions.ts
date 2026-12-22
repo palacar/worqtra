@@ -36,6 +36,7 @@ import { createVisit, removeFromCalendar, scheduleRequest, setVisitStatus } from
 import { updateSettings } from "@/server/settings";
 import { createMember, updateMember, updateOwnAccount } from "@/server/team";
 import { clockIn, clockOut, deleteTimeEntry, reviewTimeEntry, updateTimeEntry } from "@/server/time";
+import { declinePortalQuote, postPortalQuoteMessage, replyToQuote, signPortalQuote } from "@/server/portal";
 import { appBaseUrl } from "@/server/url";
 import { requireViewer } from "@/server/viewer";
 
@@ -182,6 +183,65 @@ export async function invoiceFromJobAction(jobId: string) {
     return { id: invoice.id };
   });
   if (result.ok) refresh("/invoices", `/jobs/${jobId}`, "/pipeline");
+  return result;
+}
+
+export async function completeJobAction(jobId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await updateJob(viewer, jobId, { status: "COMPLETED" });
+    return { id: jobId };
+  });
+  if (result.ok) refresh(`/jobs/${jobId}`, "/jobs", "/pipeline");
+  return result;
+}
+
+export async function completeAndInvoiceAction(jobId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await updateJob(viewer, jobId, { status: "COMPLETED" });
+    const invoice = await createInvoiceFromJob(viewer, jobId);
+    if (!invoice) throw new Error("Missing invoice");
+    return { id: invoice.id };
+  });
+  if (result.ok) refresh("/invoices", `/jobs/${jobId}`, "/jobs", "/pipeline");
+  return result;
+}
+
+export async function replyToQuoteAction(estimateId: string, body: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await replyToQuote(viewer, estimateId, body);
+    return {};
+  });
+  if (result.ok) refresh(`/estimates/${estimateId}`, "/estimates", "/dashboard");
+  return result;
+}
+
+export async function signPortalQuoteAction(token: string, estimateId: string, name: string, signatureData: string) {
+  const result = await run(async () => {
+    await signPortalQuote(token, estimateId, { name, signatureData });
+    return {};
+  });
+  if (result.ok) refresh(`/portal/${token}`, `/portal/${token}/quotes/${estimateId}`);
+  return result;
+}
+
+export async function declinePortalQuoteAction(token: string, estimateId: string, reason: string) {
+  const result = await run(async () => {
+    await declinePortalQuote(token, estimateId, reason);
+    return {};
+  });
+  if (result.ok) refresh(`/portal/${token}`, `/portal/${token}/quotes/${estimateId}`);
+  return result;
+}
+
+export async function portalQuoteMessageAction(token: string, estimateId: string, body: string, requestChanges: boolean) {
+  const result = await run(async () => {
+    await postPortalQuoteMessage(token, estimateId, body, requestChanges);
+    return {};
+  });
+  if (result.ok) refresh(`/portal/${token}`, `/portal/${token}/quotes/${estimateId}`, "/dashboard", "/estimates");
   return result;
 }
 

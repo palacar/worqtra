@@ -29,7 +29,7 @@ export async function getDashboard(viewer: Viewer) {
     }),
     prisma.invoice.findMany({ where: { companyId, status: { notIn: ["VOID", "DRAFT"] } }, include: { client: true } }),
     prisma.estimate.findMany({
-      where: { companyId, status: { in: ["SENT", "VIEWED"] } },
+      where: { companyId, status: { in: ["SENT", "VIEWED", "CHANGES_REQUESTED"] } },
       include: { client: true },
       orderBy: { sentAt: "desc" },
       take: 5,
@@ -51,7 +51,7 @@ export async function getDashboard(viewer: Viewer) {
     }),
     prisma.user.count({ where: { companyId, active: true } }),
     prisma.request.count({ where: { companyId, status: { in: ["NEW", "ASSESSED", "QUOTED"] } } }),
-    prisma.estimate.count({ where: { companyId, status: { in: ["DRAFT", "SENT", "VIEWED"] } } }),
+    prisma.estimate.count({ where: { companyId, status: { in: ["DRAFT", "SENT", "VIEWED", "CHANGES_REQUESTED"] } } }),
     prisma.job.count({ where: { companyId, status: { in: ["UNSCHEDULED", "SCHEDULED", "IN_PROGRESS"] } } }),
   ]);
 

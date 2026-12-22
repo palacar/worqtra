@@ -55,7 +55,7 @@ function basePayload(input: {
 export async function estimatePdfForViewer(viewer: Viewer, id: string) {
   const estimate = await getEstimate(viewer, id);
   if (!estimate) return null;
-  return renderPdf(estimatePayload(estimate));
+  return renderPdf(estimatePayload(estimate as EstimateDoc));
 }
 
 export async function estimatePdfForToken(token: string) {
@@ -81,7 +81,7 @@ type InvoiceDoc = NonNullable<Awaited<ReturnType<typeof getPublicInvoice>>>;
 
 function estimatePayload(estimate: EstimateDoc) {
   const status = estimateDisplayStatus(estimate);
-  return basePayload({
+  const payload = basePayload({
     company: estimate.company,
     docType: "ESTIMATE",
     number: estimate.number,
@@ -103,6 +103,14 @@ function estimatePayload(estimate: EstimateDoc) {
     notes: estimate.notes,
     terms: estimate.terms,
   });
+  if (estimate.signedAt) {
+    payload.signature = {
+      name: estimate.signedByName || estimate.decisionName || "Client",
+      signedAt: formatWhen(estimate.signedAt, true),
+      dataUrl: estimate.signatureData,
+    };
+  }
+  return payload;
 }
 
 function invoicePayload(invoice: InvoiceDoc) {

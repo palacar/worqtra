@@ -42,6 +42,7 @@ enum RequestStatus {
   NEW
   ASSESSED
   QUOTED
+  CONVERTED
   CLOSED
   LOST
 }
@@ -50,6 +51,7 @@ enum EstimateStatus {
   DRAFT
   SENT
   VIEWED
+  CHANGES_REQUESTED
   APPROVED
   DECLINED
   CONVERTED
@@ -164,6 +166,7 @@ model Company {
   fieldCheckIns FieldCheckIn[]
   fieldNotes    FieldNote[]
   fieldPhotos   FieldPhoto[]
+  quoteMessages QuoteMessage[]
 }
 
 model User {
@@ -205,9 +208,10 @@ model Client {
   name      String
   email     String   @default("")
   phone     String   @default("")
-  notes     String   @default("")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  notes       String   @default("")
+  portalToken String   @unique @default(cuid())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   company   Company    @relation(fields: [companyId], references: [id])
   properties Property[]
@@ -215,6 +219,7 @@ model Client {
   estimates Estimate[]
   jobs      Job[]
   invoices  Invoice[]
+  quoteMessages QuoteMessage[]
 
   @@index([companyId])
 }
@@ -300,6 +305,9 @@ model Estimate {
   declinedAt      DateTime?
   decisionName    String?
   decisionNote    String?
+  signedByName    String?
+  signedAt        DateTime?
+  signatureData   String?
   createdById     String
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
@@ -312,6 +320,7 @@ model Estimate {
   lines     EstimateLine[]
   job       Job?
   invoices  Invoice[]
+  quoteMessages QuoteMessage[]
 
   @@unique([companyId, number])
   @@index([companyId, status])
@@ -608,6 +617,27 @@ model Message {
   company Company @relation(fields: [companyId], references: [id])
 
   @@index([companyId, documentId])
+}
+
+model QuoteMessage {
+  id           String    @id @default(cuid())
+  companyId    String
+  clientId     String
+  estimateId   String
+  authorRole   String
+  authorName   String
+  body         String
+  officeReadAt DateTime?
+  clientReadAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  client   Client   @relation(fields: [clientId], references: [id])
+  estimate Estimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, estimateId, createdAt])
+  @@index([companyId, officeReadAt])
+  @@index([clientId])
 }
 
 model BillingEvent {

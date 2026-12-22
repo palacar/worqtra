@@ -32,7 +32,8 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         </div>
         {office ? (
           <div>
-            <RunButton label="Create estimate" run={estimateFromRequestAction.bind(null, request.id)} hrefPrefix="/estimates/" />
+            <RunButton label="Convert to Quote" run={estimateFromRequestAction.bind(null, request.id)} hrefPrefix="/estimates/" />
+            {request.status === "CONVERTED" ? <p className="mt-2 text-sm text-stone-600">This request was converted to a quote and is still on file.</p> : null}
             <ul className="mt-4 space-y-1 text-sm">
               {request.estimates.map((estimate) => (
                 <li key={estimate.id}>

@@ -31,6 +31,7 @@ export function DocumentPaper({
   balanceCents,
   notes,
   terms,
+  signature,
 }: {
   brandColor: string;
   logoUrl?: string | null;
@@ -53,6 +54,7 @@ export function DocumentPaper({
   balanceCents?: number;
   notes?: string;
   terms?: string;
+  signature?: { name: string | null; signedAt: Date; dataUrl: string | null } | null;
 }) {
   return (
     <article className="overflow-hidden rounded-2xl border border-line bg-paper shadow-sm">
@@ -156,6 +158,19 @@ export function DocumentPaper({
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Terms</p>
             <p className="mt-1 whitespace-pre-wrap text-sm text-stone-700">{terms}</p>
+          </div>
+        ) : null}
+        {signature ? (
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Signed approval</p>
+            <p className="mt-1 text-sm text-stone-700">
+              {signature.name ?? "Client"} · {signature.signedAt.toLocaleString("en-US", { timeZone: "America/Chicago" })}
+            </p>
+            {signature.dataUrl ? (
+              // Signature images are stored data URLs, not remote files.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={signature.dataUrl} alt="" className="mt-2 h-16 w-auto" />
+            ) : null}
           </div>
         ) : null}
       </div>

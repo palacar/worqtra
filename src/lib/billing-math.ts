@@ -65,6 +65,7 @@ export type EstimateStoredStatus =
   | "DRAFT"
   | "SENT"
   | "VIEWED"
+  | "CHANGES_REQUESTED"
   | "APPROVED"
   | "DECLINED"
   | "CONVERTED";
@@ -74,7 +75,7 @@ export function estimateDisplayStatus(
   now = new Date(),
 ): EstimateStoredStatus | "EXPIRED" {
   if (
-    (estimate.status === "SENT" || estimate.status === "VIEWED") &&
+    (estimate.status === "SENT" || estimate.status === "VIEWED" || estimate.status === "CHANGES_REQUESTED") &&
     estimate.expiryDate &&
     daysPastDue(estimate.expiryDate, now) > 0
   ) {

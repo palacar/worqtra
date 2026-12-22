@@ -16,7 +16,7 @@ const requestSchema = z.object({
     .nullable()
     .optional()
     .transform((value) => value || null),
-  status: z.enum(["NEW", "ASSESSED", "QUOTED", "CLOSED", "LOST"]).optional(),
+  status: z.enum(["NEW", "ASSESSED", "QUOTED", "CONVERTED", "CLOSED", "LOST"]).optional(),
 });
 
 export async function listRequests(viewer: Viewer) {

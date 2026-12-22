@@ -19,6 +19,7 @@ const estimateInclude = {
   invoices: true,
   company: true,
   createdBy: true,
+  quoteMessages: { orderBy: { createdAt: "asc" as const } },
 };
 
 function totalsFor(data: {
@@ -42,7 +43,13 @@ export async function listEstimates(viewer: Viewer) {
   assertCan(viewer, "estimates.view");
   return prisma.estimate.findMany({
     where: { companyId },
-    include: { client: true },
+    include: {
+      client: true,
+      quoteMessages: {
+        where: { authorRole: "CLIENT", officeReadAt: null },
+        select: { id: true },
+      },
+    },
     orderBy: { createdAt: "desc" },
   });
 }
@@ -107,8 +114,8 @@ export async function saveEstimate(viewer: Viewer, input: unknown, id?: string) 
     ]);
     if (data.requestId) {
       await prisma.request.updateMany({
-        where: { id: data.requestId, companyId, status: { in: ["NEW", "ASSESSED"] } },
-        data: { status: "QUOTED" },
+        where: { id: data.requestId, companyId, status: { in: ["NEW", "ASSESSED", "QUOTED"] } },
+        data: { status: "CONVERTED" },
       });
     }
     return prisma.estimate.findFirst({ where: { id, companyId } });
@@ -125,8 +132,8 @@ export async function saveEstimate(viewer: Viewer, input: unknown, id?: string) 
   });
   if (data.requestId) {
     await prisma.request.updateMany({
-      where: { id: data.requestId, companyId, status: { in: ["NEW", "ASSESSED"] } },
-      data: { status: "QUOTED" },
+      where: { id: data.requestId, companyId, status: { in: ["NEW", "ASSESSED", "QUOTED"] } },
+      data: { status: "CONVERTED" },
     });
   }
   return created;
@@ -138,10 +145,16 @@ export async function ensureEstimateForRequest(viewer: Viewer, requestId: string
   const request = await prisma.request.findFirst({ where: { id: requestId, companyId } });
   if (!request) throw new AuthError("That request is not in your company.");
   const existing = await prisma.estimate.findFirst({
-    where: { companyId, requestId, status: { in: ["DRAFT", "SENT", "VIEWED", "APPROVED"] } },
+    where: { companyId, requestId, status: { not: "DECLINED" } },
     orderBy: { createdAt: "desc" },
   });
-  if (existing) return existing;
+  if (existing) {
+    await prisma.request.updateMany({
+      where: { id: request.id, companyId, status: { notIn: ["LOST", "CLOSED"] } },
+      data: { status: "CONVERTED" },
+    });
+    return existing;
+  }
   const company = await requireActiveCompany(companyId);
   const created = await saveEstimate(viewer, {
     clientId: request.clientId,
@@ -201,7 +214,7 @@ export async function sendEstimate(
     },
   });
   const nextStatus: EstimateStatus =
-    estimate.status === "DRAFT" || estimate.status === "SENT" || estimate.status === "VIEWED"
+    estimate.status === "DRAFT" || estimate.status === "SENT" || estimate.status === "VIEWED" || estimate.status === "CHANGES_REQUESTED"
       ? "SENT"
       : estimate.status;
   await prisma.estimate.update({
@@ -228,6 +241,8 @@ async function setDecision(
       decisionNote: note.trim() || null,
       approvedAt: status === "APPROVED" ? new Date() : null,
       declinedAt: status === "DECLINED" ? new Date() : null,
+      signedByName: status === "APPROVED" ? name.trim() || null : null,
+      signedAt: status === "APPROVED" ? new Date() : null,
     },
   });
 }

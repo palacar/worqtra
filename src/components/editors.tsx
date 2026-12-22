@@ -215,7 +215,7 @@ export function RequestForm({
         <div>
           <Label htmlFor="status">Status</Label>
           <select id="status" name="status" className={selectClass} defaultValue={initial.status}>
-            {["NEW", "ASSESSED", "QUOTED", "CLOSED", "LOST"].map((status) => (
+            {["NEW", "ASSESSED", "QUOTED", "CONVERTED", "CLOSED", "LOST"].map((status) => (
               <option key={status} value={status}>
                 {status}
               </option>

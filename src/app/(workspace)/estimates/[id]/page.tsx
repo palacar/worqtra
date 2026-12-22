@@ -9,8 +9,12 @@ import { estimateDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
 import { readUploadDataUrl } from "@/lib/storage";
+import { QuoteThread } from "@/components/quote-thread";
+import { SignedApproval } from "@/components/signed-approval";
 import { decideEstimateAction, invoiceFromEstimateAction, jobFromEstimateAction } from "@/server/actions";
+import { ensureClientPortalToken } from "@/server/clients";
 import { getEstimate, listMessages } from "@/server/estimates";
+import { listQuoteMessages } from "@/server/portal";
 import { appBaseUrl } from "@/server/url";
 import { requireViewer } from "@/server/viewer";
 
@@ -24,9 +28,12 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
   const { id } = await params;
   const estimate = await getEstimate(viewer, id);
   if (!estimate) notFound();
+  const client = await ensureClientPortalToken(estimate.clientId, estimate.companyId);
   const messages = await listMessages(estimate.companyId, estimate.id);
+  const thread = await listQuoteMessages(viewer, estimate.id);
   const status = estimateDisplayStatus(estimate);
   const link = `${await appBaseUrl()}/p/e/${estimate.publicToken}`;
+  const portalLink = client ? `${await appBaseUrl()}/portal/${client.portalToken}` : "";
   const discount = estimate.subtotalCents - (estimate.totalCents - estimate.taxCents);
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -59,6 +66,11 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
         totalCents={estimate.totalCents}
         notes={estimate.notes}
         terms={estimate.terms}
+        signature={
+          estimate.signedAt
+            ? { name: estimate.signedByName, signedAt: estimate.signedAt, dataUrl: estimate.signatureData }
+            : null
+        }
       />
       <aside className="no-print space-y-4">
         <div className="rounded-2xl border border-line bg-paper p-4">
@@ -75,17 +87,29 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
             </a>
             <SendDialog kind="estimate" id={estimate.id} defaultTo={estimate.client.email} label="Email estimate" />
             {estimate.status !== "DRAFT" ? <CopyLink url={link} /> : null}
-            {status === "SENT" || status === "VIEWED" ? (
+            {portalLink ? (
+              <>
+                <a className="text-sm text-copper" href={portalLink}>
+                  Open client portal
+                </a>
+                <CopyLink url={portalLink} label="Copy client portal link" />
+              </>
+            ) : null}
+            {status === "SENT" || status === "VIEWED" || status === "CHANGES_REQUESTED" ? (
               <>
                 <RunButton label="Mark approved" run={decideEstimateAction.bind(null, estimate.id, "APPROVED", "")} />
                 <RunButton label="Mark declined" variant="ghost" run={decideEstimateAction.bind(null, estimate.id, "DECLINED", "")} />
               </>
             ) : null}
+            {estimate.status !== "DECLINED" ? (
+              <RunButton
+                label={estimate.job ? "Open job" : "Convert to Job"}
+                run={jobFromEstimateAction.bind(null, estimate.id)}
+                hrefPrefix="/jobs/"
+              />
+            ) : null}
             {estimate.status === "APPROVED" || estimate.status === "CONVERTED" ? (
-              <>
-                <RunButton label={estimate.job ? "Open job" : "Create job"} run={jobFromEstimateAction.bind(null, estimate.id)} hrefPrefix="/jobs/" />
-                <RunButton label="Create invoice" run={invoiceFromEstimateAction.bind(null, estimate.id)} hrefPrefix="/invoices/" />
-              </>
+              <RunButton label="Create invoice" run={invoiceFromEstimateAction.bind(null, estimate.id)} hrefPrefix="/invoices/" />
             ) : null}
           </div>
           {estimate.internalNote ? <p className="mt-4 text-sm text-stone-600">Internal: {estimate.internalNote}</p> : null}
@@ -96,6 +120,17 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
             </p>
           ) : null}
         </div>
+        <SignedApproval name={estimate.signedByName} signedAt={estimate.signedAt} signatureData={estimate.signatureData} />
+        <QuoteThread
+          estimateId={estimate.id}
+          messages={thread.map((message) => ({
+            id: message.id,
+            authorRole: message.authorRole,
+            authorName: message.authorName,
+            body: message.body,
+            createdAt: message.createdAt.toISOString(),
+          }))}
+        />
         <div className="rounded-2xl border border-line bg-paper p-4">
           <h2 className="font-serif text-xl">Delivery</h2>
           {estimate.viewedAt ? <p className="mt-2 text-sm">Viewed {formatWhen(estimate.viewedAt, true)}</p> : null}

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readSession, SESSION_COOKIE } from "@/lib/jwt";
 
-const PUBLIC_PATH = [/^\/login$/, /^\/p\//, /^\/api\/p\//, /^\/api\/stripe\/webhook$/, /^\/api\/health$/, /^\/icon$/];
+const PUBLIC_PATH = [/^\/login$/, /^\/p\//, /^\/portal\//, /^\/api\/p\//, /^\/api\/stripe\/webhook$/, /^\/api\/health$/, /^\/icon$/];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

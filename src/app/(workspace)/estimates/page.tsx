@@ -46,7 +46,11 @@ export default async function EstimatesPage() {
                 <td className="px-4 py-3">{estimate.client.name}</td>
                 <td className="px-4 py-3">{estimate.title}</td>
                 <td className="px-4 py-3">
-                  <StatusBadge status={estimateDisplayStatus(estimate)} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge status={estimateDisplayStatus(estimate)} />
+                    {estimate.quoteMessages.length > 0 ? <span className="text-xs font-medium text-copper">New message</span> : null}
+                    {estimate.signedAt ? <span className="text-xs text-moss">Signed</span> : null}
+                  </div>
                 </td>
                 <td className="px-4 py-3">{formatWhen(estimate.issueDate)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{money(estimate.totalCents)}</td>

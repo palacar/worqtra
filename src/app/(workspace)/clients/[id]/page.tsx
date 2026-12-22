@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CopyLink } from "@/components/copy-link";
 import { ClientForm, PropertyForm } from "@/components/editors";
 import { StatusBadge } from "@/components/status-badge";
 import { formatAddress, money } from "@/lib/format";
 import { getClient } from "@/server/clients";
+import { appBaseUrl } from "@/server/url";
 import { requireViewer } from "@/server/viewer";
 
 export const metadata = { title: "Client" };
@@ -12,6 +14,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const viewer = await requireViewer();
   const client = await getClient(viewer, (await params).id);
   if (!client) notFound();
+  const portalLink = `${await appBaseUrl()}/portal/${client.portalToken}`;
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-4">
@@ -26,6 +29,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <Link className="rounded-lg border border-line bg-paper px-3 py-2" href={`/requests/new?client=${client.id}`}>
             New request
           </Link>
+          <a className="rounded-lg border border-line bg-paper px-3 py-2" href={portalLink}>
+            Open client portal
+          </a>
+          <CopyLink url={portalLink} label="Copy client portal link" />
         </div>
         <section className="rounded-2xl border border-line bg-paper p-4">
           <h2 className="font-serif text-2xl">Properties</h2>

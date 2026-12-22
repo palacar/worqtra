@@ -193,7 +193,7 @@ export async function createInvoiceFromJob(viewer: Viewer, jobId: string) {
     include: { estimate: { include: { lines: { orderBy: { sortOrder: "asc" } } } } },
   });
   if (!job) throw new AuthError("That job is not in your company.");
-  if (job.estimate && (job.estimate.status === "APPROVED" || job.estimate.status === "CONVERTED")) {
+  if (job.estimate && job.estimate.status !== "DECLINED") {
     const financials = await copyFinancials(job.estimate);
     return saveInvoice(viewer, {
       ...financials,

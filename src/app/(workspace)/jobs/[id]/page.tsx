@@ -9,7 +9,7 @@ import { formatAddress, formatHours, formatPercent, laborCents, mapsHref, money 
 import { hoursBetween } from "@/lib/format";
 import { formatWhen } from "@/lib/dates";
 import { can } from "@/lib/permissions";
-import { invoiceFromJobAction } from "@/server/actions";
+import { completeAndInvoiceAction, completeJobAction, invoiceFromJobAction } from "@/server/actions";
 import { fieldPanelProps } from "@/server/field-view";
 import { jobFinancials, getJob } from "@/server/jobs";
 import { listCrew } from "@/server/schedule";
@@ -47,6 +47,21 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         ) : null}
         {job.client.phone ? <a className="block text-sm" href={`tel:${job.client.phone}`}>{job.client.phone}</a> : null}
         {job.description ? <p className="whitespace-pre-wrap text-sm text-stone-700">{job.description}</p> : null}
+        {showMoney && job.estimate?.lines?.length ? (
+          <section className="rounded-2xl border border-line bg-paper p-4">
+            <h2 className="font-serif text-2xl">Quote lines</h2>
+            <ul className="mt-3 space-y-2 text-sm">
+              {job.estimate.lines.map((line) => (
+                <li key={line.id} className="flex justify-between gap-3">
+                  <span>
+                    {line.description} · {Number(line.quantity)}
+                  </span>
+                  <span>{money(line.unitPriceCents)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {job.internalNote && viewer.role !== "TECHNICIAN" ? <p className="text-sm text-stone-500">Note: {job.internalNote}</p> : null}
         <section className="rounded-2xl border border-line bg-paper p-4">
           <h2 className="font-serif text-2xl">Visits</h2>
@@ -121,7 +136,13 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               note={job.internalNote}
               people={crew.map((person) => ({ id: person.id, name: person.name }))}
             />
-            <div className="mt-3">
+            <div className="mt-3 flex flex-col gap-2">
+              {job.status !== "COMPLETED" && job.status !== "CANCELED" ? (
+                <RunButton label="Mark job completed" run={completeJobAction.bind(null, job.id)} />
+              ) : null}
+              {job.status !== "CANCELED" ? (
+                <RunButton label="Complete & create invoice" run={completeAndInvoiceAction.bind(null, job.id)} hrefPrefix="/invoices/" />
+              ) : null}
               <RunButton label="Create invoice" run={invoiceFromJobAction.bind(null, job.id)} hrefPrefix="/invoices/" hrefSuffix="/edit" />
             </div>
             {job.estimate ? (

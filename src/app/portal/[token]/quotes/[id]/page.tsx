@@ -1,0 +1,88 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { DocumentPaper } from "@/components/document-paper";
+import { PortalQuoteActions } from "@/components/portal-quote-actions";
+import { SignedApproval } from "@/components/signed-approval";
+import { estimateDisplayStatus } from "@/lib/billing-math";
+import { formatWhen } from "@/lib/dates";
+import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import { readUploadDataUrl } from "@/lib/storage";
+import { getPortalQuote, portalQuoteLabel } from "@/server/portal";
+
+export const metadata = { title: "Quote" };
+
+export default async function PortalQuotePage({ params }: { params: Promise<{ token: string; id: string }> }) {
+  const { token, id } = await params;
+  const estimate = await getPortalQuote(token, id);
+  if (!estimate) notFound();
+  const status = estimateDisplayStatus(estimate);
+  const open = status === "SENT" || status === "VIEWED" || status === "CHANGES_REQUESTED";
+  const discount = Math.max(0, estimate.subtotalCents - (estimate.totalCents - estimate.taxCents));
+  return (
+    <main className="mx-auto min-h-screen max-w-3xl bg-white px-4 py-8">
+      <Link href={`/portal/${token}`} className="text-sm text-copper">
+        Back to your portal
+      </Link>
+      <p className="mt-3 text-sm text-[#64748b]">{portalQuoteLabel(status)}</p>
+      <div className="mt-3">
+        <DocumentPaper
+          brandColor={estimate.company.brandColor}
+          logoUrl={readUploadDataUrl(estimate.company.logoPath)}
+          companyName={estimate.company.name}
+          companyLines={companyLines(estimate.company)}
+          docType="Estimate"
+          number={estimate.number}
+          status={status}
+          title={estimate.title}
+          billTo={clientLines(estimate.client)}
+          site={propertyLines(estimate.property)}
+          meta={[
+            { label: "Issued", value: formatWhen(estimate.issueDate) },
+            { label: "Valid through", value: estimate.expiryDate ? formatWhen(estimate.expiryDate) : "—" },
+          ]}
+          lines={estimate.lines.map((line) => ({
+            description: line.description,
+            quantity: Number(line.quantity),
+            unitPriceCents: line.unitPriceCents,
+            taxable: line.taxable,
+          }))}
+          subtotalCents={estimate.subtotalCents}
+          discountCents={discount}
+          taxCents={estimate.taxCents}
+          taxPercent={Number(estimate.taxPercent)}
+          totalCents={estimate.totalCents}
+          notes={estimate.notes}
+          terms={estimate.terms}
+          signature={
+            estimate.signedAt
+              ? { name: estimate.signedByName, signedAt: estimate.signedAt, dataUrl: estimate.signatureData }
+              : null
+          }
+        />
+      </div>
+      <div className="mt-4">
+        <SignedApproval name={estimate.signedByName} signedAt={estimate.signedAt} signatureData={estimate.signatureData} />
+      </div>
+      <section className="mt-4 rounded-xl border border-[#e2e8f0] bg-white p-4">
+        <h2 className="font-serif text-2xl">Messages</h2>
+        <ul className="mt-3 space-y-2">
+          {estimate.quoteMessages.map((message) => (
+            <li key={message.id} className="rounded-lg bg-[#f8fafc] px-3 py-2 text-sm">
+              <p className="text-xs text-[#64748b]">
+                {message.authorName} · {formatWhen(message.createdAt, true)}
+              </p>
+              <p className="mt-1 whitespace-pre-wrap">{message.body}</p>
+            </li>
+          ))}
+          {estimate.quoteMessages.length === 0 ? <li className="text-sm text-[#64748b]">No messages yet.</li> : null}
+        </ul>
+      </section>
+      <div className="mt-4">
+        <PortalQuoteActions token={token} estimateId={estimate.id} open={open} expired={status === "EXPIRED"} />
+      </div>
+      <a className="mt-4 inline-block text-sm text-copper" href={`/api/p/estimates/${estimate.publicToken}/pdf`}>
+        Download PDF
+      </a>
+    </main>
+  );
+}
