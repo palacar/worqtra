@@ -34,11 +34,18 @@ function blankToNull(value: string) {
 
 export async function getSettings(viewer: Viewer) {
   const companyId = assertCompany(viewer);
+  if (viewer.role === "TECHNICIAN") {
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { id: true, name: true, email: true },
+    });
+    return { company, activeUsers: 0, technician: true as const };
+  }
   const [company, users] = await Promise.all([
     prisma.company.findUnique({ where: { id: companyId } }),
     prisma.user.count({ where: { companyId, active: true } }),
   ]);
-  return { company, activeUsers: users };
+  return { company, activeUsers: users, technician: false as const };
 }
 
 export async function updateSettings(viewer: Viewer, input: unknown, logo: File | null) {

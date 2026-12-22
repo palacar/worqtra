@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { accessRole } from "@/lib/guards";
 import Link from "next/link";
 import { ExpenseForm } from "@/components/editors";
@@ -16,6 +17,7 @@ export const metadata = { title: "Expenses" };
 
 export default async function ExpensesPage() {
   const viewer = await requireViewer();
+  if (viewer.role === "TECHNICIAN") redirect("/dashboard");
   const [expenses, jobs] = await Promise.all([listExpenses(viewer), assignableJobs(viewer)]);
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -68,11 +70,9 @@ export default async function ExpensesPage() {
       <aside className="rounded-2xl border border-line bg-paper p-4">
         <h2 className="mb-3 font-serif text-2xl">Log an expense</h2>
         <ExpenseForm jobs={jobs.map((job) => ({ id: job.id, label: `${job.number} · ${job.title}` }))} today={todayKey()} />
-        {viewer.role !== "TECHNICIAN" ? (
-          <Link className="mt-4 block text-sm text-copper" href="/bookkeeping">
-            Open the ledger
-          </Link>
-        ) : null}
+        <Link className="mt-4 block text-sm text-copper" href="/bookkeeping">
+          Open the ledger
+        </Link>
       </aside>
     </div>
   );

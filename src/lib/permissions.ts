@@ -27,7 +27,7 @@ export const PERMISSIONS = [
 
 export type Permission = (typeof PERMISSIONS)[number];
 
-const TECH: Permission[] = ["jobs.view", "schedule.view", "time.view", "expenses.view"];
+const TECH: Permission[] = ["jobs.view", "schedule.view", "time.view"];
 
 const MANAGER: Permission[] = [
   "pipeline.view",
@@ -64,6 +64,13 @@ const MATRIX: Record<RoleName, Set<Permission>> = {
 
 export function can(role: RoleName, permission: Permission) {
   return MATRIX[role].has(permission);
+}
+
+export function technicianForbiddenPath(pathname: string) {
+  if (/^\/requests\/(?!new$)[^/]+$/.test(pathname)) return false;
+  const blocked = ["/pipeline", "/clients", "/estimates", "/invoices", "/requests", "/bookkeeping", "/reports", "/team", "/expenses"];
+  const blockedApi = ["/api/estimates", "/api/invoices", "/api/reports", "/api/expenses"];
+  return blocked.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)) || blockedApi.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
 export function permissionForPath(pathname: string): Permission | null {

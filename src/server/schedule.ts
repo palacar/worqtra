@@ -14,6 +14,7 @@ export async function listCrew(viewer: Viewer) {
       ...(viewer.role === "TECHNICIAN" ? { id: viewer.userId } : {}),
     },
     orderBy: { name: "asc" },
+    ...(viewer.role === "TECHNICIAN" ? { select: { id: true, name: true, color: true } } : {}),
   });
 }
 
@@ -36,7 +37,7 @@ export async function listVisits(viewer: Viewer, fromKey: string, toKey: string,
       ...(techFilter ? { technicianId: techFilter } : {}),
     },
     include: {
-      technician: true,
+      technician: viewer.role === "TECHNICIAN" ? { select: { name: true, color: true } } : true,
       job: { include: { client: true, property: true } },
       request: { include: { client: true, property: true } },
     },

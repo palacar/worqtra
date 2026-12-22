@@ -32,9 +32,12 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   if (company.status === "SUSPENDED") {
     banner = "This account is suspended. Reach out to Worqtra.";
   } else if (company.subscriptionStatus === "PAST_DUE") {
-    banner = `The Worqtra subscription is past due. ${company.plan} for ${users} people is ${money(monthlyCents(company.plan, users))} a month.`;
+    banner =
+      role === "TECHNICIAN"
+        ? "This workspace has a billing issue. Ask an admin."
+        : `The Worqtra subscription is past due. ${company.plan} for ${users} people is ${money(monthlyCents(company.plan, users))} a month.`;
   } else if (company.subscriptionStatus === "CANCELED") {
-    banner = "The Worqtra subscription is canceled. The workspace is still open.";
+    banner = role === "TECHNICIAN" ? "This workspace subscription is canceled. Ask an admin." : "The Worqtra subscription is canceled. The workspace is still open.";
   }
 
   const shell = (content: React.ReactNode, extraBanner?: string | null) => (
@@ -44,6 +47,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
       subtitle={viewer.supportMode ? "Master support" : ROLE_LABEL[viewer.role]}
       userName={viewer.name}
       nav={navFor(role)}
+      searchPlaceholder={role === "TECHNICIAN" ? "Search assigned jobs..." : "Search clients, jobs, invoices"}
       banner={extraBanner === undefined ? banner : extraBanner}
       topBanner={viewer.supportMode ? <SupportModeBanner companyId={company.id} companyName={company.name} /> : null}
     >

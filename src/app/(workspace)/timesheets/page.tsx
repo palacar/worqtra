@@ -33,7 +33,11 @@ export default async function TimesheetsPage({
       <PageHeader
         eyebrow="Time"
         title="Timesheets"
-        description="Clock in against a job. Managers approve submitted time before it hits job cost."
+        description={
+          viewer.role === "TECHNICIAN"
+            ? "Clock in against a job and track your hours."
+            : "Clock in against a job. Managers approve submitted time before it hits job cost."
+        }
       />
       <div className="mb-4 flex gap-2 text-sm">
         <Link className="rounded-lg border border-line bg-paper px-3 py-2" href={`/timesheets?week=${addDateKey(start, -7)}`}>

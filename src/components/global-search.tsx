@@ -10,9 +10,11 @@ type Group = { key: string; label: string; items: Hit[] };
 export function GlobalSearch({
   autoFocus = false,
   onNavigate,
+  placeholder = "Search clients, jobs, invoices",
 }: {
   autoFocus?: boolean;
   onNavigate?: () => void;
+  placeholder?: string;
 }) {
   const router = useRouter();
   const listId = useId();
@@ -81,7 +83,7 @@ export function GlobalSearch({
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"
-        placeholder="Search clients, jobs, invoices"
+        placeholder={placeholder}
         className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-sm text-ink outline-none placeholder:text-stone-400 focus:border-copper"
         onChange={(event) => {
           setQuery(event.target.value);

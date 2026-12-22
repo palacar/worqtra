@@ -24,7 +24,11 @@ export default async function DashboardPage() {
       <PageHeader
         eyebrow={data.company?.name}
         title={`${greeting}, ${viewer.name.split(" ")[0]}`}
-        description="Estimates waiting on a yes, visits on the board, and money still out."
+        description={
+          viewer.role === "TECHNICIAN"
+            ? "Your visits on the board and hours logged."
+            : "Estimates waiting on a yes, visits on the board, and money still out."
+        }
       />
       {viewer.role === "TECHNICIAN" ? (
         <div className="grid gap-4 lg:grid-cols-[320px_1fr]">

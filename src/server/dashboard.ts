@@ -20,7 +20,11 @@ export async function getDashboard(viewer: Viewer) {
         startsAt: { gte: dayStart, lt: dayEnd },
         ...(viewer.role === "TECHNICIAN" ? { technicianId: viewer.userId } : {}),
       },
-      include: { job: { include: { client: true, property: true } }, request: { include: { client: true, property: true } }, technician: true },
+      include: {
+        job: { include: { client: true, property: true } },
+        request: { include: { client: true, property: true } },
+        technician: { select: { name: true } },
+      },
       orderBy: { startsAt: "asc" },
     }),
     prisma.timeEntry.findFirst({

@@ -15,10 +15,14 @@ export default async function JobsPage() {
   const jobs = await listJobs(viewer);
   return (
     <div>
-      <PageHeader eyebrow="Work" title={viewer.role === "TECHNICIAN" ? "My jobs" : "Jobs"} description="Jobs come from approved estimates. Technicians only see work assigned to them." />
+      <PageHeader
+        eyebrow="Work"
+        title={viewer.role === "TECHNICIAN" ? "My jobs" : "Jobs"}
+        description={viewer.role === "TECHNICIAN" ? "Jobs assigned to you." : "Jobs come from approved estimates. Technicians only see work assigned to them."}
+      />
       <ListSearch
         targetId="jobs-list"
-        placeholder={viewer.role === "TECHNICIAN" ? "Search number, title, client, or address" : "Search number, title, client, address, or amount"}
+        placeholder={viewer.role === "TECHNICIAN" ? "Search assigned jobs..." : "Search number, title, client, address, or amount"}
       />
       <div id="jobs-list" className="overflow-x-auto rounded-2xl border border-line bg-paper">
         <table className="w-full min-w-[680px] text-sm">

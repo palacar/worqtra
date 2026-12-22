@@ -31,7 +31,6 @@ export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN"): Nav
       { href: "/schedule", label: "Schedule", icon: "schedule", primary: true },
       { href: "/jobs", label: "Jobs", icon: "jobs", primary: true },
       { href: "/timesheets", label: "Time", icon: "time", primary: true },
-      { href: "/expenses", label: "Expenses", icon: "expenses" },
       { href: "/settings", label: "Support", icon: "settings" },
     ];
   }

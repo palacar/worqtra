@@ -16,8 +16,17 @@ export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const viewer = await requireViewer();
-  const { company, activeUsers } = await getSettings(viewer);
-  if (!company) return null;
+  const settings = await getSettings(viewer);
+  if (!settings.company) return null;
+  if (settings.technician) {
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow="Company" title="Support" description="Send a support note if you need help with the app." />
+        <SupportForm companyName={settings.company.name} email={viewer.email || settings.company.email} />
+      </div>
+    );
+  }
+  const { company, activeUsers } = settings;
   const plan = PLANS[company.plan];
   const logo = companyLogoSrc(company);
   const role = accessRole(viewer);

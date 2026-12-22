@@ -60,6 +60,7 @@ export function Shell({
   nav,
   banner,
   topBanner,
+  searchPlaceholder = "Search clients, jobs, invoices",
   children,
 }: {
   section: string;
@@ -69,6 +70,7 @@ export function Shell({
   nav: NavItem[];
   banner?: string | null;
   topBanner?: React.ReactNode;
+  searchPlaceholder?: string;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -144,7 +146,7 @@ export function Shell({
         <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-[#f8fafc]/95 px-4 py-3 backdrop-blur lg:hidden">
           {searchOpen ? (
             <div className="flex w-full items-center gap-2">
-              <GlobalSearch autoFocus onNavigate={() => setSearchOpen(false)} />
+              <GlobalSearch autoFocus onNavigate={() => setSearchOpen(false)} placeholder={searchPlaceholder} />
               <button type="button" className="shrink-0 text-sm text-copper" onClick={() => setSearchOpen(false)}>
                 Close
               </button>
@@ -171,7 +173,7 @@ export function Shell({
         </header>
         <div className="no-print sticky top-0 z-30 hidden items-center justify-end border-b border-line bg-[#f8fafc]/95 px-8 py-3 backdrop-blur lg:flex">
           <div className="w-full max-w-md">
-            <GlobalSearch />
+            <GlobalSearch placeholder={searchPlaceholder} />
           </div>
         </div>
         {topBanner}

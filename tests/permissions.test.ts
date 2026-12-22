@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { can, PERMISSIONS, permissionForPath, type Permission, type RoleName } from "../src/lib/permissions";
+import { can, PERMISSIONS, permissionForPath, technicianForbiddenPath, type Permission, type RoleName } from "../src/lib/permissions";
 
 const expected: Record<RoleName, Permission[]> = {
-  TECHNICIAN: ["jobs.view", "schedule.view", "time.view", "expenses.view"],
+  TECHNICIAN: ["jobs.view", "schedule.view", "time.view"],
   MANAGER: PERMISSIONS.filter((permission) => !["team.manage", "company.settings", "tenants.manage"].includes(permission)),
   ADMIN: PERMISSIONS.filter((permission) => permission !== "tenants.manage"),
   MASTER: ["tenants.manage"],
@@ -25,5 +25,13 @@ describe("role permissions", () => {
     assert.equal(permissionForPath("/master/companies/1"), "tenants.manage");
     assert.equal(permissionForPath("/jobs/abc"), "jobs.view");
     assert.equal(permissionForPath("/dashboard"), null);
+    assert.equal(permissionForPath("/expenses"), "expenses.view");
+  });
+
+  it("blocks technician expense pages and APIs", () => {
+    assert.equal(technicianForbiddenPath("/expenses"), true);
+    assert.equal(technicianForbiddenPath("/api/expenses"), true);
+    assert.equal(technicianForbiddenPath("/jobs"), false);
+    assert.equal(technicianForbiddenPath("/requests/abc"), false);
   });
 });

@@ -15,8 +15,8 @@ export async function GET(_request: Request, context: { params: Promise<{ compan
     prisma.company.findFirst({ where: { id: companyId, logoPath: key } }),
   ]);
   if (!expense && !company) return new Response("Not found", { status: 404 });
-  if (expense && viewer.role === "TECHNICIAN" && expense.userId !== viewer.userId) {
-    return new Response("Not found", { status: 404 });
+  if (expense && viewer.role === "TECHNICIAN") {
+    return new Response("Forbidden", { status: 403 });
   }
   const full = resolveUpload(key);
   if (!full) return new Response("Not found", { status: 404 });
