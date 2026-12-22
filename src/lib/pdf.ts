@@ -68,15 +68,7 @@ export function renderPdf(payload: PdfPayload) {
 
     y = Math.max(infoY + 16, y + 78);
     pdf.fillColor("#1c1915").font("Helvetica-Bold").fontSize(13).text(payload.title, left, y, { width });
-    y += 22;
-    if (payload.descriptionOfWork?.trim()) {
-      pdf.font("Helvetica-Bold").fontSize(8).fillColor("#78716c").text("DESCRIPTION OF WORK", left, y);
-      y += 12;
-      pdf.font("Helvetica").fontSize(9).fillColor("#1c1915").text(payload.descriptionOfWork.trim(), left, y, { width });
-      y += pdf.heightOfString(payload.descriptionOfWork.trim(), { width }) + 10;
-    } else {
-      y += 6;
-    }
+    y += 28;
 
     const boxTop = y;
     pdf.font("Helvetica-Bold").fontSize(8).fillColor("#78716c").text("BILL TO", left, boxTop);
@@ -149,6 +141,7 @@ export function renderPdf(payload: PdfPayload) {
       pdf.font("Helvetica").fontSize(9).fillColor("#1c1915").text(body.trim(), left, y, { width });
       y += pdf.heightOfString(body.trim(), { width }) + 6;
     };
+    writeBlock("DESCRIPTION OF WORK", payload.descriptionOfWork ?? "");
     writeBlock("NOTES", payload.notes);
     writeBlock("TERMS", payload.terms);
     if (payload.signature) {

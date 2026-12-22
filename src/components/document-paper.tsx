@@ -89,12 +89,6 @@ export function DocumentPaper({
           </div>
         </div>
         <h2 className="font-serif text-xl text-ink">{title}</h2>
-        {descriptionOfWork?.trim() ? (
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Description of Work</p>
-            <p className="mt-1 whitespace-pre-wrap text-sm text-stone-700">{descriptionOfWork}</p>
-          </div>
-        ) : null}
         <div className="grid gap-6 sm:grid-cols-2">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Bill to</p>
@@ -156,6 +150,12 @@ export function DocumentPaper({
           {paidCents != null ? <Row label="Paid" value={money(paidCents)} /> : null}
           {balanceCents != null ? <Row label="Balance due" value={money(balanceCents)} strong color={brandColor} /> : null}
         </div>
+        {descriptionOfWork?.trim() ? (
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Description of Work</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-stone-700">{descriptionOfWork}</p>
+          </div>
+        ) : null}
         {notes?.trim() ? (
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Notes</p>

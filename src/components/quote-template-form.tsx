@@ -100,10 +100,6 @@ export function QuoteTemplateForm({
           <Input id="template-title" value={title} onChange={(event) => setTitle(event.target.value)} required />
         </div>
       </div>
-      <div>
-        <Label htmlFor="template-work">Description of Work</Label>
-        <Textarea id="template-work" value={descriptionOfWork} onChange={(event) => setDescriptionOfWork(event.target.value)} />
-      </div>
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-serif text-xl">Line items</h2>
@@ -151,6 +147,10 @@ export function QuoteTemplateForm({
             </div>
           </div>
         ))}
+      </div>
+      <div>
+        <Label htmlFor="template-work">Description of Work</Label>
+        <Textarea id="template-work" value={descriptionOfWork} onChange={(event) => setDescriptionOfWork(event.target.value)} />
       </div>
       <div>
         <Label htmlFor="template-notes">Notes for Client</Label>
