@@ -9,6 +9,7 @@ import { saveClient } from "../src/server/clients";
 import { ensureEstimateForRequest, saveEstimate } from "../src/server/estimates";
 import { createInvoiceFromJob, getInvoice } from "../src/server/invoices";
 import { createJobFromEstimate, getJob, updateJob } from "../src/server/jobs";
+import { portalRecordMatches } from "../src/lib/portal-search";
 import {
   declinePortalQuote,
   getPortalDashboard,
@@ -16,6 +17,7 @@ import {
   postPortalQuoteMessage,
   replyToQuote,
   signPortalQuote,
+  submitPortalRequest,
 } from "../src/server/portal";
 import { saveRequest } from "../src/server/requests";
 
@@ -68,6 +70,7 @@ after(async () => {
   await prisma.estimateLine.deleteMany({ where: { estimate: { companyId: { in: companyIds } } } });
   await prisma.estimate.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.request.deleteMany({ where: { companyId: { in: companyIds } } });
+  await prisma.property.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.client.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.user.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.company.deleteMany({ where: { id: { in: companyIds } } });
@@ -134,6 +137,59 @@ describe("client portal isolation", () => {
     await assert.rejects(() => postPortalQuoteMessage(tokenA, quoteB.id, "Can you change this?", false), /not on this client portal/);
     const other = await getPortalDashboard(tokenB);
     assert.ok(other?.estimates.some((estimate) => estimate.id === quoteB.id));
+  });
+
+  it("lets a client submit a request and keeps it inside that client", async () => {
+    const property = await prisma.property.create({
+      data: {
+        companyId: admin.companyId!,
+        clientId: clientAId,
+        label: "Home",
+        line1: "14 Oak St",
+        city: "Austin",
+        state: "TX",
+        postalCode: "78703",
+      },
+    });
+    const otherProperty = await prisma.property.create({
+      data: {
+        companyId: admin.companyId!,
+        clientId: clientBId,
+        label: "Other",
+        line1: "90 Pine St",
+        city: "Austin",
+        state: "TX",
+        postalCode: "78704",
+      },
+    });
+    const created = await submitPortalRequest(tokenA, {
+      title: "Gate latch sticks",
+      description: "Side gate will not close",
+      propertyId: property.id,
+    });
+    assert.equal(created.clientId, clientAId);
+    assert.equal(created.companyId, admin.companyId);
+    assert.equal(created.status, "NEW");
+    assert.match(created.description, /client portal/);
+    const dash = await getPortalDashboard(tokenA);
+    assert.ok(dash?.requests.some((request) => request.id === created.id));
+    const otherDash = await getPortalDashboard(tokenB);
+    assert.equal(otherDash?.requests.some((request) => request.id === created.id), false);
+    await assert.rejects(
+      () => submitPortalRequest(tokenA, { title: "Wrong house", description: "No", propertyId: otherProperty.id }),
+      /one of your properties/,
+    );
+  });
+});
+
+describe("client portal search", () => {
+  it("matches address, number, title, and work order", () => {
+    const fields = ["EST-2214", "Primary bath remodel", "90 Barton Springs Rd, Austin, TX 78704", "JOB-4102"];
+    assert.equal(portalRecordMatches(fields, "barton"), true);
+    assert.equal(portalRecordMatches(fields, "EST-2214"), true);
+    assert.equal(portalRecordMatches(fields, "bath"), true);
+    assert.equal(portalRecordMatches(fields, "JOB-4102"), true);
+    assert.equal(portalRecordMatches(fields, "garage"), false);
   });
 });
 

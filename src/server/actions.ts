@@ -36,7 +36,7 @@ import { createVisit, removeFromCalendar, scheduleRequest, setVisitStatus } from
 import { updateSettings } from "@/server/settings";
 import { createMember, updateMember, updateOwnAccount } from "@/server/team";
 import { clockIn, clockOut, deleteTimeEntry, reviewTimeEntry, updateTimeEntry } from "@/server/time";
-import { declinePortalQuote, postPortalQuoteMessage, replyToQuote, signPortalQuote } from "@/server/portal";
+import { declinePortalQuote, postPortalQuoteMessage, replyToQuote, signPortalQuote, submitPortalRequest } from "@/server/portal";
 import {
   archiveRequest,
   closeInvoice,
@@ -248,6 +248,18 @@ export async function declinePortalQuoteAction(token: string, estimateId: string
     return {};
   });
   if (result.ok) refresh(`/portal/${token}`, `/portal/${token}/quotes/${estimateId}`);
+  return result;
+}
+
+export async function submitPortalRequestAction(
+  token: string,
+  input: { title: string; description: string; propertyId?: string | null; preferredDate?: string | null },
+) {
+  const result = await run(async () => {
+    const request = await submitPortalRequest(token, input);
+    return { id: request.id };
+  });
+  if (result.ok) refresh(`/portal/${token}/requests`, "/requests", "/pipeline", "/dashboard");
   return result;
 }
 

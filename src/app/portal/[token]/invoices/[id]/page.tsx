@@ -15,9 +15,9 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
   if (!invoice) notFound();
   const status = invoiceDisplayStatus(invoice);
   return (
-    <main className="mx-auto min-h-screen max-w-3xl bg-white px-4 py-8">
-      <Link href={`/portal/${token}`} className="text-sm text-copper">
-        Back to your portal
+    <div className="mx-auto max-w-3xl">
+      <Link href={`/portal/${token}/invoices`} className="text-sm text-copper">
+        Back to your invoices
       </Link>
       <div className="mt-4">
         <DocumentPaper
@@ -57,6 +57,6 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
           Pay this invoice
         </Link>
       ) : null}
-    </main>
+    </div>
   );
 }

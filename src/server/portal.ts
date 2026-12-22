@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { estimateDisplayStatus } from "@/lib/billing-math";
 import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
 import { publicToken } from "@/lib/token";
+import { nextNumber } from "@/server/numbers";
 import { requireActiveCompany } from "@/server/scope";
 
 const OPEN_QUOTE = ["SENT", "VIEWED", "CHANGES_REQUESTED"] as const;
@@ -58,9 +59,10 @@ async function requirePortalQuote(token: string, estimateId: string) {
 export async function getPortalDashboard(token: string) {
   const client = await clientByPortalToken(token);
   if (!client) return null;
-  const [estimates, jobs, invoices] = await Promise.all([
+  const [estimates, jobs, invoices, requests, properties, visits] = await Promise.all([
     prisma.estimate.findMany({
       where: { clientId: client.id, companyId: client.companyId, status: { not: "DRAFT" } },
+      include: { property: true, job: { select: { number: true } } },
       orderBy: { createdAt: "desc" },
     }),
     prisma.job.findMany({
@@ -73,10 +75,80 @@ export async function getPortalDashboard(token: string) {
     }),
     prisma.invoice.findMany({
       where: { clientId: client.id, companyId: client.companyId, status: { notIn: ["DRAFT", "VOID"] } },
+      include: { property: true, job: { select: { number: true } } },
       orderBy: { createdAt: "desc" },
     }),
+    prisma.request.findMany({
+      where: { clientId: client.id, companyId: client.companyId },
+      include: { property: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.property.findMany({
+      where: { clientId: client.id, companyId: client.companyId },
+      orderBy: { label: "asc" },
+    }),
+    prisma.visit.findMany({
+      where: {
+        companyId: client.companyId,
+        status: { not: "CANCELED" },
+        OR: [
+          { job: { clientId: client.id, companyId: client.companyId } },
+          { request: { clientId: client.id, companyId: client.companyId } },
+        ],
+      },
+      include: {
+        job: { include: { property: true } },
+        request: { include: { property: true } },
+      },
+      orderBy: { startsAt: "asc" },
+    }),
   ]);
-  return { client, estimates, jobs, invoices };
+  return { client, estimates, jobs, invoices, requests, properties, visits };
+}
+
+export async function submitPortalRequest(
+  token: string,
+  input: { title: string; description: string; propertyId?: string | null; preferredDate?: string | null },
+) {
+  const client = await clientByPortalToken(token);
+  if (!client) throw new AuthError("This client portal link is not active.");
+  await requireActiveCompany(client.companyId);
+  const title = input.title.trim();
+  if (title.length < 2) throw new AuthError("Add a short title for the request.");
+  if (title.length > 160) throw new AuthError("Keep the title under 160 characters.");
+  const description = input.description.trim();
+  if (description.length > 4000) throw new AuthError("Keep the details under 4,000 characters.");
+  const propertyId = input.propertyId || null;
+  if (propertyId) {
+    const property = await prisma.property.findFirst({
+      where: { id: propertyId, clientId: client.id, companyId: client.companyId },
+    });
+    if (!property) throw new AuthError("Choose one of your properties.");
+  }
+  const author = await prisma.user.findFirst({
+    where: { companyId: client.companyId, active: true, role: { in: ["ADMIN", "MANAGER"] } },
+    orderBy: { createdAt: "asc" },
+  });
+  if (!author) throw new AuthError("This company cannot receive requests right now.");
+  const preferredDate =
+    input.preferredDate && /^\d{4}-\d{2}-\d{2}$/.test(input.preferredDate)
+      ? new Date(`${input.preferredDate}T12:00:00.000Z`)
+      : null;
+  return prisma.request.create({
+    data: {
+      companyId: client.companyId,
+      clientId: client.id,
+      propertyId,
+      number: await nextNumber(client.companyId, "request"),
+      title,
+      description: description
+        ? `Submitted from the client portal.\n\n${description}`
+        : "Submitted from the client portal.",
+      preferredDate,
+      status: "NEW",
+      createdById: author.id,
+    },
+  });
 }
 
 export async function getPortalInvoice(token: string, invoiceId: string) {

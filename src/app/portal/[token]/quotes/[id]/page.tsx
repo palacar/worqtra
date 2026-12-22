@@ -19,9 +19,9 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
   const open = status === "SENT" || status === "VIEWED" || status === "CHANGES_REQUESTED";
   const discount = Math.max(0, estimate.subtotalCents - (estimate.totalCents - estimate.taxCents));
   return (
-    <main className="mx-auto min-h-screen max-w-3xl bg-white px-4 py-8">
-      <Link href={`/portal/${token}`} className="text-sm text-copper">
-        Back to your portal
+    <div className="mx-auto max-w-3xl">
+      <Link href={`/portal/${token}/quotes`} className="text-sm text-copper">
+        Back to your quotes
       </Link>
       <p className="mt-3 text-sm text-[#64748b]">{portalQuoteLabel(status)}</p>
       <div className="mt-3">
@@ -83,6 +83,6 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
       <a className="mt-4 inline-block text-sm text-copper" href={`/api/p/estimates/${estimate.publicToken}/pdf`}>
         Download PDF
       </a>
-    </main>
+    </div>
   );
 }
