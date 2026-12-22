@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { dateKeyFromUtcNoon } from "@/lib/dates";
 import { clientOptions } from "@/server/clients";
 import { getEstimate } from "@/server/estimates";
+import { listQuoteTemplates, serializeQuoteTemplate } from "@/server/quote-templates";
 import { requireViewer } from "@/server/viewer";
 
 export const metadata = { title: "Edit estimate" };
@@ -11,14 +12,15 @@ export const metadata = { title: "Edit estimate" };
 export default async function EditEstimatePage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireViewer();
   const { id } = await params;
-  const [estimate, clients] = await Promise.all([getEstimate(viewer, id), clientOptions(viewer)]);
+  const [estimate, clients, templates] = await Promise.all([getEstimate(viewer, id), clientOptions(viewer), listQuoteTemplates(viewer)]);
   if (!estimate) notFound();
   return (
     <div>
-      <PageHeader eyebrow={estimate.number} title="Edit estimate" />
+      <PageHeader eyebrow={estimate.number} title="Edit quote" />
       <DocumentForm
         mode="estimate"
         cancelHref={`/estimates/${estimate.id}`}
+        templates={templates.map(serializeQuoteTemplate)}
         clients={clients.map((client) => ({
           id: client.id,
           name: client.name,
@@ -36,6 +38,7 @@ export default async function EditEstimatePage({ params }: { params: Promise<{ i
           discountType: estimate.discountType,
           discountPercent: Number(estimate.discountPercent),
           discountCents: estimate.discountCents,
+          descriptionOfWork: estimate.descriptionOfWork ?? "",
           notes: estimate.notes,
           terms: estimate.terms,
           internalNote: estimate.internalNote,

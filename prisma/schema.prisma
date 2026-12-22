@@ -159,6 +159,7 @@ model Company {
   properties    Property[]
   requests      Request[]
   estimates     Estimate[]
+  quoteTemplates QuoteTemplate[]
   jobs          Job[]
   visits        Visit[]
   invoices      Invoice[]
@@ -298,6 +299,7 @@ model Estimate {
   discountType    DiscountType   @default(NONE)
   discountPercent Decimal        @default(0) @db.Decimal(6, 3)
   discountCents   Int            @default(0)
+  descriptionOfWork String?
   notes           String         @default("")
   terms           String         @default("")
   internalNote    String         @default("")
@@ -346,6 +348,37 @@ model EstimateLine {
   estimate Estimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
 
   @@index([estimateId])
+}
+
+model QuoteTemplate {
+  id                String   @id @default(cuid())
+  companyId         String
+  name              String
+  title             String
+  descriptionOfWork String   @default("")
+  clientNotes       String   @default("")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  company Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   QuoteTemplateItem[]
+
+  @@index([companyId])
+}
+
+model QuoteTemplateItem {
+  id             String  @id @default(cuid())
+  templateId     String
+  name           String
+  description    String  @default("")
+  quantity       Decimal @db.Decimal(10, 2)
+  unitPriceCents Int
+  taxable        Boolean @default(true)
+  sortOrder      Int
+
+  template QuoteTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([templateId])
 }
 
 model Job {

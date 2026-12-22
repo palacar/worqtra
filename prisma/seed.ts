@@ -57,6 +57,8 @@ async function wipe() {
   await prisma.estimateLine.deleteMany();
   await prisma.job.deleteMany();
   await prisma.estimate.deleteMany();
+  await prisma.quoteTemplateItem.deleteMany();
+  await prisma.quoteTemplate.deleteMany();
   await prisma.request.deleteMany();
   await prisma.property.deleteMany();
   await prisma.client.deleteMany();
@@ -214,6 +216,7 @@ async function seedLine(passwordHash: string) {
     expiry: 24,
     lines: bathLines,
     totals: computeTotals({ lines: bathLines, taxPercent: 8.25, discountType: "NONE" }),
+    descriptionOfWork: "Remove the existing tub surround, keep the tub location, and install tile, fixtures, and clear glass.",
     notes: "Keeps the tub location. Glass is clear, not frosted.",
     terms: company.estimateTerms,
     authorId: maria.id,
@@ -485,6 +488,57 @@ async function seedLine(passwordHash: string) {
       },
     ],
   });
+  await prisma.quoteTemplate.create({
+    data: {
+      companyId: company.id,
+      name: "Water Heater Replacement",
+      title: "Water heater replacement",
+      descriptionOfWork:
+        "Remove the existing tank, install a new 50-gallon gas water heater, replace the supply lines and T&P discharge, and haul away the old unit.",
+      clientNotes: "Price includes permit coordination. Client provides clear access to the mechanical closet.",
+      items: {
+        create: [
+          {
+            name: "Water heater replacement",
+            description: "50-gallon gas unit, installed, including haul-away of the existing tank.",
+            quantity: 1,
+            unitPriceCents: 100000,
+            taxable: true,
+            sortOrder: 0,
+          },
+        ],
+      },
+    },
+  });
+  await prisma.quoteTemplate.create({
+    data: {
+      companyId: company.id,
+      name: "Primary Bath Refresh",
+      title: "Primary bath refresh",
+      descriptionOfWork: "Demo the wet area, install tile and fixtures, and finish with glass and paint touch-up.",
+      clientNotes: "Selections for tile and fixtures are due before demo day.",
+      items: {
+        create: [
+          {
+            name: "Demo existing bath",
+            description: "Protect adjacent rooms, demo finishes, and haul debris.",
+            quantity: 1,
+            unitPriceCents: 220000,
+            taxable: true,
+            sortOrder: 0,
+          },
+          {
+            name: "Tile, installed",
+            description: "Floor and wet-wall tile, thinset, grout, and seal.",
+            quantity: 180,
+            unitPriceCents: 1850,
+            taxable: true,
+            sortOrder: 1,
+          },
+        ],
+      },
+    },
+  });
 }
 
 async function seedHarbor(passwordHash: string) {
@@ -710,6 +764,7 @@ async function estimate(
     expiry: number;
     lines: { description: string; quantity: number; unitPriceCents: number; taxable: boolean }[];
     totals: ReturnType<typeof computeTotals>;
+    descriptionOfWork?: string;
     notes?: string;
     terms: string;
     authorId: string;
@@ -736,6 +791,7 @@ async function estimate(
       taxPercent: 8.25,
       discountType: input.discountType ?? "NONE",
       discountPercent: input.discountPercent ?? 0,
+      descriptionOfWork: input.descriptionOfWork ?? null,
       notes: input.notes ?? "",
       terms: input.terms,
       publicToken: publicToken(),

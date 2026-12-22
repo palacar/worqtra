@@ -34,6 +34,7 @@ import { createTenant, setTenantAccess, setTenantPlan, setTenantSubscription } f
 import { movePipelineCard } from "@/server/pipeline-data";
 import { createVisit, removeFromCalendar, scheduleRequest, setVisitStatus } from "@/server/schedule";
 import { resetEmailTemplate, updateEmailTemplates, updateSettings } from "@/server/settings";
+import { deleteQuoteTemplate, saveEstimateAsTemplate, saveQuoteTemplate } from "@/server/quote-templates";
 import { createMember, updateMember, updateOwnAccount } from "@/server/team";
 import { clockIn, clockOut, deleteTimeEntry, reviewTimeEntry, updateTimeEntry } from "@/server/time";
 import { declinePortalQuote, postPortalQuoteMessage, replyToQuote, signPortalQuote, submitPortalRequest } from "@/server/portal";
@@ -745,6 +746,36 @@ export async function deleteRequestAction(requestId: string) {
     refresh("/requests", "/pipeline");
     redirect("/requests");
   }
+  return result;
+}
+
+export async function saveQuoteTemplateAction(input: unknown, id?: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const template = await saveQuoteTemplate(viewer, input, id);
+    return { id: template.id };
+  });
+  if (result.ok) refresh("/estimates/templates", "/estimates/new");
+  return result;
+}
+
+export async function deleteQuoteTemplateAction(id: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await deleteQuoteTemplate(viewer, id);
+    return {};
+  });
+  if (result.ok) refresh("/estimates/templates", "/estimates/new");
+  return result;
+}
+
+export async function saveEstimateAsTemplateAction(estimateId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const template = await saveEstimateAsTemplate(viewer, estimateId);
+    return { id: template.id };
+  });
+  if (result.ok) refresh("/estimates/templates");
   return result;
 }
 

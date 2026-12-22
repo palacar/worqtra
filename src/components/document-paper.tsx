@@ -29,6 +29,7 @@ export function DocumentPaper({
   totalCents,
   paidCents,
   balanceCents,
+  descriptionOfWork,
   notes,
   terms,
   signature,
@@ -52,6 +53,7 @@ export function DocumentPaper({
   totalCents: number;
   paidCents?: number;
   balanceCents?: number;
+  descriptionOfWork?: string | null;
   notes?: string;
   terms?: string;
   signature?: { name: string | null; signedAt: Date; dataUrl: string | null } | null;
@@ -87,6 +89,12 @@ export function DocumentPaper({
           </div>
         </div>
         <h2 className="font-serif text-xl text-ink">{title}</h2>
+        {descriptionOfWork?.trim() ? (
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Description of Work</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-stone-700">{descriptionOfWork}</p>
+          </div>
+        ) : null}
         <div className="grid gap-6 sm:grid-cols-2">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Bill to</p>
@@ -127,7 +135,7 @@ export function DocumentPaper({
               {lines.map((line) => (
                 <tr key={`${line.description}-${line.unitPriceCents}`} className="border-b border-line/80">
                   <td className="py-2 pr-3">
-                    {line.description}
+                    <span className="whitespace-pre-wrap">{line.description}</span>
                     {!line.taxable ? <span className="ml-2 text-xs text-stone-400">Non-taxable</span> : null}
                   </td>
                   <td className="py-2 text-right tabular-nums">{formatQty(line.quantity)}</td>

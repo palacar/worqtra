@@ -91,6 +91,7 @@ export async function duplicateEstimate(viewer: Viewer, estimateId: string) {
       discountType: estimate.discountType,
       discountPercent: estimate.discountPercent,
       discountCents: estimate.discountCents,
+      descriptionOfWork: estimate.descriptionOfWork,
       notes: estimate.notes,
       terms: estimate.terms,
       internalNote: estimate.internalNote,

@@ -111,6 +111,7 @@ describe("request to quote conversion", () => {
     assert.equal(quote.clientId, clientAId);
     assert.equal(quote.title, "Leaking sill");
     assert.match(quote.notes, /kitchen sill/);
+    assert.match(quote.descriptionOfWork ?? "", /kitchen sill/);
     await assert.rejects(() => ensureEstimateForRequest(tech, request.id), AuthError);
   });
 });

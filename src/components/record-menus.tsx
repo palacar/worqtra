@@ -8,6 +8,7 @@ import {
   Copy,
   Eye,
   FileText,
+  LayoutTemplate,
   Mail,
   PenLine,
   Printer,
@@ -29,6 +30,7 @@ import {
   deleteJobAction,
   deleteRequestAction,
   duplicateEstimateAction,
+  saveEstimateAsTemplateAction,
   duplicateInvoiceAction,
   duplicateJobAction,
   estimateFromRequestAction,
@@ -81,6 +83,7 @@ export function EstimateMoreMenu({
           },
           { label: "Convert to Job", icon: Briefcase, tone: "moss", run: () => jobFromEstimateAction(estimateId), hrefPrefix: "/jobs/" },
           { label: "Create Similar Quote", icon: Copy, run: () => duplicateEstimateAction(estimateId), hrefPrefix: "/estimates/" },
+          { label: "Save as Template", icon: LayoutTemplate, run: () => saveEstimateAsTemplateAction(estimateId), hrefPrefix: "/estimates/templates/" },
           {
             label: "Mark as...",
             icon: CheckCircle2,

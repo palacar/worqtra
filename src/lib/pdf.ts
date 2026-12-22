@@ -11,6 +11,7 @@ export type PdfPayload = {
   number: string;
   status: string;
   title: string;
+  descriptionOfWork?: string;
   billTo: string[];
   site: string[];
   meta: { label: string; value: string }[];
@@ -67,7 +68,15 @@ export function renderPdf(payload: PdfPayload) {
 
     y = Math.max(infoY + 16, y + 78);
     pdf.fillColor("#1c1915").font("Helvetica-Bold").fontSize(13).text(payload.title, left, y, { width });
-    y += 28;
+    y += 22;
+    if (payload.descriptionOfWork?.trim()) {
+      pdf.font("Helvetica-Bold").fontSize(8).fillColor("#78716c").text("DESCRIPTION OF WORK", left, y);
+      y += 12;
+      pdf.font("Helvetica").fontSize(9).fillColor("#1c1915").text(payload.descriptionOfWork.trim(), left, y, { width });
+      y += pdf.heightOfString(payload.descriptionOfWork.trim(), { width }) + 10;
+    } else {
+      y += 6;
+    }
 
     const boxTop = y;
     pdf.font("Helvetica-Bold").fontSize(8).fillColor("#78716c").text("BILL TO", left, boxTop);
@@ -166,10 +175,12 @@ export function renderPdf(payload: PdfPayload) {
       }
     }
 
-    pdf.font("Helvetica").fontSize(8).fillColor("#a8a29e");
-    pdf.text(`Thank you for considering ${payload.companyName}.`, left, 752, { width, align: "center" });
-    pdf.font("Helvetica").fontSize(8).fillColor("#a8a29e");
-    pdf.text("Worqtra", left, 766, { width, align: "center" });
+    if (y < 708) {
+      pdf.font("Helvetica").fontSize(8).fillColor("#a8a29e");
+      pdf.text(`Thank you for considering ${payload.companyName}.`, left, 716, { width, align: "center" });
+      pdf.font("Helvetica").fontSize(8).fillColor("#a8a29e");
+      pdf.text("Worqtra", left, 728, { width, align: "center" });
+    }
     pdf.end();
   });
 }

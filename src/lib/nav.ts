@@ -34,7 +34,7 @@ export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN"): Nav
     { href: "/dashboard", label: "Dashboard", icon: "dashboard", primary: true },
     { href: "/pipeline", label: "Pipeline", icon: "pipeline", primary: true },
     { href: "/schedule", label: "Schedule", icon: "schedule", primary: true },
-    { href: "/estimates", label: "Estimates", icon: "estimates", primary: true },
+    { href: "/estimates", label: "Quotes", icon: "estimates", primary: true },
     { href: "/invoices", label: "Invoices", icon: "invoices" },
     { href: "/clients", label: "Clients", icon: "clients" },
     { href: "/requests", label: "Requests", icon: "requests" },

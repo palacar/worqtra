@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { computeTotals, lineAmountCents, type DiscountType } from "@/lib/billing-math";
 import { formatQty, money } from "@/lib/format";
+import { templateLineDescription } from "@/lib/quote-templates";
 import { saveEstimateAction, saveInvoiceAction } from "@/server/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,17 +19,28 @@ type ClientOption = {
 
 type LineState = { key: string; description: string; quantity: string; unitPrice: string; taxable: boolean };
 
+export type QuoteTemplateOption = {
+  id: string;
+  name: string;
+  title: string;
+  descriptionOfWork: string;
+  clientNotes: string;
+  items: { name: string; description: string; quantity: number; unitPriceCents: number; taxable: boolean }[];
+};
+
 export function DocumentForm({
   mode,
   clients,
   cancelHref,
   defaults,
   initial,
+  templates = [],
 }: {
   mode: "estimate" | "invoice";
   clients: ClientOption[];
   cancelHref: string;
   defaults: { taxPercent: number; terms: string };
+  templates?: QuoteTemplateOption[];
   initial?: {
     id?: string;
     clientId: string;
@@ -40,6 +52,7 @@ export function DocumentForm({
     discountType: DiscountType;
     discountPercent: number;
     discountCents: number;
+    descriptionOfWork?: string;
     notes: string;
     terms: string;
     internalNote: string;
@@ -63,7 +76,9 @@ export function DocumentForm({
       ? (initial.discountCents / 100).toFixed(2)
       : String(initial?.discountPercent ?? ""),
   );
+  const [descriptionOfWork, setDescriptionOfWork] = useState(initial?.descriptionOfWork ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [templateId, setTemplateId] = useState("");
   const [terms, setTerms] = useState(initial?.terms || defaults.terms);
   const [internalNote, setInternalNote] = useState(initial?.internalNote ?? "");
   const [lines, setLines] = useState<LineState[]>(
@@ -105,6 +120,31 @@ export function DocumentForm({
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
   }
 
+  function importTemplate(id: string) {
+    const template = templates.find((item) => item.id === id);
+    if (!template) return;
+    if (title.trim() && title.trim() !== template.title) {
+      const replace = window.confirm(`Replace the current title with "${template.title}"? Client and property stay as they are.`);
+      if (!replace) {
+        setTemplateId("");
+        return;
+      }
+    }
+    setTitle(template.title);
+    setDescriptionOfWork(template.descriptionOfWork);
+    setNotes(template.clientNotes);
+    setLines(
+      template.items.map((item, index) => ({
+        key: `template-${id}-${index}`,
+        description: templateLineDescription(item.name, item.description),
+        quantity: String(item.quantity),
+        unitPrice: (item.unitPriceCents / 100).toFixed(2),
+        taxable: item.taxable,
+      })),
+    );
+    setTemplateId(id);
+  }
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setPending(true);
@@ -118,6 +158,7 @@ export function DocumentForm({
       discountType,
       discountPercent: discountType === "PERCENT" ? Number(discountValue) || 0 : 0,
       discountCents: discountType === "FIXED" ? Math.round((Number(discountValue) || 0) * 100) : 0,
+      descriptionOfWork,
       notes,
       terms,
       internalNote,
@@ -195,6 +236,25 @@ export function DocumentForm({
             <Label htmlFor="title">Title</Label>
             <Input id="title" value={title} onChange={(event) => setTitle(event.target.value)} required />
           </div>
+          {mode === "estimate" ? (
+            <div className="sm:col-span-2">
+              <Label htmlFor="import-template">Import Template</Label>
+              <select
+                id="import-template"
+                className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm"
+                value={templateId}
+                onChange={(event) => importTemplate(event.target.value)}
+              >
+                <option value="">{templates.length ? "Choose a saved template" : "No templates yet"}</option>
+                {templates.map((template) => (
+                  <option key={template.id} value={template.id}>
+                    {template.name}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-stone-500">Importing keeps the selected client and property.</p>
+            </div>
+          ) : null}
           <div>
             <Label htmlFor="issue">Issue date</Label>
             <Input id="issue" type="date" value={issueDate} onChange={(event) => setIssueDate(event.target.value)} required />
@@ -294,6 +354,17 @@ export function DocumentForm({
             </div>
           ) : null}
         </div>
+        {mode === "estimate" ? (
+          <div>
+            <Label htmlFor="descriptionOfWork">Description of Work</Label>
+            <Textarea
+              id="descriptionOfWork"
+              value={descriptionOfWork}
+              onChange={(event) => setDescriptionOfWork(event.target.value)}
+              placeholder="What the crew will do, materials, and anything the client should expect."
+            />
+          </div>
+        ) : null}
         <div>
           <Label htmlFor="notes">Notes for the client</Label>
           <Textarea id="notes" value={notes} onChange={(event) => setNotes(event.target.value)} />

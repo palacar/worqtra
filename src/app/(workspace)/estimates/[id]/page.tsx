@@ -66,6 +66,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
         number={estimate.number}
         status={status}
         title={estimate.title}
+        descriptionOfWork={estimate.descriptionOfWork}
         billTo={clientLines(estimate.client)}
         site={propertyLines(estimate.property)}
         meta={[

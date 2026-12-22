@@ -4,6 +4,7 @@ import { addDateKey, todayKey } from "@/lib/dates";
 import { oneParam } from "@/lib/format";
 import { prisma } from "@/lib/db";
 import { clientOptions } from "@/server/clients";
+import { listQuoteTemplates, serializeQuoteTemplate } from "@/server/quote-templates";
 import { requireViewer } from "@/server/viewer";
 
 export const metadata = { title: "New estimate" };
@@ -16,6 +17,7 @@ export default async function NewEstimatePage({
   const viewer = await requireViewer();
   const params = await searchParams;
   const clients = await clientOptions(viewer);
+  const templates = await listQuoteTemplates(viewer);
   const company = await prisma.company.findUnique({ where: { id: viewer.companyId! } });
   const requestId = oneParam(params.request);
   const request = requestId
@@ -24,10 +26,11 @@ export default async function NewEstimatePage({
   const today = todayKey();
   return (
     <div>
-      <PageHeader eyebrow="Estimates" title="New estimate" description="Line items, tax, and discount are saved with the draft. Send it when the numbers are ready." />
+      <PageHeader eyebrow="Quotes" title="New quote" description="Import a template or start from scratch. Client and property stay put when a template is imported." />
       <DocumentForm
         mode="estimate"
         cancelHref="/estimates"
+        templates={templates.map(serializeQuoteTemplate)}
         clients={clients.map((client) => ({
           id: client.id,
           name: client.name,
@@ -49,6 +52,7 @@ export default async function NewEstimatePage({
           discountType: "NONE",
           discountPercent: 0,
           discountCents: 0,
+          descriptionOfWork: request?.description ?? "",
           notes: request?.description ?? "",
           terms: company?.estimateTerms ?? "",
           internalNote: "",

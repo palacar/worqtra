@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const lineSchema = z.object({
-  description: z.string().trim().min(1, "Each line needs a description.").max(300),
+  description: z.string().trim().min(1, "Each line needs a description.").max(1000),
   quantity: z.number().positive("Quantity must be greater than zero.").max(100000),
   unitPriceCents: z.number().int().min(0).max(100_000_000),
   taxable: z.boolean(),
@@ -30,6 +30,7 @@ const baseDocument = {
 
 export const estimateInputSchema = z.object({
   ...baseDocument,
+  descriptionOfWork: z.string().max(4000).optional().default(""),
   expiryDate: dateKey.nullable().optional().transform((value) => value || null),
   requestId: z
     .string()

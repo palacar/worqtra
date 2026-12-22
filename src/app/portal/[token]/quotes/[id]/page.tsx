@@ -34,6 +34,7 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
           number={estimate.number}
           status={status}
           title={estimate.title}
+          descriptionOfWork={estimate.descriptionOfWork}
           billTo={clientLines(estimate.client)}
           site={propertyLines(estimate.property)}
           meta={[

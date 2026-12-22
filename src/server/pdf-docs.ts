@@ -25,6 +25,7 @@ function basePayload(input: {
   number: string;
   status: string;
   title: string;
+  descriptionOfWork?: string;
   billTo: string[];
   site: string[];
   meta: { label: string; value: string }[];
@@ -42,6 +43,7 @@ function basePayload(input: {
     number: input.number,
     status: statusLabel(input.status),
     title: input.title,
+    descriptionOfWork: input.descriptionOfWork,
     billTo: input.billTo,
     site: input.site,
     meta: input.meta,
@@ -87,6 +89,7 @@ function estimatePayload(estimate: EstimateDoc) {
     number: estimate.number,
     status,
     title: estimate.title,
+    descriptionOfWork: estimate.descriptionOfWork ?? "",
     billTo: clientLines(estimate.client),
     site: propertyLines(estimate.property),
     meta: [
