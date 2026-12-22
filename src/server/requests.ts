@@ -29,9 +29,22 @@ export async function listRequests(viewer: Viewer) {
   });
 }
 
+export async function technicianSeesRequest(companyId: string, requestId: string, userId: string) {
+  const visit = await prisma.visit.findFirst({
+    where: { companyId, requestId, technicianId: userId, status: { not: "CANCELED" } },
+    select: { id: true },
+  });
+  return Boolean(visit);
+}
+
 export async function getRequest(viewer: Viewer, id: string) {
   const companyId = assertCompany(viewer);
-  assertCan(viewer, "pipeline.view");
+  if (viewer.role === "TECHNICIAN") {
+    const allowed = await technicianSeesRequest(companyId, id, viewer.userId);
+    if (!allowed) return null;
+  } else {
+    assertCan(viewer, "pipeline.view");
+  }
   return prisma.request.findFirst({
     where: { id, companyId },
     include: { client: true, property: true, estimates: { orderBy: { createdAt: "desc" } }, jobs: true },

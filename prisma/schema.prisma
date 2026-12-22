@@ -111,6 +111,13 @@ enum EmailStatus {
   FAILED
 }
 
+enum FieldPhotoCategory {
+  CHECK_IN
+  PROGRESS
+  CHECK_OUT
+  OTHER
+}
+
 model Company {
   id                   String             @id @default(cuid())
   name                 String
@@ -154,6 +161,9 @@ model Company {
   expenses      Expense[]
   messages      Message[]
   billingEvents BillingEvent[]
+  fieldCheckIns FieldCheckIn[]
+  fieldNotes    FieldNote[]
+  fieldPhotos   FieldPhoto[]
 }
 
 model User {
@@ -182,6 +192,9 @@ model User {
   invoicesCreated   Invoice[]   @relation("InvoiceAuthor")
   paymentsRecorded  Payment[]
   requestsCreated   Request[]   @relation("RequestAuthor")
+  fieldCheckIns     FieldCheckIn[]
+  fieldNotes        FieldNote[]
+  fieldPhotos       FieldPhoto[]
 
   @@index([companyId])
 }
@@ -251,6 +264,9 @@ model Request {
   estimates Estimate[]
   jobs      Job[]
   visits    Visit[]
+  fieldCheckIns FieldCheckIn[]
+  fieldNotes    FieldNote[]
+  fieldPhotos   FieldPhoto[]
 
   @@unique([companyId, number])
   @@index([companyId, status])
@@ -344,6 +360,9 @@ model Job {
   invoices           Invoice[]
   timeEntries        TimeEntry[]
   expenses           Expense[]
+  fieldCheckIns      FieldCheckIn[]
+  fieldNotes         FieldNote[]
+  fieldPhotos        FieldPhoto[]
 
   @@unique([companyId, number])
   @@index([companyId, status])
@@ -372,6 +391,72 @@ model Visit {
   @@index([technicianId, startsAt])
   @@index([jobId])
   @@index([requestId])
+}
+
+model FieldCheckIn {
+  id           String    @id @default(cuid())
+  companyId    String
+  jobId        String?
+  requestId    String?
+  userId       String
+  checkInAt    DateTime  @default(now())
+  checkOutAt   DateTime?
+  checkInNote  String    @default("")
+  checkOutNote String    @default("")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  company Company  @relation(fields: [companyId], references: [id])
+  job     Job?     @relation(fields: [jobId], references: [id])
+  request Request? @relation(fields: [requestId], references: [id])
+  user    User     @relation(fields: [userId], references: [id])
+  photos  FieldPhoto[]
+
+  @@index([companyId, jobId])
+  @@index([companyId, requestId])
+  @@index([userId, checkOutAt])
+}
+
+model FieldNote {
+  id        String   @id @default(cuid())
+  companyId String
+  jobId     String?
+  requestId String?
+  userId    String
+  body      String
+  createdAt DateTime @default(now())
+
+  company Company  @relation(fields: [companyId], references: [id])
+  job     Job?     @relation(fields: [jobId], references: [id])
+  request Request? @relation(fields: [requestId], references: [id])
+  user    User     @relation(fields: [userId], references: [id])
+
+  @@index([companyId, jobId])
+  @@index([companyId, requestId])
+}
+
+model FieldPhoto {
+  id           String             @id @default(cuid())
+  companyId    String
+  jobId        String?
+  requestId    String?
+  checkInId    String?
+  uploadedById String
+  category     FieldPhotoCategory @default(OTHER)
+  caption      String             @default("")
+  storageKey   String
+  mimeType     String
+  originalName String             @default("")
+  createdAt    DateTime           @default(now())
+
+  company    Company       @relation(fields: [companyId], references: [id])
+  job        Job?          @relation(fields: [jobId], references: [id])
+  request    Request?      @relation(fields: [requestId], references: [id])
+  checkIn    FieldCheckIn? @relation(fields: [checkInId], references: [id])
+  uploadedBy User          @relation(fields: [uploadedById], references: [id])
+
+  @@index([companyId, jobId])
+  @@index([companyId, requestId])
 }
 
 model Invoice {

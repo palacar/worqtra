@@ -72,7 +72,8 @@ export function permissionForPath(pathname: string): Permission | null {
   if (pathname.startsWith("/clients")) return "clients.manage";
   if (pathname.startsWith("/estimates")) return "estimates.view";
   if (pathname.startsWith("/invoices")) return "invoices.view";
-  if (pathname.startsWith("/requests")) return "pipeline.view";
+  if (pathname === "/requests" || pathname.startsWith("/requests/new")) return "pipeline.view";
+  if (pathname.startsWith("/requests/")) return null;
   if (pathname.startsWith("/jobs")) return "jobs.view";
   if (pathname.startsWith("/schedule")) return "schedule.view";
   if (pathname.startsWith("/timesheets")) return "time.view";

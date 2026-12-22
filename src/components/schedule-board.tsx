@@ -225,6 +225,9 @@ export function ScheduleBoard({
               <Link href={menu.item.href} className="block rounded-lg px-3 py-2 text-sm hover:bg-sand">
                 Open {menu.item.kind}
               </Link>
+              <Link href={`${menu.item.href}#check-in`} className="block rounded-lg px-3 py-2 text-sm hover:bg-sand">
+                Check in
+              </Link>
               {canManage ? (
                 <button
                   type="button"

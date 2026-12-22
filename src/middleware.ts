@@ -22,7 +22,8 @@ export async function middleware(request: NextRequest) {
 
   const role = session?.role;
   const blockedForTech = ["/pipeline", "/clients", "/estimates", "/invoices", "/requests", "/bookkeeping", "/reports", "/team", "/settings"];
-  if (role === "TECHNICIAN" && blockedForTech.some((prefix) => pathname.startsWith(prefix))) {
+  const technicianRequestDetail = /^\/requests\/(?!new$)[^/]+$/.test(pathname);
+  if (role === "TECHNICIAN" && !technicianRequestDetail && blockedForTech.some((prefix) => pathname.startsWith(prefix))) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
   if (role === "MANAGER" && (pathname.startsWith("/team") || pathname.startsWith("/settings"))) {

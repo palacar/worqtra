@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ClockPanel } from "@/components/clock-panel";
+import { FieldPanel } from "@/components/field-panel";
 import { JobStatusForm } from "@/components/editors";
 import { RunButton } from "@/components/run-button";
 import { StatusBadge } from "@/components/status-badge";
@@ -9,6 +10,7 @@ import { hoursBetween } from "@/lib/format";
 import { formatWhen } from "@/lib/dates";
 import { can } from "@/lib/permissions";
 import { invoiceFromJobAction } from "@/server/actions";
+import { fieldPanelProps } from "@/server/field-view";
 import { jobFinancials, getJob } from "@/server/jobs";
 import { listCrew } from "@/server/schedule";
 import { openTimeEntry } from "@/server/time";
@@ -26,6 +28,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const open = viewer.role === "TECHNICIAN" ? await openTimeEntry(viewer) : null;
   const address = job.property ? formatAddress(job.property) : "";
   const showMoney = can(viewer.role, "invoices.view");
+  const field = await fieldPanelProps(viewer, { jobId: job.id });
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-4">
@@ -59,6 +62,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             {job.visits.length === 0 ? <li className="text-stone-500">Nothing scheduled. Add a visit from the schedule.</li> : null}
           </ul>
         </section>
+        <FieldPanel jobId={job.id} {...field} />
         {showMoney && financials ? (
           <section className="rounded-2xl border border-line bg-paper p-4">
             <h2 className="font-serif text-2xl">Profit on this job</h2>

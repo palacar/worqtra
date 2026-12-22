@@ -19,7 +19,7 @@ function publicHosts() {
 const hosts = publicHosts();
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["pdfkit", "bcryptjs"],
+  serverExternalPackages: ["pdfkit", "bcryptjs", "fflate"],
   experimental: {
     serverActions: {
       bodySizeLimit: "8mb",

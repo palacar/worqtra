@@ -45,6 +45,9 @@ function at(offset: number, time: string) {
 
 async function wipe() {
   await prisma.payment.deleteMany();
+  await prisma.fieldPhoto.deleteMany();
+  await prisma.fieldNote.deleteMany();
+  await prisma.fieldCheckIn.deleteMany();
   await prisma.message.deleteMany();
   await prisma.timeEntry.deleteMany();
   await prisma.expense.deleteMany();
