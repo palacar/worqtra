@@ -79,6 +79,35 @@ export async function getPortalDashboard(token: string) {
   return { client, estimates, jobs, invoices };
 }
 
+export async function getPortalInvoice(token: string, invoiceId: string) {
+  const client = await clientByPortalToken(token);
+  if (!client) return null;
+  const invoice = await prisma.invoice.findFirst({
+    where: {
+      id: invoiceId,
+      clientId: client.id,
+      companyId: client.companyId,
+      status: { notIn: ["DRAFT", "VOID"] },
+    },
+    include: {
+      lines: { orderBy: { sortOrder: "asc" } },
+      property: true,
+      company: true,
+      client: true,
+    },
+  });
+  if (!invoice) return null;
+  const viewedAt = new Date();
+  await prisma.invoice.update({
+    where: { id: invoice.id },
+    data: {
+      portalViewedAt: viewedAt,
+      ...(invoice.status === "SENT" ? { status: "VIEWED", viewedAt: invoice.viewedAt ?? viewedAt } : {}),
+    },
+  });
+  return { ...invoice, portalViewedAt: viewedAt };
+}
+
 export async function getPortalQuote(token: string, estimateId: string) {
   try {
     const { estimate } = await requirePortalQuote(token, estimateId);
@@ -86,13 +115,18 @@ export async function getPortalQuote(token: string, estimateId: string) {
       where: { estimateId: estimate.id, clientId: estimate.clientId, authorRole: "OFFICE", clientReadAt: null },
       data: { clientReadAt: new Date() },
     });
+    const viewedAt = new Date();
+    await prisma.estimate.update({
+      where: { id: estimate.id },
+      data: {
+        portalViewedAt: viewedAt,
+        ...(estimate.status === "SENT" ? { status: "VIEWED", viewedAt: estimate.viewedAt ?? viewedAt } : {}),
+      },
+    });
+    estimate.portalViewedAt = viewedAt;
     if (estimate.status === "SENT") {
-      await prisma.estimate.update({
-        where: { id: estimate.id },
-        data: { status: "VIEWED", viewedAt: estimate.viewedAt ?? new Date() },
-      });
       estimate.status = "VIEWED";
-      estimate.viewedAt = estimate.viewedAt ?? new Date();
+      estimate.viewedAt = estimate.viewedAt ?? viewedAt;
     }
     return estimate;
   } catch (error) {

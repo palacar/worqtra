@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { ClockPanel } from "@/components/clock-panel";
 import { FieldPanel } from "@/components/field-panel";
 import { JobStatusForm } from "@/components/editors";
+import { JobMoreMenu } from "@/components/record-menus";
+import { SignedApproval } from "@/components/signed-approval";
 import { RunButton } from "@/components/run-button";
 import { StatusBadge } from "@/components/status-badge";
 import { formatAddress, formatHours, formatPercent, laborCents, mapsHref, money } from "@/lib/format";
@@ -32,13 +34,16 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-4">
-        <div>
+        <div className="flex items-start justify-between gap-3">
+          <div>
           <p className="text-xs uppercase tracking-[0.16em] text-copper">{job.number}</p>
           <h1 className="font-serif text-4xl">{job.title}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge status={job.status} />
             <span className="text-sm text-stone-600">{job.client.name}</span>
           </div>
+          </div>
+          {can(viewer.role, "jobs.write") ? <JobMoreMenu jobId={job.id} /> : null}
         </div>
         {address ? (
           <a className="block text-sm text-copper" href={mapsHref(address)}>
@@ -78,6 +83,9 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           </ul>
         </section>
         <FieldPanel jobId={job.id} {...field} />
+        {viewer.role !== "TECHNICIAN" ? (
+          <SignedApproval name={job.signedByName} signedAt={job.signedAt} signatureData={job.signatureData} />
+        ) : null}
         {showMoney && financials ? (
           <section className="rounded-2xl border border-line bg-paper p-4">
             <h2 className="font-serif text-2xl">Profit on this job</h2>

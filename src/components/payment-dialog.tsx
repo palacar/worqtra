@@ -10,7 +10,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function PaymentDialog({ invoiceId, balanceCents, today }: { invoiceId: string; balanceCents: number; today: string }) {
+export function PaymentDialog({
+  invoiceId,
+  balanceCents,
+  today,
+  label = "Record payment",
+}: {
+  invoiceId: string;
+  balanceCents: number;
+  today: string;
+  label?: string;
+}) {
   const router = useRouter();
   const [amount, setAmount] = useState((balanceCents / 100).toFixed(2));
   const [method, setMethod] = useState<PayMethod>("CHECK");
@@ -40,7 +50,7 @@ export function PaymentDialog({ invoiceId, balanceCents, today }: { invoiceId: s
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button>Record payment</Button>
+        <Button>{label}</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

@@ -37,6 +37,21 @@ import { updateSettings } from "@/server/settings";
 import { createMember, updateMember, updateOwnAccount } from "@/server/team";
 import { clockIn, clockOut, deleteTimeEntry, reviewTimeEntry, updateTimeEntry } from "@/server/time";
 import { declinePortalQuote, postPortalQuoteMessage, replyToQuote, signPortalQuote } from "@/server/portal";
+import {
+  archiveRequest,
+  closeInvoice,
+  collectEstimateSignature,
+  collectJobSignature,
+  createJobFromRequest,
+  deleteEstimate,
+  deleteInvoice,
+  deleteJob,
+  deleteRequest,
+  duplicateEstimate,
+  duplicateInvoice,
+  duplicateJob,
+  markEstimateAwaiting,
+} from "@/server/record-actions";
 import { appBaseUrl } from "@/server/url";
 import { requireViewer } from "@/server/viewer";
 
@@ -646,4 +661,147 @@ export async function publicPayAction(token: string, amountCents: number, payerN
 export async function rememberCheckoutAction(token: string, sessionId: string) {
   await confirmCheckout(token, sessionId);
   refresh(`/p/i/${token}`);
+}
+
+export async function jobFromRequestAction(requestId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const job = await createJobFromRequest(viewer, requestId);
+    return { id: job.id };
+  });
+  if (result.ok) refresh(`/requests/${requestId}`, "/jobs", "/pipeline");
+  return result;
+}
+
+export async function archiveRequestAction(requestId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await archiveRequest(viewer, requestId);
+    return {};
+  });
+  if (result.ok) refresh(`/requests/${requestId}`, "/requests", "/pipeline");
+  return result;
+}
+
+export async function deleteRequestAction(requestId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await deleteRequest(viewer, requestId);
+    return {};
+  });
+  if (result.ok) {
+    refresh("/requests", "/pipeline");
+    redirect("/requests");
+  }
+  return result;
+}
+
+export async function duplicateEstimateAction(estimateId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const estimate = await duplicateEstimate(viewer, estimateId);
+    return { id: estimate.id };
+  });
+  if (result.ok) refresh("/estimates", "/pipeline");
+  return result;
+}
+
+export async function markEstimateAwaitingAction(estimateId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await markEstimateAwaiting(viewer, estimateId);
+    return {};
+  });
+  if (result.ok) refresh(`/estimates/${estimateId}`, "/estimates", "/pipeline");
+  return result;
+}
+
+export async function collectEstimateSignatureAction(estimateId: string, name: string, signatureData: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await collectEstimateSignature(viewer, estimateId, { name, signatureData });
+    return {};
+  });
+  if (result.ok) refresh(`/estimates/${estimateId}`, "/estimates", "/pipeline");
+  return result;
+}
+
+export async function deleteEstimateAction(estimateId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await deleteEstimate(viewer, estimateId);
+    return {};
+  });
+  if (result.ok) {
+    refresh("/estimates", "/pipeline");
+    redirect("/estimates");
+  }
+  return result;
+}
+
+export async function duplicateJobAction(jobId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const job = await duplicateJob(viewer, jobId);
+    return { id: job.id };
+  });
+  if (result.ok) refresh("/jobs", "/pipeline");
+  return result;
+}
+
+export async function collectJobSignatureAction(jobId: string, name: string, signatureData: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await collectJobSignature(viewer, jobId, { name, signatureData });
+    return {};
+  });
+  if (result.ok) refresh(`/jobs/${jobId}`);
+  return result;
+}
+
+export async function deleteJobAction(jobId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await deleteJob(viewer, jobId);
+    return {};
+  });
+  if (result.ok) {
+    refresh("/jobs", "/pipeline", "/schedule");
+    redirect("/jobs");
+  }
+  return result;
+}
+
+export async function duplicateInvoiceAction(invoiceId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const invoice = await duplicateInvoice(viewer, invoiceId);
+    if (!invoice) throw new Error("Missing invoice");
+    return { id: invoice.id };
+  });
+  if (result.ok) refresh("/invoices", "/pipeline");
+  return result;
+}
+
+export async function closeInvoiceAction(invoiceId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await closeInvoice(viewer, invoiceId);
+    return {};
+  });
+  if (result.ok) refresh(`/invoices/${invoiceId}`, "/invoices", "/bookkeeping", "/pipeline");
+  return result;
+}
+
+export async function deleteInvoiceAction(invoiceId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await deleteInvoice(viewer, invoiceId);
+    return {};
+  });
+  if (result.ok) {
+    refresh("/invoices", "/pipeline", "/bookkeeping");
+    redirect("/invoices");
+  }
+  return result;
 }

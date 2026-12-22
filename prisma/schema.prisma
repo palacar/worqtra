@@ -301,6 +301,7 @@ model Estimate {
   totalCents      Int
   sentAt          DateTime?
   viewedAt        DateTime?
+  portalViewedAt  DateTime?
   approvedAt      DateTime?
   declinedAt      DateTime?
   decisionName    String?
@@ -354,6 +355,9 @@ model Job {
   status               JobStatus @default(UNSCHEDULED)
   assignedTechnicianId String?
   internalNote         String    @default("")
+  signedByName         String?
+  signedAt             DateTime?
+  signatureData        String?
   createdById          String
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
@@ -496,6 +500,7 @@ model Invoice {
   balanceCents    Int
   sentAt          DateTime?
   viewedAt        DateTime?
+  portalViewedAt  DateTime?
   createdById     String
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt

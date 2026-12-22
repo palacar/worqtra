@@ -2,9 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RequestForm } from "@/components/editors";
 import { FieldPanel } from "@/components/field-panel";
-import { RunButton } from "@/components/run-button";
+import { RequestMoreMenu } from "@/components/record-menus";
 import { dateKeyFromUtcNoon, formatWhen } from "@/lib/dates";
-import { estimateFromRequestAction } from "@/server/actions";
 import { clientOptions } from "@/server/clients";
 import { fieldPanelProps } from "@/server/field-view";
 import { getRequest } from "@/server/requests";
@@ -22,23 +21,32 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="space-y-4">
-        <div>
+        <div className="flex items-start justify-between gap-3">
+          <div>
           <p className="text-xs uppercase tracking-[0.16em] text-copper">{request.number}</p>
           <h1 className="font-serif text-4xl">{request.title}</h1>
           <p className="mt-2 text-sm text-stone-600">
             {request.client.name} · opened {formatWhen(request.createdAt)}
           </p>
           {request.description ? <p className="mt-4 whitespace-pre-wrap text-sm">{request.description}</p> : null}
+          </div>
+          {office ? <RequestMoreMenu requestId={request.id} /> : null}
         </div>
         {office ? (
           <div>
-            <RunButton label="Convert to Quote" run={estimateFromRequestAction.bind(null, request.id)} hrefPrefix="/estimates/" />
-            {request.status === "CONVERTED" ? <p className="mt-2 text-sm text-stone-600">This request was converted to a quote and is still on file.</p> : null}
+            {request.status === "CONVERTED" ? <p className="text-sm text-stone-600">This request was converted and is still on file.</p> : null}
             <ul className="mt-4 space-y-1 text-sm">
               {request.estimates.map((estimate) => (
                 <li key={estimate.id}>
                   <Link className="text-copper" href={`/estimates/${estimate.id}`}>
                     {estimate.number} · {estimate.status}
+                  </Link>
+                </li>
+              ))}
+              {request.jobs.map((job) => (
+                <li key={job.id}>
+                  <Link className="text-copper" href={`/jobs/${job.id}`}>
+                    {job.number} · {job.status}
                   </Link>
                 </li>
               ))}

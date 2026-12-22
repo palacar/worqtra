@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { CopyLink } from "@/components/copy-link";
 import { DocumentPaper } from "@/components/document-paper";
 import { PaymentDialog } from "@/components/payment-dialog";
+import { InvoiceMoreMenu } from "@/components/record-menus";
 import { RunButton } from "@/components/run-button";
 import { SendDialog } from "@/components/send-dialog";
 import { invoiceDisplayStatus } from "@/lib/billing-math";
@@ -13,6 +14,7 @@ import { clientLines, companyLines, propertyLines } from "@/lib/present";
 import { readUploadDataUrl } from "@/lib/storage";
 import { voidInvoiceAction } from "@/server/actions";
 import { listMessages } from "@/server/estimates";
+import { ensureClientPortalToken } from "@/server/clients";
 import { getInvoice } from "@/server/invoices";
 import { appBaseUrl } from "@/server/url";
 import { requireViewer } from "@/server/viewer";
@@ -27,8 +29,17 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const messages = await listMessages(invoice.companyId, invoice.id);
   const status = invoiceDisplayStatus(invoice);
   const link = `${await appBaseUrl()}/p/i/${invoice.publicToken}`;
+  const client = await ensureClientPortalToken(invoice.clientId, invoice.companyId);
+  const portalInvoice = client ? `${await appBaseUrl()}/portal/${client.portalToken}/invoices/${invoice.id}` : link;
   const editable = invoice.status !== "VOID" && invoice.status !== "PAID" && invoice.amountPaidCents === 0;
   return (
+    <div>
+      <div className="mb-4 flex items-center justify-end gap-2">
+        {invoice.status !== "VOID" && invoice.balanceCents > 0 ? (
+          <PaymentDialog invoiceId={invoice.id} balanceCents={invoice.balanceCents} today={todayKey()} label="Collect Payment" />
+        ) : null}
+        <InvoiceMoreMenu invoiceId={invoice.id} portalHref={portalInvoice} />
+      </div>
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <DocumentPaper
         brandColor={invoice.company.brandColor}
@@ -77,13 +88,14 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             {invoice.status !== "VOID" ? <SendDialog kind="invoice" id={invoice.id} defaultTo={invoice.client.email} label="Email invoice" /> : null}
             {invoice.status !== "DRAFT" && invoice.status !== "VOID" ? <CopyLink url={link} /> : null}
             {invoice.status !== "VOID" && invoice.balanceCents > 0 ? (
-              <PaymentDialog invoiceId={invoice.id} balanceCents={invoice.balanceCents} today={todayKey()} />
+              <PaymentDialog invoiceId={invoice.id} balanceCents={invoice.balanceCents} today={todayKey()} label="Collect Payment" />
             ) : null}
             {invoice.amountPaidCents === 0 && invoice.status !== "VOID" ? (
               <RunButton label="Void invoice" variant="destructive" confirm="Void this invoice?" run={voidInvoiceAction.bind(null, invoice.id)} />
             ) : null}
           </div>
           {invoice.viewedAt ? <p className="mt-3 text-sm text-stone-600">Client viewed {formatWhen(invoice.viewedAt, true)}</p> : null}
+          {invoice.portalViewedAt ? <p className="mt-2 text-sm text-stone-600">Viewed in Client Portal {formatWhen(invoice.portalViewedAt, true)}</p> : null}
         </div>
         <div className="rounded-2xl border border-line bg-paper p-4">
           <h2 className="font-serif text-xl">Payments</h2>
@@ -122,6 +134,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           </ul>
         </div>
       </aside>
+    </div>
     </div>
   );
 }

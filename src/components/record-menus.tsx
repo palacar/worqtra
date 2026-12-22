@@ -1,0 +1,123 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Archive,
+  Briefcase,
+  CheckCircle2,
+  Copy,
+  Eye,
+  FileText,
+  PenLine,
+  Printer,
+  Receipt,
+  Trash2,
+} from "lucide-react";
+import { CollectSignature } from "@/components/collect-signature";
+import { MoreMenu } from "@/components/more-menu";
+import {
+  archiveRequestAction,
+  closeInvoiceAction,
+  collectEstimateSignatureAction,
+  collectJobSignatureAction,
+  completeJobAction,
+  decideEstimateAction,
+  deleteEstimateAction,
+  deleteInvoiceAction,
+  deleteJobAction,
+  deleteRequestAction,
+  duplicateEstimateAction,
+  duplicateInvoiceAction,
+  duplicateJobAction,
+  estimateFromRequestAction,
+  invoiceFromJobAction,
+  jobFromEstimateAction,
+  jobFromRequestAction,
+  markEstimateAwaitingAction,
+  voidInvoiceAction,
+} from "@/server/actions";
+
+export function RequestMoreMenu({ requestId }: { requestId: string }) {
+  return (
+    <MoreMenu
+      items={[
+        { label: "Convert to Quote", icon: FileText, tone: "copper", run: () => estimateFromRequestAction(requestId), hrefPrefix: "/estimates/" },
+        { label: "Convert to Job", icon: Briefcase, tone: "moss", run: () => jobFromRequestAction(requestId), hrefPrefix: "/jobs/" },
+        { label: "Archive", icon: Archive, dividerBefore: true, run: () => archiveRequestAction(requestId) },
+        { label: "Print", icon: Printer, href: `/requests/${requestId}/print`, external: true },
+        { label: "Delete", icon: Trash2, tone: "danger", dividerBefore: true, confirm: "Delete this request? Linked quotes and jobs stay on file.", run: () => deleteRequestAction(requestId), hrefPrefix: "/requests" },
+      ]}
+    />
+  );
+}
+
+export function EstimateMoreMenu({ estimateId, portalHref }: { estimateId: string; portalHref: string }) {
+  const [signing, setSigning] = useState(false);
+  return (
+    <>
+      <MoreMenu
+        items={[
+          { label: "Convert to Job", icon: Briefcase, tone: "moss", run: () => jobFromEstimateAction(estimateId), hrefPrefix: "/jobs/" },
+          { label: "Create Similar Quote", icon: Copy, run: () => duplicateEstimateAction(estimateId), hrefPrefix: "/estimates/" },
+          {
+            label: "Mark as...",
+            icon: CheckCircle2,
+            children: [
+              { label: "Awaiting Response", onSelect: () => markEstimateAwaitingAction(estimateId) },
+              { label: "Approved", onSelect: () => decideEstimateAction(estimateId, "APPROVED", "") },
+            ],
+          },
+          { label: "Preview as Client", icon: Eye, href: portalHref, external: true, dividerBefore: true },
+          { label: "Collect Signature", icon: PenLine, tone: "copper", run: async () => { setSigning(true); return { ok: true as const }; } },
+          { label: "Print or Save PDF", icon: Printer, href: `/api/estimates/${estimateId}/pdf`, external: true },
+          { label: "Delete", icon: Trash2, tone: "danger", dividerBefore: true, confirm: "Delete this quote?", run: () => deleteEstimateAction(estimateId), hrefPrefix: "/estimates" },
+        ]}
+      />
+      <CollectSignature
+        open={signing}
+        onOpenChange={setSigning}
+        title="Collect signature"
+        save={(name, signatureData) => collectEstimateSignatureAction(estimateId, name, signatureData)}
+      />
+    </>
+  );
+}
+
+export function JobMoreMenu({ jobId }: { jobId: string }) {
+  const [signing, setSigning] = useState(false);
+  return (
+    <>
+      <MoreMenu
+        items={[
+          { label: "Close Job", icon: CheckCircle2, tone: "moss", run: () => completeJobAction(jobId) },
+          { label: "Create Similar Job", icon: Copy, run: () => duplicateJobAction(jobId), hrefPrefix: "/jobs/" },
+          { label: "Create Invoice", icon: Receipt, tone: "copper", run: () => invoiceFromJobAction(jobId), hrefPrefix: "/invoices/" },
+          { label: "Collect Signature", icon: PenLine, dividerBefore: true, run: async () => { setSigning(true); return { ok: true as const }; } },
+          { label: "Print or Save PDF", icon: Printer, href: `/jobs/${jobId}/print`, external: true },
+          { label: "Delete", icon: Trash2, tone: "danger", dividerBefore: true, confirm: "Delete this job?", run: () => deleteJobAction(jobId), hrefPrefix: "/jobs" },
+        ]}
+      />
+      <CollectSignature
+        open={signing}
+        onOpenChange={setSigning}
+        title="Collect customer signature"
+        save={(name, signatureData) => collectJobSignatureAction(jobId, name, signatureData)}
+      />
+    </>
+  );
+}
+
+export function InvoiceMoreMenu({ invoiceId, portalHref }: { invoiceId: string; portalHref: string }) {
+  return (
+    <MoreMenu
+      items={[
+        { label: "Create Similar Invoice", icon: Copy, run: () => duplicateInvoiceAction(invoiceId), hrefPrefix: "/invoices/" },
+        { label: "Preview as Client", icon: Eye, href: portalHref, external: true },
+        { label: "Print or Save PDF", icon: Printer, href: `/api/invoices/${invoiceId}/pdf`, external: true },
+        { label: "Close Invoice", icon: CheckCircle2, tone: "moss", dividerBefore: true, confirm: "Close this invoice and mark the remaining balance paid?", run: () => closeInvoiceAction(invoiceId) },
+        { label: "Void Invoice", icon: Archive, confirm: "Void this invoice?", run: () => voidInvoiceAction(invoiceId) },
+        { label: "Delete", icon: Trash2, tone: "danger", dividerBefore: true, confirm: "Delete this invoice?", run: () => deleteInvoiceAction(invoiceId), hrefPrefix: "/invoices" },
+      ]}
+    />
+  );
+}

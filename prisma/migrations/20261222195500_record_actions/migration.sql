@@ -1,0 +1,5 @@
+ALTER TABLE "Estimate" ADD COLUMN "portalViewedAt" TIMESTAMP(3);
+ALTER TABLE "Invoice" ADD COLUMN "portalViewedAt" TIMESTAMP(3);
+ALTER TABLE "Job" ADD COLUMN "signedByName" TEXT;
+ALTER TABLE "Job" ADD COLUMN "signedAt" TIMESTAMP(3);
+ALTER TABLE "Job" ADD COLUMN "signatureData" TEXT;

@@ -67,13 +67,9 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
                   {statusLabel(invoiceDisplayStatus(invoice))} · {money(invoice.balanceCents)} due
                 </p>
               </div>
-              {invoice.balanceCents > 0 ? (
-                <Link className="text-copper" href={`/p/i/${invoice.publicToken}`}>
-                  Pay
-                </Link>
-              ) : (
-                <span className="text-[#64748b]">Paid</span>
-              )}
+              <Link className="text-copper" href={`/portal/${token}/invoices/${invoice.id}`}>
+                {invoice.balanceCents > 0 ? "Open" : "View"}
+              </Link>
             </li>
           ))}
           {invoices.length === 0 ? <li className="text-sm text-[#64748b]">No invoices yet.</li> : null}

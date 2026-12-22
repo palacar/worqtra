@@ -9,6 +9,7 @@ import { estimateDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
 import { readUploadDataUrl } from "@/lib/storage";
+import { EstimateMoreMenu } from "@/components/record-menus";
 import { QuoteThread } from "@/components/quote-thread";
 import { SignedApproval } from "@/components/signed-approval";
 import { decideEstimateAction, invoiceFromEstimateAction, jobFromEstimateAction } from "@/server/actions";
@@ -34,8 +35,13 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
   const status = estimateDisplayStatus(estimate);
   const link = `${await appBaseUrl()}/p/e/${estimate.publicToken}`;
   const portalLink = client ? `${await appBaseUrl()}/portal/${client.portalToken}` : "";
+  const portalQuote = client ? `${portalLink}/quotes/${estimate.id}` : "";
   const discount = estimate.subtotalCents - (estimate.totalCents - estimate.taxCents);
   return (
+    <div>
+      <div className="mb-4 flex justify-end">
+        <EstimateMoreMenu estimateId={estimate.id} portalHref={portalQuote || portalLink} />
+      </div>
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <DocumentPaper
         brandColor={estimate.company.brandColor}
@@ -134,6 +140,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
         <div className="rounded-2xl border border-line bg-paper p-4">
           <h2 className="font-serif text-xl">Delivery</h2>
           {estimate.viewedAt ? <p className="mt-2 text-sm">Viewed {formatWhen(estimate.viewedAt, true)}</p> : null}
+          {estimate.portalViewedAt ? <p className="mt-2 text-sm">Viewed in Client Portal {formatWhen(estimate.portalViewedAt, true)}</p> : null}
           <ul className="mt-2 space-y-2 text-sm">
             {messages.map((message) => (
               <li key={message.id}>
@@ -154,6 +161,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
           ) : null}
         </div>
       </aside>
+    </div>
     </div>
   );
 }
