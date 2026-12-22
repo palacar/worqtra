@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { addFieldNoteAction, deleteFieldPhotoAction } from "@/server/field-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,7 +49,24 @@ export function FieldPanel({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [viewer, setViewer] = useState<string | null>(null);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const viewing = viewerIndex == null ? null : photos[viewerIndex] ?? null;
+
+  useEffect(() => {
+    if (viewerIndex == null) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setViewerIndex(null);
+      if (event.key === "ArrowRight") setViewerIndex((index) => (index == null ? index : (index + 1) % photos.length));
+      if (event.key === "ArrowLeft") setViewerIndex((index) => (index == null ? index : (index - 1 + photos.length) % photos.length));
+    }
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [viewerIndex, photos.length]);
 
   async function post(form: FormData) {
     setPending(true);
@@ -167,7 +185,7 @@ export function FieldPanel({
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
           {photos.map((photo) => (
             <li key={photo.id} className="overflow-hidden rounded-xl border border-line">
-              <button type="button" className="block w-full" onClick={() => setViewer(photo.id)}>
+              <button type="button" className="block w-full" onClick={() => setViewerIndex(photos.findIndex((item) => item.id === photo.id))}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/api/field/photos/${photo.id}`} alt={photo.caption || photo.categoryLabel} className="h-40 w-full object-cover" />
               </button>
@@ -221,10 +239,68 @@ export function FieldPanel({
 
       {error ? <p className="text-sm text-red-700">{error}</p> : null}
 
-      {viewer ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4" onClick={() => setViewer(null)}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/api/field/photos/${viewer}`} alt="Field photo" className="max-h-[90vh] max-w-full rounded-xl" />
+      {viewing ? (
+        <div
+          className="fixed inset-0 z-50 flex flex-col bg-ink/90"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Photo viewer"
+          onClick={() => setViewerIndex(null)}
+        >
+          <button
+            type="button"
+            aria-label="Close photo"
+            className="absolute right-3 top-3 z-10 grid h-11 w-11 place-items-center rounded-full bg-white text-ink shadow"
+            onClick={() => setViewerIndex(null)}
+          >
+            <X className="h-6 w-6" />
+          </button>
+          {photos.length > 1 ? (
+            <>
+              <button
+                type="button"
+                aria-label="Previous photo"
+                className="absolute left-2 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-ink"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setViewerIndex((index) => (index == null ? index : (index - 1 + photos.length) % photos.length));
+                }}
+              >
+                <ChevronLeft className="h-6 w-6" />
+              </button>
+              <button
+                type="button"
+                aria-label="Next photo"
+                className="absolute right-2 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-ink"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setViewerIndex((index) => (index == null ? index : (index + 1) % photos.length));
+                }}
+              >
+                <ChevronRight className="h-6 w-6" />
+              </button>
+            </>
+          ) : null}
+          <div className="flex min-h-0 flex-1 items-center justify-center px-12 py-16">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={`/api/field/photos/${viewing.id}`}
+              alt={viewing.caption || viewing.categoryLabel}
+              className="max-h-full max-w-full object-contain"
+              onClick={(event) => event.stopPropagation()}
+            />
+          </div>
+          <div className="shrink-0 bg-ink px-4 py-3 text-sm text-white" onClick={(event) => event.stopPropagation()}>
+            <p className="text-xs font-semibold uppercase tracking-wide text-copper-soft">{viewing.categoryLabel}</p>
+            {viewing.caption ? <p className="mt-1">{viewing.caption}</p> : null}
+            <p className="mt-1 text-xs text-stone-300">
+              {viewing.userName} · {viewing.createdAt}
+              {photos.length > 1 && viewerIndex != null ? ` · ${viewerIndex + 1} of ${photos.length}` : ""}
+            </p>
+            <a className="mt-2 inline-block text-sm text-white underline" href={`/api/field/photos/${viewing.id}?download=1`}>
+              Download
+            </a>
+          </div>
         </div>
       ) : null}
     </div>
