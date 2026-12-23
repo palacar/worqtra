@@ -30,6 +30,10 @@ describe("platform ownership copy", () => {
     for (const pattern of banned) assert.doesNotMatch(html, pattern);
     assert.match(html, /Sign in/);
     assert.match(html, /Client Portal Sign In/);
+    assert.doesNotMatch(html, /Demo accounts/);
+    assert.doesNotMatch(html, /Worqtra-demo-2026/);
+    assert.doesNotMatch(html, /carlos@lineremodeling\.test/);
+    assert.doesNotMatch(source("src/components/login-form.tsx"), /DEMO_ACCOUNTS|DEMO_PASSWORD|Demo accounts/);
   });
 
   it("never claims Line Remodeling owns Worqtra or that companies share a workspace", () => {
