@@ -19,6 +19,8 @@ services:
     preDeployCommand: npx prisma migrate deploy
     startCommand: sh scripts/render-start.sh
     healthCheckPath: /api/health
+    domains:
+      - app.worqtra.com
     disk:
       name: worqtra-uploads
       mountPath: /var/data/uploads
@@ -34,10 +36,9 @@ services:
           property: connectionString
       - key: AUTH_SECRET
         generateValue: true
-      # Optional custom domain. Leave blank on the first deploy; the app then
-      # uses RENDER_EXTERNAL_URL for client estimate and invoice links.
+      # Public origin for estimate, invoice, and portal links.
       - key: NEXT_PUBLIC_APP_URL
-        sync: false
+        value: https://app.worqtra.com
       - key: UPLOADS_DIR
         value: /var/data/uploads
       - key: SEED_DEMO
