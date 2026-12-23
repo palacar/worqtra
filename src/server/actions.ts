@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { JobStatus, PaymentMethod, Plan, Role, SubscriptionStatus } from "@prisma/client";
-import { compare } from "bcryptjs";
+import { verifyPassword } from "@/lib/password";
 import { prisma } from "@/lib/db";
 import { AuthError } from "@/lib/guards";
 import { clearSessionCookie, setSessionCookie } from "@/lib/session";
@@ -81,7 +81,7 @@ async function run<T extends object>(fn: () => Promise<T>): Promise<ActionResult
 export async function signupAction(input: unknown): Promise<ActionResult> {
   try {
     const { user } = await signupCompany(input);
-    await setSessionCookie(user.id, user.role);
+    await setSessionCookie(user.id, user.role, user.sessionEpoch);
   } catch (error) {
     const known = asActionError(error);
     if (known) return known;
@@ -95,9 +95,9 @@ export async function loginAction(input: { email: string; password: string }): P
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) return { ok: false, error: "Email or password is incorrect." };
   if (!user.active) return { ok: false, error: "This account is disabled. Ask your admin." };
-  const matches = await compare(input.password, user.passwordHash);
+  const matches = await verifyPassword(input.password, user.passwordHash);
   if (!matches) return { ok: false, error: "Email or password is incorrect." };
-  await setSessionCookie(user.id, user.role);
+  await setSessionCookie(user.id, user.role, user.sessionEpoch);
   redirect(user.role === "MASTER" ? "/master" : "/dashboard");
 }
 

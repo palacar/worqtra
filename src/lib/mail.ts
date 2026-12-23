@@ -35,9 +35,10 @@ export async function deliverEmail(input: {
   html: string;
   text: string;
   fromName?: string;
+  from?: string;
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
 }) {
-  const from = clientFromHeader(input.fromName || "Client Portal");
+  const from = input.from || clientFromHeader(input.fromName || "Client Portal");
   if (!process.env.SMTP_HOST) {
     return { status: "STUBBED" as const, error: null as string | null };
   }

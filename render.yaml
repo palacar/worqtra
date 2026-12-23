@@ -43,6 +43,10 @@ services:
         value: /var/data/uploads
       - key: SEED_DEMO
         value: "false"
+      - key: MASTER_ADMIN_EMAIL
+        sync: false
+      - key: CLEANUP_DEMO_DATA
+        sync: false
       - key: STRIPE_SECRET_KEY
         sync: false
       - key: STRIPE_WEBHOOK_SECRET

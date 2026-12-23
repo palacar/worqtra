@@ -10,8 +10,8 @@ function secret() {
   return new TextEncoder().encode(value);
 }
 
-export async function signSession(userId: string, role: string) {
-  return new SignJWT({ userId, role })
+export async function signSession(userId: string, role: string, sessionEpoch = 0) {
+  return new SignJWT({ userId, role, sessionEpoch })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("14d")
@@ -23,7 +23,8 @@ export async function readSession(token: string) {
     const { payload } = await jwtVerify(token, secret());
     if (typeof payload.userId !== "string") return null;
     const role = typeof payload.role === "string" ? payload.role : null;
-    return { userId: payload.userId, role };
+    const sessionEpoch = typeof payload.sessionEpoch === "number" ? payload.sessionEpoch : 0;
+    return { userId: payload.userId, role, sessionEpoch };
   } catch {
     return null;
   }

@@ -1,4 +1,4 @@
-import { hash } from "bcryptjs";
+import { hashPassword } from "@/lib/password";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { addDateKey, dateKeyToNoonUtc, todayKey } from "@/lib/dates";
@@ -50,7 +50,7 @@ export async function signupCompany(input: unknown) {
       companyId: company.id,
       name: data.adminName,
       email: adminEmail,
-      passwordHash: await hash(data.adminPassword, 10),
+      passwordHash: await hashPassword(data.adminPassword),
       role: "ADMIN",
     },
   });

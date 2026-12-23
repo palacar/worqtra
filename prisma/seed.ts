@@ -64,6 +64,7 @@ async function wipe() {
   await prisma.client.deleteMany();
   await prisma.supportTicket.deleteMany();
   await prisma.billingEvent.deleteMany();
+  await prisma.passwordResetToken.deleteMany();
   await prisma.user.deleteMany();
   await prisma.company.deleteMany();
   clearUploads();

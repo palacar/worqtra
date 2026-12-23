@@ -70,6 +70,8 @@ Line Remodeling and Harborlight Electric are separate demo subscriber workspaces
 | `SMTP_FROM` | no | From address on outbound mail |
 | `UPLOADS_DIR` | no | Directory for logos and receipts. Defaults to `storage/uploads` |
 | `SEED_DEMO` | no | When `true`, the Render start script loads demo data into an empty database |
+| `MASTER_ADMIN_EMAIL` | no | When `SEED_DEMO` is not `true`, migrates or creates the platform master for this email |
+| `CLEANUP_DEMO_DATA` | no | When `true` and `SEED_DEMO` is not `true`, deletes seeded `.test` demo companies and leftover `.test` users |
 | `OPENAI_API_KEY` | no | When set, Spanish technicians can see translated job descriptions and field notes |
 
 ## What works

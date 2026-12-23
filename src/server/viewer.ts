@@ -14,6 +14,7 @@ export async function getViewer(): Promise<Viewer | null> {
   if (!session) return null;
   const user = await prisma.user.findUnique({ where: { id: session.userId } });
   if (!user || !user.active) return null;
+  if (session.sessionEpoch !== user.sessionEpoch) return null;
   const supportCompanyId = user.role === "MASTER" ? jar.get(SUPPORT_COOKIE)?.value ?? null : null;
   if (supportCompanyId) {
     const company = await prisma.company.findUnique({ where: { id: supportCompanyId }, select: { id: true } });

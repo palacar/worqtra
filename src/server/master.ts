@@ -1,4 +1,5 @@
-import { hash } from "bcryptjs";
+import { hashPassword } from "@/lib/password";
+import { deleteCompanyRecords, removeCompanyUploads } from "@/server/company-delete";
 import { z } from "zod";
 import type { Plan, SubscriptionStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -10,9 +11,6 @@ import { assertPlanFitsStaff } from "@/server/seats";
 import { redeemPromoForCompany, validatePromoCode } from "@/server/promos";
 import { activateStripeSubscription, ensureStripeCoupon, mapStripeStatus, stripeConfigured } from "@/lib/stripe";
 import { slugify } from "@/lib/utils";
-import { uploadsRoot } from "@/lib/storage";
-import fs from "fs";
-import path from "path";
 
 function assertMaster(viewer: Viewer) {
   assertCan(viewer, "tenants.manage");
@@ -104,7 +102,7 @@ export async function createTenant(viewer: Viewer, input: unknown) {
       companyId: company.id,
       name: data.adminName,
       email: data.adminEmail.toLowerCase(),
-      passwordHash: await hash(data.adminPassword, 10),
+      passwordHash: await hashPassword(data.adminPassword),
       role: "ADMIN",
     },
   });
@@ -241,35 +239,9 @@ export async function deleteTenant(viewer: Viewer, companyId: string, confirmNam
   if (confirmName.trim() !== company.name) throw new AuthError("Type the company name to confirm deletion.");
 
   await prisma.$transaction(async (tx) => {
-    await tx.payment.deleteMany({ where: { companyId } });
-    await tx.invoiceLine.deleteMany({ where: { invoice: { companyId } } });
-    await tx.invoice.deleteMany({ where: { companyId } });
-    await tx.fieldPhoto.deleteMany({ where: { companyId } });
-    await tx.fieldNote.deleteMany({ where: { companyId } });
-    await tx.fieldCheckIn.deleteMany({ where: { companyId } });
-    await tx.visit.deleteMany({ where: { companyId } });
-    await tx.timeEntry.deleteMany({ where: { companyId } });
-    await tx.expense.deleteMany({ where: { companyId } });
-    await tx.quoteMessage.deleteMany({ where: { companyId } });
-    await tx.estimateLine.deleteMany({ where: { estimate: { companyId } } });
-    await tx.job.deleteMany({ where: { companyId } });
-    await tx.estimate.deleteMany({ where: { companyId } });
-    await tx.quoteTemplateItem.deleteMany({ where: { template: { companyId } } });
-    await tx.quoteTemplate.deleteMany({ where: { companyId } });
-    await tx.request.deleteMany({ where: { companyId } });
-    await tx.property.deleteMany({ where: { companyId } });
-    await tx.portalSession.deleteMany({ where: { client: { companyId } } });
-    await tx.portalMagicLink.deleteMany({ where: { client: { companyId } } });
-    await tx.client.deleteMany({ where: { companyId } });
-    await tx.message.deleteMany({ where: { companyId } });
-    await tx.supportTicket.deleteMany({ where: { companyId } });
-    await tx.billingEvent.deleteMany({ where: { companyId } });
-    await tx.promoRedemption.deleteMany({ where: { companyId } });
-    await tx.user.deleteMany({ where: { companyId } });
-    await tx.company.delete({ where: { id: companyId } });
+    await deleteCompanyRecords(companyId, tx);
   });
 
-  const folder = path.join(uploadsRoot(), companyId);
-  await fs.promises.rm(folder, { recursive: true, force: true });
+  await removeCompanyUploads(companyId);
   return company;
 }

@@ -5,9 +5,9 @@ export { SESSION_COOKIE };
 
 export const SUPPORT_COOKIE = "supportCompanyId";
 
-export async function setSessionCookie(userId: string, role: string) {
+export async function setSessionCookie(userId: string, role: string, sessionEpoch = 0) {
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, await signSession(userId, role), {
+  jar.set(SESSION_COOKIE, await signSession(userId, role, sessionEpoch), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

@@ -1,4 +1,4 @@
-import { hash, compare } from "bcryptjs";
+import { hashPassword, verifyPassword } from "@/lib/password";
 import { z } from "zod";
 import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -48,7 +48,7 @@ export async function createMember(viewer: Viewer, input: unknown) {
       role: data.role,
       phone: data.phone || "",
       hourlyCostCents: data.hourlyCostCents,
-      passwordHash: await hash(data.password, 10),
+      passwordHash: await hashPassword(data.password),
       color: palette[count % palette.length],
     },
   });
@@ -89,9 +89,9 @@ export async function updateOwnAccount(viewer: Viewer, input: unknown) {
   const patch: { name: string; phone: string; passwordHash?: string } = { name: data.name, phone: data.phone || "" };
   if (data.newPassword) {
     if (data.newPassword.length < 8) throw new AuthError("Use at least 8 characters.");
-    const matches = await compare(data.currentPassword || "", user.passwordHash);
+    const matches = await verifyPassword(data.currentPassword || "", user.passwordHash);
     if (!matches) throw new AuthError("Current password is incorrect.");
-    patch.passwordHash = await hash(data.newPassword, 10);
+    patch.passwordHash = await hashPassword(data.newPassword);
   }
   return prisma.user.update({ where: { id: user.id }, data: patch });
 }
