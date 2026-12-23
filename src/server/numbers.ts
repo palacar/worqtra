@@ -20,10 +20,11 @@ export async function nextNumber(companyId: string, kind: keyof typeof fields) {
 }
 
 export function lineData(
-  lines: { description: string; quantity: number; unitPriceCents: number; taxable: boolean }[],
+  lines: { description: string; details?: string | null; quantity: number; unitPriceCents: number; taxable: boolean }[],
 ) {
   return lines.map((line, index) => ({
     description: line.description,
+    details: line.details?.trim() ? line.details.trim() : null,
     quantity: line.quantity,
     unitPriceCents: line.unitPriceCents,
     taxable: line.taxable,

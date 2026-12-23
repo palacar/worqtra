@@ -52,7 +52,7 @@ export default async function PublicEstimatePage({ params }: { params: Promise<{
           { label: "Issued", value: formatWhen(estimate.issueDate) },
           { label: "Valid through", value: estimate.expiryDate ? formatWhen(estimate.expiryDate) : "—" },
         ]}
-        lines={estimate.lines.map((line) => ({ description: line.description, quantity: Number(line.quantity), unitPriceCents: line.unitPriceCents, taxable: line.taxable }))}
+        lines={estimate.lines.map((line) => ({ description: line.description, details: line.details, quantity: Number(line.quantity), unitPriceCents: line.unitPriceCents, taxable: line.taxable }))}
         subtotalCents={estimate.subtotalCents}
         discountCents={discount}
         taxCents={estimate.taxCents}

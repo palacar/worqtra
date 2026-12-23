@@ -88,6 +88,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                 <li key={line.id} className="flex justify-between gap-3">
                   <span>
                     {line.description} · {Number(line.quantity)}
+                    {line.details?.trim() ? <span className="mt-1 block whitespace-pre-line text-stone-600">{line.details}</span> : null}
                   </span>
                   <span>{money(line.unitPriceCents)}</span>
                 </li>

@@ -275,6 +275,7 @@ model Client {
   id        String   @id @default(cuid())
   companyId String
   name      String
+  companyName String @default("")
   email     String   @default("")
   phone     String   @default("")
   notes       String   @default("")
@@ -404,6 +405,7 @@ model EstimateLine {
   id             String  @id @default(cuid())
   estimateId     String
   description    String
+  details        String?
   quantity       Decimal @db.Decimal(10, 2)
   unitPriceCents Int
   taxable        Boolean @default(true)
@@ -627,6 +629,7 @@ model InvoiceLine {
   id             String  @id @default(cuid())
   invoiceId      String
   description    String
+  details        String?
   quantity       Decimal @db.Decimal(10, 2)
   unitPriceCents Int
   taxable        Boolean @default(true)

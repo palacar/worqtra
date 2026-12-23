@@ -7,7 +7,7 @@ import { decimalToNumber, requireActiveCompany } from "@/server/scope";
 
 const itemSchema = z.object({
   name: z.string().trim().min(1, "Each template line needs a name.").max(160),
-  description: z.string().max(1000).optional().default(""),
+  description: z.string().max(4000).optional().default(""),
   quantity: z.number().positive("Quantity must be greater than zero.").max(100000),
   unitPriceCents: z.number().int().min(0).max(100_000_000),
   taxable: z.boolean().optional().default(true),
@@ -110,12 +110,8 @@ export async function saveEstimateAsTemplate(viewer: Viewer, estimateId: string,
     descriptionOfWork: estimate.descriptionOfWork ?? "",
     clientNotes: estimate.notes,
     items: estimate.lines.map((line) => ({
-      name: line.description.split(/\n| — /)[0] || line.description,
-      description: line.description.includes(" — ")
-        ? line.description.split(" — ").slice(1).join(" — ")
-        : line.description.includes("\n")
-          ? line.description.split("\n").slice(1).join("\n")
-          : "",
+      name: line.description,
+      description: line.details ?? "",
       quantity: decimalToNumber(line.quantity),
       unitPriceCents: line.unitPriceCents,
       taxable: line.taxable,

@@ -6,6 +6,7 @@ import { requireActiveCompany } from "@/server/scope";
 
 const clientSchema = z.object({
   name: z.string().trim().min(1, "Client name is required.").max(160),
+  companyName: z.string().trim().max(160).optional().default(""),
   email: z.string().trim().email("Enter a valid email.").or(z.literal("")).optional().default(""),
   phone: z.string().trim().max(40).optional().default(""),
   notes: z.string().max(4000).optional().default(""),
@@ -76,6 +77,7 @@ export async function saveClient(viewer: Viewer, input: unknown, id?: string) {
   const data = clientSchema.parse(input);
   const payload = {
     name: data.name,
+    companyName: data.companyName || "",
     email: (data.email || "").toLowerCase(),
     phone: data.phone || "",
     notes: data.notes || "",

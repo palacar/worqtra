@@ -43,6 +43,7 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
           ]}
           lines={estimate.lines.map((line) => ({
             description: line.description,
+            details: line.details,
             quantity: Number(line.quantity),
             unitPriceCents: line.unitPriceCents,
             taxable: line.taxable,

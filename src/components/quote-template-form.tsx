@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { deleteQuoteTemplateAction, saveQuoteTemplateAction } from "@/server/actions";
+import { LineItemEditor, type LineItemDraft } from "@/components/line-item-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-type ItemState = { key: string; name: string; description: string; quantity: string; unitPrice: string; taxable: boolean };
+type ItemState = LineItemDraft;
 
 export function QuoteTemplateForm({
   initial,
@@ -32,12 +33,12 @@ export function QuoteTemplateForm({
       ? initial.items.map((item, index) => ({
           key: `item-${index}`,
           name: item.name,
-          description: item.description,
+          details: item.description,
           quantity: String(item.quantity),
           unitPrice: (item.unitPriceCents / 100).toFixed(2),
           taxable: item.taxable,
         }))
-      : [{ key: "item-0", name: "", description: "", quantity: "1", unitPrice: "", taxable: true }],
+      : [{ key: "item-0", name: "", details: "", quantity: "1", unitPrice: "", taxable: true }],
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -58,7 +59,7 @@ export function QuoteTemplateForm({
         clientNotes,
         items: items.map((item) => ({
           name: item.name,
-          description: item.description,
+          description: item.details,
           quantity: Number(item.quantity),
           unitPriceCents: Math.round(Number(item.unitPrice) * 100),
           taxable: item.taxable,
@@ -110,7 +111,7 @@ export function QuoteTemplateForm({
             onClick={() =>
               setItems((current) => [
                 ...current,
-                { key: `item-${Date.now()}`, name: "", description: "", quantity: "1", unitPrice: "", taxable: true },
+                { key: `item-${Date.now()}`, name: "", details: "", quantity: "1", unitPrice: "", taxable: true },
               ])
             }
           >
@@ -118,34 +119,13 @@ export function QuoteTemplateForm({
           </Button>
         </div>
         {items.map((item) => (
-          <div key={item.key} className="grid gap-2 rounded-xl border border-line p-3">
-            <Input aria-label="Task name" placeholder="Task name" value={item.name} onChange={(event) => updateItem(item.key, { name: event.target.value })} />
-            <Textarea
-              aria-label="Line description"
-              placeholder="Full description"
-              value={item.description}
-              onChange={(event) => updateItem(item.key, { description: event.target.value })}
-            />
-            <div className="grid gap-2 sm:grid-cols-[80px_110px_auto_auto]">
-              <Input aria-label="Quantity" inputMode="decimal" value={item.quantity} onChange={(event) => updateItem(item.key, { quantity: event.target.value })} />
-              <Input
-                aria-label="Unit price"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={item.unitPrice}
-                onChange={(event) => updateItem(item.key, { unitPrice: event.target.value })}
-              />
-              <label className="flex items-center gap-2 text-xs text-stone-600">
-                <input type="checkbox" checked={item.taxable} onChange={(event) => updateItem(item.key, { taxable: event.target.checked })} />
-                Tax
-              </label>
-              {items.length > 1 ? (
-                <button type="button" className="text-xs text-stone-500" onClick={() => setItems((current) => current.filter((row) => row.key !== item.key))}>
-                  Remove
-                </button>
-              ) : null}
-            </div>
-          </div>
+          <LineItemEditor
+            key={item.key}
+            line={item}
+            canRemove={items.length > 1}
+            onChange={(patch) => updateItem(item.key, patch)}
+            onRemove={() => setItems((current) => current.filter((row) => row.key !== item.key))}
+          />
         ))}
       </div>
       <div>

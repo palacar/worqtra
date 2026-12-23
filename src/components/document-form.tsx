@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { computeTotals, lineAmountCents, type DiscountType } from "@/lib/billing-math";
+import { computeTotals, type DiscountType } from "@/lib/billing-math";
 import { formatQty, money } from "@/lib/format";
-import { templateLineDescription } from "@/lib/quote-templates";
 import { saveEstimateAction, saveInvoiceAction } from "@/server/actions";
+import { ClientPicker, PropertyPicker } from "@/components/client-picker";
+import { LineItemEditor, type LineItemDraft } from "@/components/line-item-editor";
+import { toClientPickerOption, type ClientPickerOption } from "@/lib/client-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,10 +16,13 @@ import { Textarea } from "@/components/ui/textarea";
 type ClientOption = {
   id: string;
   name: string;
-  properties: { id: string; label: string; line1: string; city: string }[];
+  companyName?: string;
+  email?: string;
+  phone?: string;
+  properties: { id: string; label: string; line1: string; city: string; state?: string; postalCode?: string }[];
 };
 
-type LineState = { key: string; description: string; quantity: string; unitPrice: string; taxable: boolean };
+type LineState = LineItemDraft;
 
 export type QuoteTemplateOption = {
   id: string;
@@ -56,7 +61,7 @@ export function DocumentForm({
     notes: string;
     terms: string;
     internalNote: string;
-    lines: { description: string; quantity: number; unitPriceCents: number; taxable: boolean }[];
+    lines: { description: string; details?: string | null; quantity: number; unitPriceCents: number; taxable: boolean }[];
     requestId?: string | null;
     jobId?: string | null;
     estimateId?: string | null;
@@ -64,7 +69,16 @@ export function DocumentForm({
   };
 }) {
   const router = useRouter();
-  const [clientId, setClientId] = useState(initial?.clientId ?? clients[0]?.id ?? "");
+  const [clientChoices, setClientChoices] = useState<ClientPickerOption[]>(
+    clients.map((client) =>
+      toClientPickerOption({
+        ...client,
+        email: client.email ?? "",
+        phone: client.phone ?? "",
+      }),
+    ),
+  );
+  const [clientId, setClientId] = useState(initial?.clientId ?? (mode === "estimate" ? "" : clients[0]?.id ?? ""));
   const [propertyId, setPropertyId] = useState(initial?.propertyId ?? "");
   const [title, setTitle] = useState(initial?.title ?? "");
   const [issueDate, setIssueDate] = useState(initial?.issueDate ?? "");
@@ -85,19 +99,21 @@ export function DocumentForm({
     initial?.lines.length
       ? initial.lines.map((line, index) => ({
           key: `line-${index}`,
-          description: line.description,
+          name: line.description,
+          details: line.details ?? "",
           quantity: String(line.quantity),
           unitPrice: (line.unitPriceCents / 100).toFixed(2),
           taxable: line.taxable,
         }))
-      : [{ key: "line-0", description: "", quantity: "1", unitPrice: "", taxable: true }],
+      : [{ key: "line-0", name: "", details: "", quantity: "1", unitPrice: "", taxable: true }],
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const client = clients.find((item) => item.id === clientId);
+  const client = clientChoices.find((item) => item.id === clientId);
   const parsedLines = lines.map((line) => ({
-    description: line.description.trim() || "Line",
+    description: line.name.trim() || "Line",
+    details: line.details,
     quantity: Number(line.quantity) || 0,
     unitPriceCents: Math.round((Number(line.unitPrice) || 0) * 100),
     taxable: line.taxable,
@@ -136,7 +152,8 @@ export function DocumentForm({
     setLines(
       template.items.map((item, index) => ({
         key: `template-${id}-${index}`,
-        description: templateLineDescription(item.name, item.description),
+        name: item.name,
+        details: item.description,
         quantity: String(item.quantity),
         unitPrice: (item.unitPriceCents / 100).toFixed(2),
         taxable: item.taxable,
@@ -147,6 +164,10 @@ export function DocumentForm({
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (!clientId) {
+      setError("Select a client.");
+      return;
+    }
     setPending(true);
     setError(null);
     const payload = {
@@ -163,7 +184,8 @@ export function DocumentForm({
       terms,
       internalNote,
       lines: lines.map((line) => ({
-        description: line.description.trim(),
+        description: line.name.trim(),
+        details: line.details,
         quantity: Number(line.quantity),
         unitPriceCents: Math.round(Number(line.unitPrice) * 100),
         taxable: line.taxable,
@@ -197,41 +219,68 @@ export function DocumentForm({
     <form onSubmit={onSubmit} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="space-y-5 rounded-2xl border border-line bg-paper p-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <Label htmlFor="client">Client</Label>
-            <select
-              id="client"
-              className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm"
-              value={clientId}
-              disabled={initial?.lockClient}
-              onChange={(event) => {
-                setClientId(event.target.value);
-                setPropertyId("");
-              }}
-            >
-              {clients.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <Label htmlFor="property">Property</Label>
-            <select
-              id="property"
-              className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm"
-              value={propertyId ?? ""}
-              onChange={(event) => setPropertyId(event.target.value)}
-            >
-              <option value="">No property</option>
-              {client?.properties.map((property) => (
-                <option key={property.id} value={property.id}>
-                  {property.label} · {property.line1}, {property.city}
-                </option>
-              ))}
-            </select>
-          </div>
+          {mode === "estimate" ? (
+            <>
+              <ClientPicker
+                clients={clientChoices}
+                clientId={clientId}
+                disabled={initial?.lockClient}
+                onClientsChange={setClientChoices}
+                onSelect={(nextClientId, nextPropertyId) => {
+                  setClientId(nextClientId);
+                  setPropertyId(nextPropertyId);
+                }}
+              />
+              <PropertyPicker
+                client={client ?? null}
+                propertyId={propertyId ?? ""}
+                onSelect={setPropertyId}
+                onPropertyAdded={(property) => {
+                  setClientChoices((current) =>
+                    current.map((item) => (item.id === clientId ? { ...item, properties: [...item.properties, property] } : item)),
+                  );
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <div>
+                <Label htmlFor="client">Client</Label>
+                <select
+                  id="client"
+                  className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm"
+                  value={clientId}
+                  disabled={initial?.lockClient}
+                  onChange={(event) => {
+                    setClientId(event.target.value);
+                    setPropertyId("");
+                  }}
+                >
+                  {clientChoices.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <Label htmlFor="property">Property</Label>
+                <select
+                  id="property"
+                  className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm"
+                  value={propertyId ?? ""}
+                  onChange={(event) => setPropertyId(event.target.value)}
+                >
+                  <option value="">No property</option>
+                  {client?.properties.map((property) => (
+                    <option key={property.id} value={property.id}>
+                      {property.label} · {property.line1}, {property.city}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
           <div className="sm:col-span-2">
             <Label htmlFor="title">Title</Label>
             <Input id="title" value={title} onChange={(event) => setTitle(event.target.value)} required />
@@ -281,7 +330,7 @@ export function DocumentForm({
               onClick={() =>
                 setLines((current) => [
                   ...current,
-                  { key: `line-${Date.now()}`, description: "", quantity: "1", unitPrice: "", taxable: true },
+                  { key: `line-${Date.now()}`, name: "", details: "", quantity: "1", unitPrice: "", taxable: true },
                 ])
               }
             >
@@ -289,43 +338,13 @@ export function DocumentForm({
             </Button>
           </div>
           {lines.map((line) => (
-            <div key={line.key} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-[1fr_80px_110px_auto_auto]">
-              <Input
-                aria-label="Description"
-                placeholder="Description"
-                value={line.description}
-                onChange={(event) => updateLine(line.key, { description: event.target.value })}
-              />
-              <Input
-                aria-label="Quantity"
-                inputMode="decimal"
-                value={line.quantity}
-                onChange={(event) => updateLine(line.key, { quantity: event.target.value })}
-              />
-              <Input
-                aria-label="Unit price"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={line.unitPrice}
-                onChange={(event) => updateLine(line.key, { unitPrice: event.target.value })}
-              />
-              <label className="flex items-center gap-2 text-xs text-stone-600">
-                <input
-                  type="checkbox"
-                  checked={line.taxable}
-                  onChange={(event) => updateLine(line.key, { taxable: event.target.checked })}
-                />
-                Tax
-              </label>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm tabular-nums">{money(lineAmountCents({ quantity: Number(line.quantity) || 0, unitPriceCents: Math.round((Number(line.unitPrice) || 0) * 100) }))}</span>
-                {lines.length > 1 ? (
-                  <button type="button" className="text-xs text-stone-500" onClick={() => setLines((current) => current.filter((item) => item.key !== line.key))}>
-                    Remove
-                  </button>
-                ) : null}
-              </div>
-            </div>
+            <LineItemEditor
+              key={line.key}
+              line={line}
+              canRemove={lines.length > 1}
+              onChange={(patch) => updateLine(line.key, patch)}
+              onRemove={() => setLines((current) => current.filter((item) => item.key !== line.key))}
+            />
           ))}
         </div>
 

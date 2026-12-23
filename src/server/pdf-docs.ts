@@ -8,11 +8,12 @@ import type { Viewer } from "@/lib/guards";
 import { getEstimate, getPublicEstimate } from "@/server/estimates";
 import { getInvoice, getPublicInvoice } from "@/server/invoices";
 
-type Line = { description: string; quantity: unknown; unitPriceCents: number; taxable: boolean };
+type Line = { description: string; details?: string | null; quantity: unknown; unitPriceCents: number; taxable: boolean };
 
 function linesOf(lines: Line[]) {
   return lines.map((line) => ({
       description: line.description,
+      details: line.details ?? null,
       quantity: formatQty(Number(line.quantity)),
       rate: money(line.unitPriceCents),
       amount: money(lineAmountCents({ quantity: Number(line.quantity), unitPriceCents: line.unitPriceCents })),

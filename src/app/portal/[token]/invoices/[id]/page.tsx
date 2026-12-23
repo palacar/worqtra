@@ -37,6 +37,7 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
           ]}
           lines={invoice.lines.map((line) => ({
             description: line.description,
+            details: line.details,
             quantity: Number(line.quantity),
             unitPriceCents: line.unitPriceCents,
             taxable: line.taxable,

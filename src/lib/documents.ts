@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 export const lineSchema = z.object({
-  description: z.string().trim().min(1, "Each line needs a description.").max(1000),
+  description: z.string().trim().min(1, "Each line needs a name.").max(200),
+  details: z.string().max(4000).optional().nullable().transform((value) => value?.trim() || null),
   quantity: z.number().positive("Quantity must be greater than zero.").max(100000),
   unitPriceCents: z.number().int().min(0).max(100_000_000),
   taxable: z.boolean(),

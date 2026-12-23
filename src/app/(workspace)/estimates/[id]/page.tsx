@@ -78,6 +78,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
         ]}
         lines={estimate.lines.map((line) => ({
           description: line.description,
+          details: line.details,
           quantity: Number(line.quantity),
           unitPriceCents: line.unitPriceCents,
           taxable: line.taxable,

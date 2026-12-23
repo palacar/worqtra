@@ -140,7 +140,7 @@ async function copyFinancials(source: {
   discountPercent: { toString(): string } | number;
   discountCents: number;
   notes: string;
-  lines: { description: string; quantity: unknown; unitPriceCents: number; taxable: boolean }[];
+  lines: { description: string; details?: string | null; quantity: unknown; unitPriceCents: number; taxable: boolean }[];
 }) {
   return {
     title: source.title,
@@ -153,6 +153,7 @@ async function copyFinancials(source: {
     notes: source.notes,
     lines: source.lines.map((line) => ({
       description: line.description,
+      details: line.details ?? null,
       quantity: decimalToNumber(line.quantity as number),
       unitPriceCents: line.unitPriceCents,
       taxable: line.taxable,

@@ -15,7 +15,7 @@ export type PdfPayload = {
   billTo: string[];
   site: string[];
   meta: { label: string; value: string }[];
-  lines: { description: string; quantity: string; rate: string; amount: string }[];
+  lines: { description: string; details?: string | null; quantity: string; rate: string; amount: string }[];
   totals: { label: string; value: string; emphasis?: boolean }[];
   notes: string;
   terms: string;
@@ -108,7 +108,7 @@ export function renderPdf(payload: PdfPayload) {
     const cols = [left, 360, 420, 490];
     pdf.rect(left, y, width, 20).fill("#f8fafc");
     pdf.fillColor("#44403c").font("Helvetica-Bold").fontSize(8);
-    pdf.text("DESCRIPTION", cols[0] + 6, y + 6, { width: 280 });
+    pdf.text("ITEM", cols[0] + 6, y + 6, { width: 280 });
     pdf.text("QTY", cols[1], y + 6, { width: 50, align: "right" });
     pdf.text("RATE", cols[2], y + 6, { width: 60, align: "right" });
     pdf.text("AMOUNT", cols[3], y + 6, { width: 68, align: "right" });
@@ -116,12 +116,21 @@ export function renderPdf(payload: PdfPayload) {
 
     pdf.font("Helvetica").fontSize(9).fillColor("#1c1915");
     for (const line of payload.lines) {
-      const h = Math.max(16, pdf.heightOfString(line.description, { width: 290 }) + 8);
+      const details = line.details?.trim() ?? "";
+      pdf.font("Helvetica-Bold").fontSize(9);
+      const nameHeight = pdf.heightOfString(line.description, { width: 290 });
+      pdf.font("Helvetica").fontSize(8);
+      const detailsHeight = details ? pdf.heightOfString(details, { width: 290 }) + 4 : 0;
+      const h = Math.max(16, nameHeight + detailsHeight + 8);
       if (y + h > 720) {
         pdf.addPage();
         y = 48;
       }
-      pdf.text(line.description, cols[0] + 6, y, { width: 290 });
+      pdf.font("Helvetica-Bold").fontSize(9).fillColor("#1c1915").text(line.description, cols[0] + 6, y, { width: 290 });
+      if (details) {
+        pdf.font("Helvetica").fontSize(8).fillColor("#57534e").text(details, cols[0] + 6, y + nameHeight + 2, { width: 290 });
+      }
+      pdf.font("Helvetica").fontSize(9).fillColor("#1c1915");
       pdf.text(line.quantity, cols[1], y, { width: 50, align: "right" });
       pdf.text(line.rate, cols[2], y, { width: 60, align: "right" });
       pdf.text(line.amount, cols[3], y, { width: 68, align: "right" });

@@ -15,7 +15,8 @@ export function templateLineDescription(name: string, description: string) {
 
 export function templateLinesToEstimateLines(items: QuoteTemplateLine[]) {
   return items.map((item) => ({
-    description: templateLineDescription(item.name, item.description),
+    description: item.name.trim() || item.description.trim() || "Line",
+    details: item.description.trim() || null,
     quantity: item.quantity,
     unitPriceCents: item.unitPriceCents,
     taxable: item.taxable,

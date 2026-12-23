@@ -4,6 +4,7 @@ import { lineAmountCents } from "@/lib/billing-math";
 
 export type PaperLine = {
   description: string;
+  details?: string | null;
   quantity: number;
   unitPriceCents: number;
   taxable: boolean;
@@ -119,7 +120,7 @@ export function DocumentPaper({
           <table className="w-full min-w-[520px] text-sm">
             <thead>
               <tr className="border-y border-line text-left text-[11px] uppercase tracking-wide text-stone-500">
-                <th className="py-2 font-medium">Description</th>
+                <th className="py-2 font-medium">Item</th>
                 <th className="py-2 text-right font-medium">Qty</th>
                 <th className="py-2 text-right font-medium">Rate</th>
                 <th className="py-2 text-right font-medium">Amount</th>
@@ -129,8 +130,9 @@ export function DocumentPaper({
               {lines.map((line) => (
                 <tr key={`${line.description}-${line.unitPriceCents}`} className="border-b border-line/80">
                   <td className="py-2 pr-3">
-                    <span className="whitespace-pre-wrap">{line.description}</span>
+                    <span className="font-medium">{line.description}</span>
                     {!line.taxable ? <span className="ml-2 text-xs text-stone-400">Non-taxable</span> : null}
+                    {line.details?.trim() ? <p className="mt-1 whitespace-pre-line text-stone-600">{line.details}</p> : null}
                   </td>
                   <td className="py-2 text-right tabular-nums">{formatQty(line.quantity)}</td>
                   <td className="py-2 text-right tabular-nums">{money(line.unitPriceCents)}</td>

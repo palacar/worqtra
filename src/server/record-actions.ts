@@ -104,6 +104,7 @@ export async function duplicateEstimate(viewer: Viewer, estimateId: string) {
         create: lineData(
           estimate.lines.map((line) => ({
             description: line.description,
+            details: line.details,
             quantity: decimalToNumber(line.quantity),
             unitPriceCents: line.unitPriceCents,
             taxable: line.taxable,
@@ -282,6 +283,7 @@ export async function duplicateInvoice(viewer: Viewer, invoiceId: string) {
         create: lineData(
           invoice.lines.map((line) => ({
             description: line.description,
+            details: line.details,
             quantity: decimalToNumber(line.quantity),
             unitPriceCents: line.unitPriceCents,
             taxable: line.taxable,

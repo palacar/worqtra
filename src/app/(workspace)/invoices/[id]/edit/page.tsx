@@ -41,6 +41,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
           internalNote: invoice.internalNote,
           lines: invoice.lines.map((line) => ({
             description: line.description,
+            details: line.details,
             quantity: Number(line.quantity),
             unitPriceCents: line.unitPriceCents,
             taxable: line.taxable,

@@ -59,7 +59,7 @@ export default async function PublicInvoicePage({
           { label: "Issued", value: formatWhen(invoice.issueDate) },
           { label: "Due", value: formatWhen(invoice.dueDate) },
         ]}
-        lines={invoice.lines.map((line) => ({ description: line.description, quantity: Number(line.quantity), unitPriceCents: line.unitPriceCents, taxable: line.taxable }))}
+        lines={invoice.lines.map((line) => ({ description: line.description, details: line.details, quantity: Number(line.quantity), unitPriceCents: line.unitPriceCents, taxable: line.taxable }))}
         subtotalCents={invoice.subtotalCents}
         discountCents={invoice.discountTotalCents}
         taxCents={invoice.taxCents}

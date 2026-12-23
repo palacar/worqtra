@@ -163,8 +163,8 @@ describe("quote templates and description of work", () => {
     assert.match(imported.descriptionOfWork ?? "", /supply lines/);
     assert.equal(imported.notes, "Access to the closet is required.");
     assert.equal(imported.lines.length, 1);
-    assert.match(imported.lines[0]?.description ?? "", /Water heater replacement/);
-    assert.match(imported.lines[0]?.description ?? "", /50-gallon gas unit/);
+    assert.equal(imported.lines[0]?.description, "Water heater replacement");
+    assert.equal(imported.lines[0]?.details, "50-gallon gas unit, installed.");
     assert.equal(imported.lines[0]?.description.includes("replacement50-gallon"), false);
     assert.equal(imported.totalCents, 100000);
 

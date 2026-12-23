@@ -44,16 +44,21 @@ export default async function NewEstimatePage({
         clients={clients.map((client) => ({
           id: client.id,
           name: client.name,
+          companyName: client.companyName,
+          email: client.email,
+          phone: client.phone,
           properties: client.properties.map((property) => ({
             id: property.id,
             label: property.label,
             line1: property.line1,
             city: property.city,
+            state: property.state,
+            postalCode: property.postalCode,
           })),
         }))}
         defaults={{ taxPercent: Number(company?.defaultTaxPercent ?? 0), terms: company?.estimateTerms ?? "" }}
         initial={{
-          clientId: request?.clientId ?? clients[0]?.id ?? "",
+          clientId: request?.clientId ?? "",
           propertyId: request?.propertyId,
           title: request?.title ?? "",
           issueDate: today,

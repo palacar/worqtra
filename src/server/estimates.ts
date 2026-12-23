@@ -313,9 +313,10 @@ export async function decideEstimateByToken(
   return { already: false as const, status: decision };
 }
 
-export function estimateLinesToInput(lines: { description: string; quantity: unknown; unitPriceCents: number; taxable: boolean }[]) {
+export function estimateLinesToInput(lines: { description: string; details?: string | null; quantity: unknown; unitPriceCents: number; taxable: boolean }[]) {
   return lines.map((line) => ({
     description: line.description,
+    details: line.details ?? null,
     quantity: decimalToNumber(line.quantity as number),
     unitPriceCents: line.unitPriceCents,
     taxable: line.taxable,
