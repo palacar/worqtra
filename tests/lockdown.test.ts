@@ -32,7 +32,7 @@ let otherRequestId = "";
 before(async () => {
   const passwordHash = await hash("lock-test", 4);
   const company = await prisma.company.create({
-    data: { name: `Lock ${tag}`, slug: `lock-${tag}`, email: `lock@${tag}.test`, plan: "PRO", subscriptionStatus: "ACTIVE" },
+    data: { name: `Lock ${tag}`, slug: `lock-${tag}`, email: `lock@${tag}.test`, plan: "GROWTH", subscriptionStatus: "ACTIVE" },
   });
   companyIds.push(company.id);
   await prisma.user.createMany({

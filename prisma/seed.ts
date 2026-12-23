@@ -110,7 +110,7 @@ async function seedLine(passwordHash: string) {
       defaultTaxPercent: 8.25,
       estimateTerms: "This estimate is valid for 30 days. A 40% deposit schedules the work. Workmanship is warranted for one year.",
       invoiceTerms: "Payment is due within 14 days. Past-due balances accrue a 1.5% monthly finance charge.",
-      plan: "PRO",
+      plan: "GROWTH",
       subscriptionStatus: "ACTIVE",
       billingMode: "STUB",
       currentPeriodEnd: day(30),
@@ -129,7 +129,7 @@ async function seedLine(passwordHash: string) {
   await prisma.billingEvent.create({
     data: {
       companyId: company.id,
-      message: "Pro plan marked active in stub mode. $99.00 for up to 8 people. No card was charged.",
+      message: "Growth plan marked active in stub mode. $89.99 for up to 10 staff users. No card was charged.",
     },
   });
 
@@ -558,7 +558,7 @@ async function seedHarbor(passwordHash: string) {
       defaultTaxPercent: 8.25,
       estimateTerms: "Estimate valid for 21 days. Permit fees are billed at cost.",
       invoiceTerms: "Due on receipt.",
-      plan: "TEAM",
+      plan: "BUSINESS",
       subscriptionStatus: "PAST_DUE",
       billingMode: "STUB",
       currentPeriodEnd: day(-4),
@@ -576,7 +576,7 @@ async function seedHarbor(passwordHash: string) {
   await prisma.billingEvent.create({
     data: {
       companyId: company.id,
-      message: "Team plan marked past due in stub mode. $149 base plus $12 per active user. No card was charged.",
+      message: "Business plan marked past due in stub mode. $124.99 for up to 20 staff users. No card was charged.",
     },
   });
   const maren = await client(company.id, "Maren Pollock", "maren.pollock@email.test", "(713) 555-0142", "");

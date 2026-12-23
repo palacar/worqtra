@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { addDateKey, dateKeyToNoonUtc, todayKey } from "@/lib/dates";
 import { AuthError, assertCan, type Viewer } from "@/lib/guards";
 import { monthlyCents, type PlanId } from "@/lib/plans";
+import { assertPlanFitsStaff } from "@/server/seats";
 import { activateStripeSubscription, mapStripeStatus, stripeConfigured } from "@/lib/stripe";
 import { slugify } from "@/lib/utils";
 import { uploadsRoot } from "@/lib/storage";
@@ -20,7 +21,7 @@ export async function listTenants(viewer: Viewer) {
   assertMaster(viewer);
   const companies = await prisma.company.findMany({
     include: {
-      users: { where: { active: true }, select: { id: true } },
+      users: { where: { active: true, role: { in: ["ADMIN", "MANAGER", "TECHNICIAN"] } }, select: { id: true } },
       billingEvents: { orderBy: { createdAt: "desc" }, take: 1 },
     },
     orderBy: { name: "asc" },
@@ -36,7 +37,7 @@ export async function listTenants(viewer: Viewer) {
     billingMode: company.billingMode,
     currentPeriodEnd: company.currentPeriodEnd,
     activeUsers: company.users.length,
-    monthlyCents: monthlyCents(company.plan, company.users.length),
+    monthlyCents: monthlyCents(company.plan),
     latestEvent: company.billingEvents[0]?.message ?? "",
   }));
 }
@@ -51,14 +52,14 @@ export async function getTenant(viewer: Viewer, id: string) {
     },
   });
   if (!company) return null;
-  const activeUsers = company.users.filter((user) => user.active).length;
-  return { ...company, activeUsers, monthlyCents: monthlyCents(company.plan, activeUsers), stripeConfigured: stripeConfigured() };
+  const activeUsers = company.users.filter((user) => user.active && user.role !== "MASTER").length;
+  return { ...company, activeUsers, monthlyCents: monthlyCents(company.plan), stripeConfigured: stripeConfigured() };
 }
 
 const createSchema = z.object({
   name: z.string().trim().min(2).max(160),
   email: z.string().trim().email(),
-  plan: z.enum(["STARTER", "PRO", "TEAM"]),
+  plan: z.enum(["STARTER", "GROWTH", "BUSINESS"]),
   adminName: z.string().trim().min(1).max(120),
   adminEmail: z.string().trim().email(),
   adminPassword: z.string().min(8),
@@ -116,6 +117,7 @@ export async function setTenantPlan(viewer: Viewer, companyId: string, plan: Pla
   assertMaster(viewer);
   const company = await prisma.company.findUnique({ where: { id: companyId } });
   if (!company) throw new AuthError("Company not found.");
+  await assertPlanFitsStaff(companyId, plan as PlanId);
   await prisma.company.update({ where: { id: companyId }, data: { plan } });
   await logEvent(companyId, `Plan set to ${plan}. ${company.billingMode === "STRIPE" ? "Activate to sync Stripe." : "Stub mode, nothing was charged."}`);
 }
@@ -124,7 +126,7 @@ export async function setTenantSubscription(viewer: Viewer, companyId: string, s
   assertMaster(viewer);
   const company = await prisma.company.findUnique({
     where: { id: companyId },
-    include: { users: { where: { active: true }, select: { id: true } } },
+    include: { users: { where: { active: true, role: { in: ["ADMIN", "MANAGER", "TECHNICIAN"] } }, select: { id: true } } },
   });
   if (!company) throw new AuthError("Company not found.");
   if (status === "ACTIVE" && stripeConfigured()) {
@@ -133,7 +135,6 @@ export async function setTenantSubscription(viewer: Viewer, companyId: string, s
       name: company.name,
       email: company.email,
       plan: company.plan as PlanId,
-      activeUsers: company.users.length,
       stripeCustomerId: company.stripeCustomerId,
       stripeSubscriptionId: company.stripeSubscriptionId,
     });
@@ -160,7 +161,7 @@ export async function setTenantSubscription(viewer: Viewer, companyId: string, s
   await logEvent(
     companyId,
     status === "ACTIVE"
-      ? `Marked active in stub mode. Monthly amount follows ${company.plan} for ${company.users.length} active users. No card was charged.`
+      ? `Marked active in stub mode. Monthly amount follows ${company.plan} for ${company.users.length} staff users. No card was charged.`
       : `Subscription marked ${status}.`,
   );
 }

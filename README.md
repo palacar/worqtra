@@ -47,7 +47,7 @@ Every demo account uses the password `Worqtra-demo-2026`.
 | Morgan Lee | morgan.lee@harborlight.test | Manager, Harborlight Electric |
 | Andre Brooks | andre.brooks@harborlight.test | Technician, Harborlight Electric |
 
-Line Remodeling is on the Pro plan and active. Harborlight Electric is on the Team plan and past due, so the two workspaces are easy to tell apart.
+Line Remodeling is on the Growth plan and active. Harborlight Electric is on the Business plan and past due, so the two workspaces are easy to tell apart.
 
 ## Environment variables
 
@@ -58,12 +58,9 @@ Line Remodeling is on the Pro plan and active. Harborlight Electric is on the Te
 | `NEXT_PUBLIC_APP_URL` | no on Render | Public origin used in client links. Production uses `https://app.worqtra.com`. If it is empty, the app uses `RENDER_EXTERNAL_URL` |
 | `STRIPE_SECRET_KEY` | no | When empty, subscriptions and client card payments stay in stub mode |
 | `STRIPE_WEBHOOK_SECRET` | no | Verifies `POST /api/stripe/webhook` |
-| `STRIPE_PRICE_STARTER` | no | Stripe Price id for the Starter base fee |
-| `STRIPE_PRICE_STARTER_SEAT` | no | Stripe Price id for each Starter user past the included 3 |
-| `STRIPE_PRICE_PRO` | no | Stripe Price id for the Pro base fee |
-| `STRIPE_PRICE_PRO_SEAT` | no | Stripe Price id for each Pro user past the included 8 |
-| `STRIPE_PRICE_TEAM_BASE` | no | Stripe Price id for the Team base fee |
-| `STRIPE_PRICE_TEAM_SEAT` | no | Stripe Price id for every active Team user |
+| `STRIPE_PRICE_STARTER` | no | Stripe Price id for Starter, $49.99 a month, up to 5 staff users |
+| `STRIPE_PRICE_GROWTH` | no | Stripe Price id for Growth, $89.99 a month, up to 10 staff users |
+| `STRIPE_PRICE_BUSINESS` | no | Stripe Price id for Business, $124.99 a month, up to 20 staff users |
 | `SMTP_HOST` | no | When empty, estimate and invoice email is logged as stubbed |
 | `SMTP_PORT` | no | Defaults to 587 |
 | `SMTP_SECURE` | no | `true` for implicit TLS |
@@ -96,9 +93,11 @@ Line Remodeling is on the Pro plan and active. Harborlight Electric is on the Te
 
 | Plan | Price |
 | --- | --- |
-| Starter | $49 / month, 3 users included, then $8 per extra user |
-| Pro | $99 / month, 8 users included, then $10 per extra user |
-| Team | $149 / month plus $12 per active user |
+| Starter | $49.99 / month, up to 5 staff users |
+| Growth | $89.99 / month, up to 10 staff users |
+| Business | $124.99 / month, up to 20 staff users |
+
+Clients never count as users. Only active Admin, Manager, and Technician accounts count toward the plan limit.
 
 The master screen shows the calculated monthly amount. In stub mode nothing is sent to Stripe.
 

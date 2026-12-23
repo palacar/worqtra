@@ -28,7 +28,7 @@ export default async function TenantPage({ params }: { params: Promise<{ id: str
         </div>
         <p className="mt-4 font-serif text-3xl">{money(company.monthlyCents)} / month</p>
         <p className="text-sm text-stone-500">
-          {company.plan} · {company.activeUsers} active people · {company.billingMode === "STRIPE" ? "Stripe" : "Stub, no card charged"}
+          {company.plan} · {company.activeUsers} staff users · clients never count · {company.billingMode === "STRIPE" ? "Stripe" : "Stub, no card charged"}
           {company.stripeConfigured ? "" : ". Stripe keys are not set."}
         </p>
         <h2 className="mt-8 font-serif text-2xl">People</h2>

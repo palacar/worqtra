@@ -63,11 +63,10 @@ describe("invoice status and aging", () => {
 });
 
 describe("plans and labor", () => {
-  it("prices seats the way the README describes", () => {
-    assert.equal(monthlyCents("STARTER", 3), 4900);
-    assert.equal(monthlyCents("STARTER", 5), 6500);
-    assert.equal(monthlyCents("PRO", 8), 9900);
-    assert.equal(monthlyCents("TEAM", 3), 18500);
+  it("prices the flat Starter, Growth, and Business plans", () => {
+    assert.equal(monthlyCents("STARTER"), 4999);
+    assert.equal(monthlyCents("GROWTH"), 8999);
+    assert.equal(monthlyCents("BUSINESS"), 12499);
   });
 
   it("rounds labor cost from hours and the hourly rate", () => {

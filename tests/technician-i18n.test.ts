@@ -25,7 +25,7 @@ let jobId = "";
 before(async () => {
   const passwordHash = await hash("tech-i18n", 4);
   const company = await prisma.company.create({
-    data: { name: `I18n ${tag}`, slug: `i18n-${tag}`, email: `office@${tag}.test`, plan: "PRO", subscriptionStatus: "ACTIVE" },
+    data: { name: `I18n ${tag}`, slug: `i18n-${tag}`, email: `office@${tag}.test`, plan: "GROWTH", subscriptionStatus: "ACTIVE" },
   });
   companyIds.push(company.id);
   await prisma.user.createMany({

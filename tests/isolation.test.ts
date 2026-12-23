@@ -25,7 +25,7 @@ function viewer(userId: string, role: Viewer["role"], companyId: string | null, 
 before(async () => {
   const passwordHash = await hash("isolation-test", 4);
   const companyA = await prisma.company.create({
-    data: { name: `Alpha ${tag}`, slug: `alpha-${tag}`, email: `a@${tag}.test`, plan: "PRO", subscriptionStatus: "ACTIVE" },
+    data: { name: `Alpha ${tag}`, slug: `alpha-${tag}`, email: `a@${tag}.test`, plan: "GROWTH", subscriptionStatus: "ACTIVE" },
   });
   const companyB = await prisma.company.create({
     data: { name: `Beta ${tag}`, slug: `beta-${tag}`, email: `b@${tag}.test` },

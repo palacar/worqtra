@@ -4,6 +4,7 @@ import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
 import { requireActiveCompany } from "@/server/scope";
+import { assertSeatAvailable } from "@/server/seats";
 
 const memberSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(120),
@@ -37,6 +38,7 @@ export async function createMember(viewer: Viewer, input: unknown) {
   assertCan(viewer, "team.manage");
   await requireActiveCompany(companyId, viewer);
   const data = memberSchema.parse(input);
+  await assertSeatAvailable(companyId);
   const count = await prisma.user.count({ where: { companyId } });
   return prisma.user.create({
     data: {
@@ -62,6 +64,7 @@ export async function updateMember(
   await requireActiveCompany(companyId, viewer);
   const current = await assertAdminRemains(companyId, userId, input);
   if (input.role === "MASTER" as Role) throw new AuthError("That role cannot be assigned here.");
+  if (input.active === true && !current.active) await assertSeatAvailable(companyId);
   return prisma.user.update({
     where: { id: current.id },
     data: {

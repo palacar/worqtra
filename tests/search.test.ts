@@ -37,7 +37,7 @@ let requestNumber = "";
 before(async () => {
   const passwordHash = await hash("search-test", 4);
   const companyA = await prisma.company.create({
-    data: { name: `Search Alpha ${tag}`, slug: `search-alpha-${tag}`, email: `alpha@${tag}.test`, plan: "PRO", subscriptionStatus: "ACTIVE" },
+    data: { name: `Search Alpha ${tag}`, slug: `search-alpha-${tag}`, email: `alpha@${tag}.test`, plan: "GROWTH", subscriptionStatus: "ACTIVE" },
   });
   const companyB = await prisma.company.create({
     data: { name: `Search Beta ${tag}`, slug: `search-beta-${tag}`, email: `beta@${tag}.test`, plan: "STARTER", subscriptionStatus: "ACTIVE" },

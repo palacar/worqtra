@@ -26,7 +26,7 @@ let clientBId = "";
 before(async () => {
   const passwordHash = await hash("schedule-test", 4);
   const companyA = await prisma.company.create({
-    data: { name: `Sched Alpha ${tag}`, slug: `sched-alpha-${tag}`, email: `a@${tag}.test`, plan: "PRO", subscriptionStatus: "ACTIVE" },
+    data: { name: `Sched Alpha ${tag}`, slug: `sched-alpha-${tag}`, email: `a@${tag}.test`, plan: "GROWTH", subscriptionStatus: "ACTIVE" },
   });
   const companyB = await prisma.company.create({
     data: { name: `Sched Beta ${tag}`, slug: `sched-beta-${tag}`, email: `b@${tag}.test`, plan: "STARTER", subscriptionStatus: "ACTIVE" },

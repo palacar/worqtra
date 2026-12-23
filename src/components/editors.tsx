@@ -639,9 +639,9 @@ export function TenantForm() {
       <div>
         <Label htmlFor="plan">Plan</Label>
         <select id="plan" name="plan" className={selectClass} defaultValue="STARTER">
-          <option value="STARTER">Starter · $49</option>
-          <option value="PRO">Pro · $99</option>
-          <option value="TEAM">Team · $149 + seats</option>
+          <option value="STARTER">Starter · $49.99 · up to 5</option>
+          <option value="GROWTH">Growth · $89.99 · up to 10</option>
+          <option value="BUSINESS">Business · $124.99 · up to 20</option>
         </select>
       </div>
       <Field name="adminName" label="First admin name" />
@@ -659,7 +659,7 @@ export function BillingControls({ companyId, plan, status, suspended }: { compan
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        {(["STARTER", "PRO", "TEAM"] as const).map((item) => (
+        {(["STARTER", "GROWTH", "BUSINESS"] as const).map((item) => (
           <Button key={item} size="sm" variant={item === plan ? "default" : "outline"} disabled={pending} onClick={() => void submit(() => setPlanAction(companyId, item))}>
             {item}
           </Button>

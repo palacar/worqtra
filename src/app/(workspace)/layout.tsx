@@ -28,7 +28,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   }
   const company = await prisma.company.findUnique({ where: { id: viewer.companyId } });
   if (!company) redirect("/login");
-  const users = await prisma.user.count({ where: { companyId: company.id, active: true } });
+  const users = await prisma.user.count({ where: { companyId: company.id, active: true, role: { in: ["ADMIN", "MANAGER", "TECHNICIAN"] } } });
   const role = accessRole(viewer);
   const lang = langOf(viewer);
   const copy = messages(lang);
@@ -41,7 +41,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
       ? lang === "es"
         ? copy.billingIssue
         : "This workspace has a billing issue. Ask an admin."
-      : `The Worqtra subscription is past due. ${company.plan} for ${users} people is ${money(monthlyCents(company.plan, users))} a month.`;
+      : `The Worqtra subscription is past due. ${company.plan} for ${users} people is ${money(monthlyCents(company.plan))} a month.`;
   } else if (company.subscriptionStatus === "CANCELED") {
     banner = technician
       ? lang === "es"

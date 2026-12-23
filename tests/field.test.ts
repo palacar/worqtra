@@ -40,7 +40,7 @@ let otherJobId = "";
 before(async () => {
   const passwordHash = await hash("field-test", 4);
   const companyA = await prisma.company.create({
-    data: { name: `Field Alpha ${tag}`, slug: `field-alpha-${tag}`, email: `a@${tag}.test`, plan: "PRO", subscriptionStatus: "ACTIVE" },
+    data: { name: `Field Alpha ${tag}`, slug: `field-alpha-${tag}`, email: `a@${tag}.test`, plan: "GROWTH", subscriptionStatus: "ACTIVE" },
   });
   const companyB = await prisma.company.create({
     data: { name: `Field Beta ${tag}`, slug: `field-beta-${tag}`, email: `b@${tag}.test`, plan: "STARTER", subscriptionStatus: "ACTIVE" },

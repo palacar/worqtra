@@ -1,4 +1,6 @@
-export type PlanId = "STARTER" | "PRO" | "TEAM";
+export type PlanId = "STARTER" | "GROWTH" | "BUSINESS";
+
+export const STAFF_ROLES = ["ADMIN", "MANAGER", "TECHNICIAN"] as const;
 
 export const PLANS: Record<
   PlanId,
@@ -6,51 +8,45 @@ export const PLANS: Record<
     name: string;
     blurb: string;
     baseCents: number;
-    includedUsers: number;
-    extraUserCents: number;
-    envBase: string;
-    envSeat: string;
+    maxUsers: number;
+    envPrice: string;
   }
 > = {
   STARTER: {
     name: "Starter",
-    blurb: "Pipeline, estimates, and invoices for a small crew.",
-    baseCents: 4900,
-    includedUsers: 3,
-    extraUserCents: 800,
-    envBase: "STRIPE_PRICE_STARTER",
-    envSeat: "STRIPE_PRICE_STARTER_SEAT",
+    blurb: "Every feature for up to 5 staff users.",
+    baseCents: 4999,
+    maxUsers: 5,
+    envPrice: "STRIPE_PRICE_STARTER",
   },
-  PRO: {
-    name: "Pro",
-    blurb: "Scheduling, approvals, bookkeeping, and reports.",
-    baseCents: 9900,
-    includedUsers: 8,
-    extraUserCents: 1000,
-    envBase: "STRIPE_PRICE_PRO",
-    envSeat: "STRIPE_PRICE_PRO_SEAT",
+  GROWTH: {
+    name: "Growth",
+    blurb: "Every feature for 6 to 10 staff users.",
+    baseCents: 8999,
+    maxUsers: 10,
+    envPrice: "STRIPE_PRICE_GROWTH",
   },
-  TEAM: {
-    name: "Team",
-    blurb: "Base fee plus a seat for every active user.",
-    baseCents: 14900,
-    includedUsers: 0,
-    extraUserCents: 1200,
-    envBase: "STRIPE_PRICE_TEAM_BASE",
-    envSeat: "STRIPE_PRICE_TEAM_SEAT",
+  BUSINESS: {
+    name: "Business",
+    blurb: "Every feature for 11 to 20 staff users.",
+    baseCents: 12499,
+    maxUsers: 20,
+    envPrice: "STRIPE_PRICE_BUSINESS",
   },
 };
 
-export function monthlyCents(plan: PlanId, activeUsers: number) {
-  const spec = PLANS[plan];
-  const users = Math.max(0, activeUsers);
-  if (plan === "TEAM") return spec.baseCents + users * spec.extraUserCents;
-  const extra = Math.max(0, users - spec.includedUsers);
-  return spec.baseCents + extra * spec.extraUserCents;
+export function monthlyCents(plan: PlanId) {
+  return PLANS[plan].baseCents;
 }
 
-export function seatQuantity(plan: PlanId, activeUsers: number) {
-  const spec = PLANS[plan];
-  if (plan === "TEAM") return Math.max(0, activeUsers);
-  return Math.max(0, activeUsers - spec.includedUsers);
+export function seatLimit(plan: PlanId) {
+  return PLANS[plan].maxUsers;
+}
+
+export function staffSeatWhere(companyId: string) {
+  return {
+    companyId,
+    active: true,
+    role: { in: [...STAFF_ROLES] },
+  };
 }

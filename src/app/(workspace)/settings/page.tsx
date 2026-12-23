@@ -79,11 +79,11 @@ export default async function SettingsPage() {
         <div className="rounded-2xl border border-line bg-paper p-5">
           <h2 className="font-serif text-2xl">Worqtra plan</h2>
           <p className="mt-2 text-sm">{plan.name} · {plan.blurb}</p>
-          <p className="mt-2 font-serif text-3xl">{money(monthlyCents(company.plan, activeUsers))}</p>
+          <p className="mt-2 font-serif text-3xl">{money(monthlyCents(company.plan))}</p>
           <p className="text-sm text-stone-500">
-            {activeUsers} active people · {company.subscriptionStatus.toLowerCase().replaceAll("_", " ")} · {company.billingMode === "STRIPE" ? "Stripe" : "stub billing"}
+            {activeUsers} of {plan.maxUsers} staff users · {company.subscriptionStatus.toLowerCase().replaceAll("_", " ")} · {company.billingMode === "STRIPE" ? "Stripe" : "stub billing"}
           </p>
-          <p className="mt-3 text-sm text-stone-600">Plan changes are made by the Worqtra master account. This company cannot change its own subscription.</p>
+          <p className="mt-3 text-sm text-stone-600">Clients never count as users. Plan changes are made by the Worqtra master account. This company cannot change its own subscription.</p>
         </div>
         {logo && !canEditLogo ? (
           <div className="rounded-2xl border border-line bg-paper p-5">

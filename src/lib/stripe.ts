@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { PLANS, seatQuantity, type PlanId } from "@/lib/plans";
+import { PLANS, type PlanId } from "@/lib/plans";
 import { AuthError } from "@/lib/guards";
 
 export function stripeConfigured() {
@@ -16,18 +16,11 @@ function periodEndOf(subscription: Stripe.Subscription) {
   return typeof value === "number" ? new Date(value * 1000) : null;
 }
 
-function priceItems(plan: PlanId, activeUsers: number) {
+function priceItems(plan: PlanId) {
   const spec = PLANS[plan];
-  const base = process.env[spec.envBase];
-  if (!base) throw new AuthError(`Stripe is configured, but ${spec.envBase} is not set.`);
-  const items: { price: string; quantity?: number }[] = [{ price: base }];
-  const seats = seatQuantity(plan, activeUsers);
-  const seatPrice = process.env[spec.envSeat];
-  if (seats > 0) {
-    if (!seatPrice) throw new AuthError(`Stripe is configured, but ${spec.envSeat} is not set.`);
-    items.push({ price: seatPrice, quantity: seats });
-  }
-  return items;
+  const price = process.env[spec.envPrice];
+  if (!price) throw new AuthError(`Stripe is configured, but ${spec.envPrice} is not set.`);
+  return [{ price, quantity: 1 }];
 }
 
 export async function activateStripeSubscription(input: {
@@ -35,13 +28,12 @@ export async function activateStripeSubscription(input: {
   name: string;
   email: string;
   plan: PlanId;
-  activeUsers: number;
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
 }) {
   const stripe = stripeClient();
   if (!stripe) return { mode: "stub" as const };
-  const items = priceItems(input.plan, input.activeUsers);
+  const items = priceItems(input.plan);
   let customerId = input.stripeCustomerId;
   if (!customerId) {
     const customer = await stripe.customers.create({

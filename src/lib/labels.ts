@@ -43,8 +43,8 @@ export const STATUS_LABEL: Record<string, string> = {
   STUB: "Stub",
   STRIPE: "Stripe",
   STARTER: "Starter",
-  PRO: "Pro",
-  TEAM: "Team",
+  GROWTH: "Growth",
+  BUSINESS: "Business",
 };
 
 export function statusLabel(status: string) {

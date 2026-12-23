@@ -43,7 +43,7 @@ export async function getSettings(viewer: Viewer) {
   }
   const [company, users] = await Promise.all([
     prisma.company.findUnique({ where: { id: companyId } }),
-    prisma.user.count({ where: { companyId, active: true } }),
+    prisma.user.count({ where: { companyId, active: true, role: { in: ["ADMIN", "MANAGER", "TECHNICIAN"] } } }),
   ]);
   return { company, activeUsers: users, technician: false as const };
 }

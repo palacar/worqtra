@@ -12,7 +12,7 @@ export async function getDashboard(viewer: Viewer) {
   const dayEnd = zonedDateTime(addDateKey(today, 1), "00:00");
   const weekStart = zonedDateTime(addDateKey(today, -6), "00:00");
   const company = await prisma.company.findUnique({ where: { id: companyId } });
-  const [visits, openClock, invoices, estimates, pendingTime, pendingExpenses, weekEntries, users, openRequests, openEstimates, openJobs] = await Promise.all([
+  const [visits, openClock, invoices, estimates, pendingTime, pendingExpenses, weekEntries, openRequests, openEstimates, openJobs] = await Promise.all([
     prisma.visit.findMany({
       where: {
         companyId,
@@ -53,7 +53,6 @@ export async function getDashboard(viewer: Viewer) {
       },
       include: { user: true },
     }),
-    prisma.user.count({ where: { companyId, active: true } }),
     prisma.request.count({ where: { companyId, status: { in: ["NEW", "ASSESSED", "QUOTED"] } } }),
     prisma.estimate.count({ where: { companyId, status: { in: ["DRAFT", "SENT", "VIEWED", "CHANGES_REQUESTED"] } } }),
     prisma.job.count({ where: { companyId, status: { in: ["UNSCHEDULED", "SCHEDULED", "IN_PROGRESS"] } } }),
@@ -79,7 +78,7 @@ export async function getDashboard(viewer: Viewer) {
 
   return {
     company,
-    subscriptionMonthly: company ? monthlyCents(company.plan, users) : 0,
+    subscriptionMonthly: company ? monthlyCents(company.plan) : 0,
     visits,
     openClock,
     weekHours,
