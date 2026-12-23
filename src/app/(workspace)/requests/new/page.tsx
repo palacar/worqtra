@@ -15,7 +15,7 @@ export default async function NewRequestPage({
 }) {
   const viewer = await requireViewer();
   const clients = await clientOptions(viewer);
-  const clientId = oneParam((await searchParams).client) || clients[0]?.id;
+  const clientId = oneParam((await searchParams).client) || "";
   if (await createsBlocked(viewer)) {
     return (
       <div className="max-w-xl">
@@ -29,7 +29,21 @@ export default async function NewRequestPage({
       <PageHeader eyebrow="Requests" title="New request" />
       <div className="rounded-2xl border border-line bg-paper p-5">
         <RequestForm
-          clients={clients.map((client) => ({ id: client.id, name: client.name, properties: client.properties }))}
+          clients={clients.map((client) => ({
+            id: client.id,
+            name: client.name,
+            companyName: client.companyName,
+            email: client.email,
+            phone: client.phone,
+            properties: client.properties.map((property) => ({
+              id: property.id,
+              label: property.label,
+              line1: property.line1,
+              city: property.city,
+              state: property.state,
+              postalCode: property.postalCode,
+            })),
+          }))}
           initial={clientId ? { id: "", clientId, propertyId: null, title: "", description: "", preferredDate: "", status: "NEW" } : undefined}
         />
       </div>

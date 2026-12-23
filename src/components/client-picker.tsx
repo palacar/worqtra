@@ -145,6 +145,7 @@ export function ClientPicker({
             className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault();
+              event.stopPropagation();
               void createClient(event.currentTarget);
             }}
           >
@@ -206,6 +207,7 @@ export function PropertyPicker({
 }) {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState({ label: "Service address", line1: "", city: "", state: "", postalCode: "" });
   if (!client) {
     return (
       <div>
@@ -234,47 +236,57 @@ export function PropertyPicker({
         {adding ? "Cancel" : "+ Add property"}
       </button>
       {adding ? (
-        <form
-          className="space-y-2 rounded-xl border border-line bg-white p-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const data = new FormData(event.currentTarget);
-            void addPropertyAction(client.id, {
-              label: String(data.get("label") ?? "Service address"),
-              line1: String(data.get("line1") ?? ""),
-              city: String(data.get("city") ?? ""),
-              state: String(data.get("state") ?? ""),
-              postalCode: String(data.get("postalCode") ?? ""),
-            }).then((result) => {
-              if (!result.ok || !("id" in result) || !result.id) {
-                setError(result.ok ? "The property could not be saved." : result.error);
-                return;
-              }
-              const property = {
-                id: result.id,
-                label: String(data.get("label") ?? "Service address"),
-                line1: String(data.get("line1") ?? ""),
-                city: String(data.get("city") ?? ""),
-                state: String(data.get("state") ?? ""),
-                postalCode: String(data.get("postalCode") ?? ""),
-              };
-              onPropertyAdded(property);
-              onSelect(property.id);
-              setAdding(false);
-              setError(null);
-            });
-          }}
-        >
-          <Input name="label" placeholder="Label" defaultValue="Service address" />
-          <Input name="line1" placeholder="Street address" required />
+        <div className="space-y-2 rounded-xl border border-line bg-white p-3">
+          <Input placeholder="Label" value={draft.label} onChange={(event) => setDraft((current) => ({ ...current, label: event.target.value }))} />
+          <Input placeholder="Street address" value={draft.line1} onChange={(event) => setDraft((current) => ({ ...current, line1: event.target.value }))} />
           <div className="grid gap-2 sm:grid-cols-3">
-            <Input name="city" placeholder="City" required />
-            <Input name="state" placeholder="State" required />
-            <Input name="postalCode" placeholder="Postal code" required />
+            <Input placeholder="City" value={draft.city} onChange={(event) => setDraft((current) => ({ ...current, city: event.target.value }))} />
+            <Input placeholder="State" value={draft.state} onChange={(event) => setDraft((current) => ({ ...current, state: event.target.value }))} />
+            <Input placeholder="Postal code" value={draft.postalCode} onChange={(event) => setDraft((current) => ({ ...current, postalCode: event.target.value }))} />
           </div>
           {error ? <p className="text-sm text-red-700">{error}</p> : null}
-          <Button size="sm">Save property</Button>
-        </form>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              const line1 = draft.line1.trim();
+              const city = draft.city.trim();
+              const state = draft.state.trim();
+              const postalCode = draft.postalCode.trim();
+              if (!line1 || !city || !state || !postalCode) {
+                setError("Add the street, city, state, and postal code.");
+                return;
+              }
+              void addPropertyAction(client.id, {
+                label: draft.label.trim() || "Service address",
+                line1,
+                city,
+                state,
+                postalCode,
+              }).then((result) => {
+                if (!result.ok || !("id" in result) || !result.id) {
+                  setError(result.ok ? "The property could not be saved." : result.error);
+                  return;
+                }
+                const property = {
+                  id: result.id,
+                  label: draft.label.trim() || "Service address",
+                  line1,
+                  city,
+                  state,
+                  postalCode,
+                };
+                onPropertyAdded(property);
+                onSelect(property.id);
+                setAdding(false);
+                setDraft({ label: "Service address", line1: "", city: "", state: "", postalCode: "" });
+                setError(null);
+              });
+            }}
+          >
+            Save property
+          </Button>
+        </div>
       ) : null}
     </div>
   );

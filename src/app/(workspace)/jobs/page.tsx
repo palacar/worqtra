@@ -7,7 +7,11 @@ import { formatAddress } from "@/lib/format";
 import { langOf, localeOf, messages } from "@/lib/i18n";
 import { moneySearchText } from "@/lib/search-match";
 import { listJobs } from "@/server/jobs";
+import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
+import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
+import { can } from "@/lib/permissions";
+import { accessRole } from "@/lib/guards";
 
 export async function generateMetadata() {
   const viewer = await requireViewer();
@@ -22,13 +26,17 @@ export default async function JobsPage() {
   const lang = technician ? langOf(viewer) : "en";
   const copy = messages(lang);
   const locale = localeOf(lang);
+  const canCreate = can(accessRole(viewer), "jobs.write");
+  const blocked = canCreate ? await createsBlocked(viewer) : false;
   return (
     <div>
       <PageHeader
         eyebrow={technician ? copy.work : "Work"}
         title={technician ? copy.myJobs : "Jobs"}
-        description={technician ? copy.jobsSubtitle : "Jobs come from approved estimates. Technicians only see work assigned to them."}
+        description={technician ? copy.jobsSubtitle : "Create a job from scratch, or convert an approved quote. Technicians only see work assigned to them."}
+        action={canCreate && !blocked ? { href: "/jobs/new", label: "New job" } : undefined}
       />
+      {blocked ? <div className="mb-4"><SuspendedCreateNotice /></div> : null}
       <ListSearch
         targetId="jobs-list"
         placeholder={technician ? copy.searchJobs : "Search number, title, client, address, or amount"}

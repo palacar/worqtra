@@ -78,7 +78,7 @@ export function DocumentForm({
       }),
     ),
   );
-  const [clientId, setClientId] = useState(initial?.clientId ?? (mode === "estimate" ? "" : clients[0]?.id ?? ""));
+  const [clientId, setClientId] = useState(initial?.clientId ?? "");
   const [propertyId, setPropertyId] = useState(initial?.propertyId ?? "");
   const [title, setTitle] = useState(initial?.title ?? "");
   const [issueDate, setIssueDate] = useState(initial?.issueDate ?? "");
@@ -219,68 +219,26 @@ export function DocumentForm({
     <form onSubmit={onSubmit} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="space-y-5 rounded-2xl border border-line bg-paper p-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          {mode === "estimate" ? (
-            <>
-              <ClientPicker
-                clients={clientChoices}
-                clientId={clientId}
-                disabled={initial?.lockClient}
-                onClientsChange={setClientChoices}
-                onSelect={(nextClientId, nextPropertyId) => {
-                  setClientId(nextClientId);
-                  setPropertyId(nextPropertyId);
-                }}
-              />
-              <PropertyPicker
-                client={client ?? null}
-                propertyId={propertyId ?? ""}
-                onSelect={setPropertyId}
-                onPropertyAdded={(property) => {
-                  setClientChoices((current) =>
-                    current.map((item) => (item.id === clientId ? { ...item, properties: [...item.properties, property] } : item)),
-                  );
-                }}
-              />
-            </>
-          ) : (
-            <>
-              <div>
-                <Label htmlFor="client">Client</Label>
-                <select
-                  id="client"
-                  className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm"
-                  value={clientId}
-                  disabled={initial?.lockClient}
-                  onChange={(event) => {
-                    setClientId(event.target.value);
-                    setPropertyId("");
-                  }}
-                >
-                  {clientChoices.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <Label htmlFor="property">Property</Label>
-                <select
-                  id="property"
-                  className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm"
-                  value={propertyId ?? ""}
-                  onChange={(event) => setPropertyId(event.target.value)}
-                >
-                  <option value="">No property</option>
-                  {client?.properties.map((property) => (
-                    <option key={property.id} value={property.id}>
-                      {property.label} · {property.line1}, {property.city}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </>
-          )}
+          <ClientPicker
+            clients={clientChoices}
+            clientId={clientId}
+            disabled={initial?.lockClient}
+            onClientsChange={setClientChoices}
+            onSelect={(nextClientId, nextPropertyId) => {
+              setClientId(nextClientId);
+              setPropertyId(nextPropertyId);
+            }}
+          />
+          <PropertyPicker
+            client={client ?? null}
+            propertyId={propertyId ?? ""}
+            onSelect={setPropertyId}
+            onPropertyAdded={(property) => {
+              setClientChoices((current) =>
+                current.map((item) => (item.id === clientId ? { ...item, properties: [...item.properties, property] } : item)),
+              );
+            }}
+          />
           <div className="sm:col-span-2">
             <Label htmlFor="title">Title</Label>
             <Input id="title" value={title} onChange={(event) => setTitle(event.target.value)} required />

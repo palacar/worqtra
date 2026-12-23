@@ -1,0 +1,45 @@
+import { JobForm } from "@/components/editors";
+import { PageHeader } from "@/components/page-header";
+import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
+import { clientOptions } from "@/server/clients";
+import { createsBlocked } from "@/server/scope";
+import { requireViewer } from "@/server/viewer";
+
+export const metadata = { title: "New job" };
+
+export default async function NewJobPage() {
+  const viewer = await requireViewer();
+  const clients = await clientOptions(viewer);
+  if (await createsBlocked(viewer)) {
+    return (
+      <div className="max-w-xl">
+        <PageHeader eyebrow="Jobs" title="New job" />
+        <SuspendedCreateNotice />
+      </div>
+    );
+  }
+  return (
+    <div className="max-w-xl">
+      <PageHeader eyebrow="Jobs" title="New job" description="Start a job without waiting for a quote. Pick a client, or create one without leaving this form." />
+      <div className="rounded-2xl border border-line bg-paper p-5">
+        <JobForm
+          clients={clients.map((client) => ({
+            id: client.id,
+            name: client.name,
+            companyName: client.companyName,
+            email: client.email,
+            phone: client.phone,
+            properties: client.properties.map((property) => ({
+              id: property.id,
+              label: property.label,
+              line1: property.line1,
+              city: property.city,
+              state: property.state,
+              postalCode: property.postalCode,
+            })),
+          }))}
+        />
+      </div>
+    </div>
+  );
+}

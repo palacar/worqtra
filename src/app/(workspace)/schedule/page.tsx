@@ -146,7 +146,17 @@ export default async function SchedulePage({
         clients={clients.map((client) => ({
           id: client.id,
           name: client.name,
-          properties: client.properties.map((property) => ({ id: property.id, label: `${property.label} · ${property.line1}` })),
+          companyName: client.companyName,
+          email: client.email,
+          phone: client.phone,
+          properties: client.properties.map((property) => ({
+            id: property.id,
+            label: property.label,
+            line1: property.line1,
+            city: property.city,
+            state: property.state,
+            postalCode: property.postalCode,
+          })),
         }))}
         jobs={openJobs.map((job) => ({ id: job.id, label: `${job.number} · ${job.title} · ${job.client.name}` }))}
         requests={requests

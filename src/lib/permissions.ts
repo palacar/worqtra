@@ -68,6 +68,7 @@ export function can(role: RoleName, permission: Permission) {
 
 export function technicianForbiddenPath(pathname: string) {
   if (/^\/requests\/(?!new$)[^/]+$/.test(pathname)) return false;
+  if (pathname === "/jobs/new" || pathname.startsWith("/jobs/new/")) return true;
   const blocked = ["/pipeline", "/clients", "/estimates", "/invoices", "/requests", "/bookkeeping", "/reports", "/team", "/expenses"];
   const blockedApi = ["/api/estimates", "/api/invoices", "/api/reports", "/api/expenses"];
   return blocked.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)) || blockedApi.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -85,6 +86,7 @@ export function permissionForPath(pathname: string): Permission | null {
   if (pathname.startsWith("/invoices")) return "invoices.view";
   if (pathname === "/requests" || pathname.startsWith("/requests/new")) return "pipeline.view";
   if (pathname.startsWith("/requests/")) return null;
+  if (pathname === "/jobs/new") return "jobs.write";
   if (pathname.startsWith("/jobs")) return "jobs.view";
   if (pathname.startsWith("/schedule")) return "schedule.view";
   if (pathname.startsWith("/timesheets")) return "time.view";

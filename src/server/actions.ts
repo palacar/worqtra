@@ -484,6 +484,16 @@ export async function createScheduledRequestAction(input: {
   return result;
 }
 
+export async function createJobAction(input: { clientId: string; propertyId?: string | null; title: string; description?: string }) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const job = await createJob(viewer, input);
+    return { id: job.id };
+  });
+  if (result.ok) refresh("/jobs", "/pipeline");
+  return result;
+}
+
 export async function createScheduledJobAction(input: {
   clientId: string;
   propertyId?: string | null;

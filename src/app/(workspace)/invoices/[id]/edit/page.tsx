@@ -22,7 +22,10 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
         clients={clients.map((client) => ({
           id: client.id,
           name: client.name,
-          properties: client.properties.map((property) => ({ id: property.id, label: property.label, line1: property.line1, city: property.city })),
+          companyName: client.companyName,
+          email: client.email,
+          phone: client.phone,
+          properties: client.properties.map((property) => ({ id: property.id, label: property.label, line1: property.line1, city: property.city, state: property.state, postalCode: property.postalCode })),
         }))}
         defaults={{ taxPercent: Number(invoice.taxPercent), terms: invoice.terms }}
         initial={{

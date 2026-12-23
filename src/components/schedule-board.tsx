@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   createScheduledJobAction,
   createScheduledRequestAction,
@@ -10,12 +10,14 @@ import {
   removeFromCalendarAction,
   scheduleExistingRequestAction,
 } from "@/server/actions";
+import { ClientPicker, PropertyPicker } from "@/components/client-picker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatTimeFromMinutes, formatWeekday } from "@/lib/dates";
+import type { ClientPickerOption } from "@/lib/client-picker";
 
 const START = 7 * 60;
 const END = 18 * 60;
@@ -35,7 +37,6 @@ export type CalendarItem = {
 };
 
 type Option = { id: string; label: string; clientId?: string };
-type ClientOption = { id: string; name: string; properties: { id: string; label: string }[] };
 
 type Menu =
   | { type: "day"; date: string; x: number; y: number }
@@ -61,7 +62,7 @@ export function ScheduleBoard({
   today: string;
   columns: { day: string; items: CalendarItem[] }[];
   canManage: boolean;
-  clients: ClientOption[];
+  clients: ClientPickerOption[];
   jobs: Option[];
   requests: Option[];
   people: { id: string; name: string }[];
@@ -375,7 +376,7 @@ function CreateForm({
 }: {
   kind: "new-request" | "new-job";
   date: string;
-  clients: ClientOption[];
+  clients: ClientPickerOption[];
   people: { id: string; name: string }[];
   pending: boolean;
   error: string | null;
@@ -390,8 +391,10 @@ function CreateForm({
     end: string;
   }) => void;
 }) {
-  const [clientId, setClientId] = useState(clients[0]?.id ?? "");
-  const properties = useMemo(() => clients.find((client) => client.id === clientId)?.properties ?? [], [clientId, clients]);
+  const [clientChoices, setClientChoices] = useState(clients);
+  const [clientId, setClientId] = useState("");
+  const [propertyId, setPropertyId] = useState("");
+  const client = clientChoices.find((item) => item.id === clientId) ?? null;
   return (
     <form
       className="space-y-3"
@@ -399,8 +402,8 @@ function CreateForm({
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         onSubmit({
-          clientId: String(data.get("clientId") ?? ""),
-          propertyId: String(data.get("propertyId") ?? "") || null,
+          clientId,
+          propertyId: propertyId || null,
           title: String(data.get("title") ?? ""),
           description: String(data.get("description") ?? ""),
           technicianId: String(data.get("technicianId") ?? "") || null,
@@ -410,27 +413,25 @@ function CreateForm({
         });
       }}
     >
-      <div>
-        <Label htmlFor="clientId">Client</Label>
-        <select id="clientId" name="clientId" className="mt-1 h-10 w-full rounded-lg border border-line bg-white px-3 text-sm" value={clientId} onChange={(event) => setClientId(event.target.value)} required>
-          {clients.map((client) => (
-            <option key={client.id} value={client.id}>
-              {client.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <Label htmlFor="propertyId">Property</Label>
-        <select id="propertyId" name="propertyId" className="mt-1 h-10 w-full rounded-lg border border-line bg-white px-3 text-sm" defaultValue="">
-          <option value="">No property</option>
-          {properties.map((property) => (
-            <option key={property.id} value={property.id}>
-              {property.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <ClientPicker
+        clients={clientChoices}
+        clientId={clientId}
+        onClientsChange={setClientChoices}
+        onSelect={(nextClientId, nextPropertyId) => {
+          setClientId(nextClientId);
+          setPropertyId(nextPropertyId);
+        }}
+      />
+      <PropertyPicker
+        client={client}
+        propertyId={propertyId}
+        onSelect={setPropertyId}
+        onPropertyAdded={(property) => {
+          setClientChoices((current) =>
+            current.map((item) => (item.id === clientId ? { ...item, properties: [...item.properties, property] } : item)),
+          );
+        }}
+      />
       <div>
         <Label htmlFor="title">Title</Label>
         <Input id="title" name="title" required />
@@ -443,7 +444,7 @@ function CreateForm({
       ) : null}
       <TimeFields date={date} people={people} />
       {error ? <p className="text-sm text-red-700">{error}</p> : null}
-      <Button disabled={pending || clients.length === 0}>{pending ? "Saving…" : "Add to calendar"}</Button>
+      <Button disabled={pending || !clientId}>{pending ? "Saving…" : "Add to calendar"}</Button>
     </form>
   );
 }

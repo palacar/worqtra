@@ -24,6 +24,7 @@ describe("role permissions", () => {
     assert.equal(permissionForPath("/settings"), null);
     assert.equal(permissionForPath("/master/companies/1"), "tenants.manage");
     assert.equal(permissionForPath("/jobs/abc"), "jobs.view");
+    assert.equal(permissionForPath("/jobs/new"), "jobs.write");
     assert.equal(permissionForPath("/dashboard"), null);
     assert.equal(permissionForPath("/expenses"), "expenses.view");
   });
@@ -32,6 +33,7 @@ describe("role permissions", () => {
     assert.equal(technicianForbiddenPath("/expenses"), true);
     assert.equal(technicianForbiddenPath("/api/expenses"), true);
     assert.equal(technicianForbiddenPath("/jobs"), false);
+    assert.equal(technicianForbiddenPath("/jobs/new"), true);
     assert.equal(technicianForbiddenPath("/requests/abc"), false);
   });
 });

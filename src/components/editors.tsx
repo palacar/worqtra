@@ -9,6 +9,7 @@ import {
   createMemberAction,
   createTenantAction,
   createVisitAction,
+  createJobAction,
   saveClientAction,
   saveRequestAction,
   setPlanAction,
@@ -21,6 +22,8 @@ import {
   updateMemberAction,
   updateSettingsAction,
 } from "@/server/actions";
+import { ClientPicker, PropertyPicker } from "@/components/client-picker";
+import type { ClientPickerOption } from "@/lib/client-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -151,12 +154,14 @@ export function RequestForm({
   clients,
   initial,
 }: {
-  clients: { id: string; name: string; properties: { id: string; label: string }[] }[];
+  clients: ClientPickerOption[];
   initial?: { id: string; clientId: string; propertyId: string | null; title: string; description: string; preferredDate: string; status: string };
 }) {
   const { error, pending, submit } = useSubmit();
-  const [clientId, setClientId] = useState(initial?.clientId ?? clients[0]?.id ?? "");
-  const client = clients.find((item) => item.id === clientId);
+  const [clientChoices, setClientChoices] = useState(clients);
+  const [clientId, setClientId] = useState(initial?.clientId ?? "");
+  const [propertyId, setPropertyId] = useState(initial?.propertyId ?? "");
+  const client = clientChoices.find((item) => item.id === clientId);
   return (
     <form
       className="space-y-3"
@@ -168,7 +173,7 @@ export function RequestForm({
             saveRequestAction(
               {
                 clientId,
-                propertyId: String(data.get("propertyId") ?? "") || null,
+                propertyId: propertyId || null,
                 title: String(data.get("title") ?? ""),
                 description: String(data.get("description") ?? ""),
                 preferredDate: String(data.get("preferredDate") ?? "") || null,
@@ -180,27 +185,25 @@ export function RequestForm({
         );
       }}
     >
-      <div>
-        <Label htmlFor="client">Client</Label>
-        <select id="client" className={selectClass} value={clientId} onChange={(event) => setClientId(event.target.value)}>
-          {clients.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <Label htmlFor="propertyId">Property</Label>
-        <select id="propertyId" name="propertyId" className={selectClass} defaultValue={initial?.propertyId ?? ""}>
-          <option value="">No property</option>
-          {client?.properties.map((property) => (
-            <option key={property.id} value={property.id}>
-              {property.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <ClientPicker
+        clients={clientChoices}
+        clientId={clientId}
+        onClientsChange={setClientChoices}
+        onSelect={(nextClientId, nextPropertyId) => {
+          setClientId(nextClientId);
+          setPropertyId(nextPropertyId);
+        }}
+      />
+      <PropertyPicker
+        client={client ?? null}
+        propertyId={propertyId}
+        onSelect={setPropertyId}
+        onPropertyAdded={(property) => {
+          setClientChoices((current) =>
+            current.map((item) => (item.id === clientId ? { ...item, properties: [...item.properties, property] } : item)),
+          );
+        }}
+      />
       <div>
         <Label htmlFor="title">What do they need?</Label>
         <Input id="title" name="title" defaultValue={initial?.title} required />
@@ -226,7 +229,64 @@ export function RequestForm({
         </div>
       ) : null}
       <ErrorLine error={error} />
-      <Button disabled={pending || clients.length === 0}>{initial ? "Save request" : "Create request"}</Button>
+      <Button disabled={pending || !clientId}>{initial ? "Save request" : "Create request"}</Button>
+    </form>
+  );
+}
+
+export function JobForm({ clients }: { clients: ClientPickerOption[] }) {
+  const { error, pending, submit } = useSubmit();
+  const [clientChoices, setClientChoices] = useState(clients);
+  const [clientId, setClientId] = useState("");
+  const [propertyId, setPropertyId] = useState("");
+  const client = clientChoices.find((item) => item.id === clientId);
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        void submit(
+          () =>
+            createJobAction({
+              clientId,
+              propertyId: propertyId || null,
+              title: String(data.get("title") ?? ""),
+              description: String(data.get("description") ?? ""),
+            }),
+          (id) => `/jobs/${id}`,
+        );
+      }}
+    >
+      <ClientPicker
+        clients={clientChoices}
+        clientId={clientId}
+        onClientsChange={setClientChoices}
+        onSelect={(nextClientId, nextPropertyId) => {
+          setClientId(nextClientId);
+          setPropertyId(nextPropertyId);
+        }}
+      />
+      <PropertyPicker
+        client={client ?? null}
+        propertyId={propertyId}
+        onSelect={setPropertyId}
+        onPropertyAdded={(property) => {
+          setClientChoices((current) =>
+            current.map((item) => (item.id === clientId ? { ...item, properties: [...item.properties, property] } : item)),
+          );
+        }}
+      />
+      <div>
+        <Label htmlFor="title">Job title</Label>
+        <Input id="title" name="title" required />
+      </div>
+      <div>
+        <Label htmlFor="description">Details</Label>
+        <Textarea id="description" name="description" />
+      </div>
+      <ErrorLine error={error} />
+      <Button disabled={pending || !clientId}>Create job</Button>
     </form>
   );
 }

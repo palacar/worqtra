@@ -80,7 +80,21 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
       {office ? (
         <div className="rounded-2xl border border-line bg-paper p-5">
           <RequestForm
-            clients={clients.map((client) => ({ id: client.id, name: client.name, properties: client.properties }))}
+            clients={clients.map((client) => ({
+              id: client.id,
+              name: client.name,
+              companyName: client.companyName,
+              email: client.email,
+              phone: client.phone,
+              properties: client.properties.map((property) => ({
+                id: property.id,
+                label: property.label,
+                line1: property.line1,
+                city: property.city,
+                state: property.state,
+                postalCode: property.postalCode,
+              })),
+            }))}
             initial={{
               id: request.id,
               clientId: request.clientId,
