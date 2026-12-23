@@ -131,7 +131,7 @@ The suite covers document math, plan pricing, permissions, pipeline placement, C
 
 ### Render
 
-`render.yaml` is a Blueprint for a web service named `worqtra` and a Postgres database named `worqtra-db`.
+`render.yaml` is a Blueprint for a web service named `worqtra`, a Postgres database named `worqtra-db`, and a static marketing site named `worqtra-marketing` published from `marketing/`. The marketing site is meant for `worqtra.com` and `www.worqtra.com`. The staff app stays on `app.worqtra.com`.
 
 The web service uses the paid compute plan `0.5c-512mb` (the current Starter plan). Render persistent disks, and the `preDeployCommand` that runs migrations, are available only on paid web services. A free web service cannot keep uploaded logos and receipts across deploys.
 
