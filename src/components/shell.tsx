@@ -19,6 +19,7 @@ import {
   Receipt,
   Search,
   Settings,
+  TicketPercent,
   Users,
   Wallet,
   X,
@@ -47,6 +48,7 @@ const ICONS: Record<NavIcon, typeof LayoutDashboard> = {
   team: Users,
   settings: Settings,
   companies: Building2,
+  promos: TicketPercent,
   support: Inbox,
 };
 

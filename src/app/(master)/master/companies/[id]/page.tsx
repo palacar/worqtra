@@ -3,6 +3,7 @@ import { BillingControls } from "@/components/editors";
 import { MasterCompanyActions } from "@/components/master-company-actions";
 import { StatusBadge } from "@/components/status-badge";
 import { formatWhen } from "@/lib/dates";
+import { billingLabel } from "@/lib/billing";
 import { money } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { getTenant } from "@/server/master";
@@ -26,9 +27,9 @@ export default async function TenantPage({ params }: { params: Promise<{ id: str
           <StatusBadge status={company.status} />
           <StatusBadge status={company.subscriptionStatus} />
         </div>
-        <p className="mt-4 font-serif text-3xl">{money(company.monthlyCents)} / month</p>
+        <p className="mt-4 font-serif text-3xl">{company.comped ? "Comped · $0/mo" : `${money(company.monthlyCents)} / month`}</p>
         <p className="text-sm text-stone-500">
-          {company.plan} · {company.activeUsers} staff users · clients never count · {company.billingMode === "STRIPE" ? "Stripe" : "Stub, no card charged"}
+          {company.plan} · {billingLabel(company)} · {company.activeUsers} staff users · clients never count · {company.billingMode === "STRIPE" ? "Stripe" : "Stub, no card charged"}
           {company.stripeConfigured ? "" : ". Stripe keys are not set."}
         </p>
         <h2 className="mt-8 font-serif text-2xl">People</h2>
@@ -58,7 +59,14 @@ export default async function TenantPage({ params }: { params: Promise<{ id: str
       <aside className="space-y-4">
         <div className="rounded-2xl border border-line bg-paper p-5">
           <h2 className="mb-3 font-serif text-2xl">Subscription</h2>
-          <BillingControls companyId={company.id} plan={company.plan} status={company.subscriptionStatus} suspended={company.status === "SUSPENDED"} />
+          <BillingControls
+            companyId={company.id}
+            plan={company.plan}
+            status={company.subscriptionStatus}
+            suspended={company.status === "SUSPENDED"}
+            comped={company.comped}
+            hasPromo={Boolean(company.promoCodeId && !company.promoRevokedAt)}
+          />
         </div>
         <MasterCompanyActions companyId={company.id} companyName={company.name} />
       </aside>

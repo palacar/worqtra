@@ -30,7 +30,9 @@ import {
   sendInvoice,
   voidInvoice,
 } from "@/server/invoices";
-import { createTenant, deleteTenant, openSupportWorkspace, setTenantAccess, setTenantPlan, setTenantSubscription } from "@/server/master";
+import { createTenant, deleteTenant, openSupportWorkspace, setTenantAccess, setTenantComped, setTenantPlan, setTenantSubscription } from "@/server/master";
+import { createPromoCode, revokeCompanyDiscount, revokePromoCode, revokePromoDiscounts } from "@/server/promos";
+import { signupCompany } from "@/server/signup";
 import { setSupportTicketStatus, submitSupportTicket } from "@/server/support";
 import { clearSupportCookie, setSupportCookie } from "@/lib/session";
 import { movePipelineCard } from "@/server/pipeline-data";
@@ -74,6 +76,18 @@ async function run<T extends object>(fn: () => Promise<T>): Promise<ActionResult
     if (known) return known;
     throw error;
   }
+}
+
+export async function signupAction(input: unknown): Promise<ActionResult> {
+  try {
+    const { user } = await signupCompany(input);
+    await setSessionCookie(user.id, user.role);
+  } catch (error) {
+    const known = asActionError(error);
+    if (known) return known;
+    throw error;
+  }
+  redirect("/dashboard");
 }
 
 export async function loginAction(input: { email: string; password: string }): Promise<ActionResult> {
@@ -739,6 +753,56 @@ export async function setSubscriptionAction(companyId: string, status: Subscript
     return {};
   });
   if (result.ok) refresh("/master", `/master/companies/${companyId}`);
+  return result;
+}
+
+export async function setCompedAction(companyId: string, comped: boolean) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await setTenantComped(viewer, companyId, comped);
+    return {};
+  });
+  if (result.ok) refresh("/master", `/master/companies/${companyId}`, "/settings");
+  return result;
+}
+
+export async function revokeCompanyDiscountAction(companyId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await revokeCompanyDiscount(viewer, companyId);
+    return {};
+  });
+  if (result.ok) refresh("/master", `/master/companies/${companyId}`, "/master/promos", "/settings");
+  return result;
+}
+
+export async function createPromoCodeAction(input: unknown) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const promo = await createPromoCode(viewer, input);
+    return { id: promo.id };
+  });
+  if (result.ok) refresh("/master/promos");
+  return result;
+}
+
+export async function revokePromoCodeAction(id: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await revokePromoCode(viewer, id);
+    return {};
+  });
+  if (result.ok) refresh("/master/promos");
+  return result;
+}
+
+export async function revokePromoDiscountsAction(id: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await revokePromoDiscounts(viewer, id);
+    return {};
+  });
+  if (result.ok) refresh("/master/promos", "/master");
   return result;
 }
 

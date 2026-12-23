@@ -38,6 +38,12 @@ enum BillingMode {
   STRIPE
 }
 
+enum PromoDurationType {
+  FIRST_MONTH
+  REPEATING
+  FOREVER
+}
+
 enum SupportTicketStatus {
   OPEN
   RESOLVED
@@ -152,6 +158,13 @@ model Company {
   stripeCustomerId     String?
   stripeSubscriptionId String?
   currentPeriodEnd     DateTime?
+  comped               Boolean            @default(false)
+  promoCodeId          String?
+  promoPercentOff      Int?
+  promoDurationType    PromoDurationType?
+  promoDurationMonths  Int?
+  promoEndsAt          DateTime?
+  promoRevokedAt       DateTime?
   estimateSeq          Int                @default(1000)
   invoiceSeq           Int                @default(1000)
   jobSeq               Int                @default(1000)
@@ -178,6 +191,35 @@ model Company {
   fieldPhotos   FieldPhoto[]
   quoteMessages QuoteMessage[]
   supportTickets SupportTicket[]
+  promoCode      PromoCode?         @relation(fields: [promoCodeId], references: [id])
+  promoRedemptions PromoRedemption[]
+}
+
+model PromoCode {
+  id               String             @id @default(cuid())
+  code             String             @unique
+  percentOff       Int
+  durationType     PromoDurationType
+  durationMonths   Int?
+  maxRedemptions   Int?
+  expiresAt        DateTime?
+  revokedAt        DateTime?
+  stripeCouponId   String?
+  createdAt        DateTime           @default(now())
+  companies        Company[]
+  redemptions      PromoRedemption[]
+}
+
+model PromoRedemption {
+  id          String    @id @default(cuid())
+  promoCodeId String
+  companyId   String    @unique
+  redeemedAt  DateTime  @default(now())
+  revokedAt   DateTime?
+  promoCode   PromoCode @relation(fields: [promoCodeId], references: [id])
+  company     Company   @relation(fields: [companyId], references: [id])
+
+  @@index([promoCodeId])
 }
 
 model User {

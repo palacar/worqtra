@@ -14,7 +14,7 @@ export default async function MasterPage() {
   const pastDue = tenants.filter((tenant) => tenant.subscriptionStatus === "PAST_DUE").length;
   return (
     <div>
-      <PageHeader eyebrow="Platform" title="Companies" description="Each company is a tenant. Operational data stays inside the company. This screen is subscription status only." action={{ href: "/master/companies/new", label: "New company" }} />
+      <PageHeader eyebrow="Worqtra platform" title="Companies" description="Worqtra operates the platform. Each company is a separate isolated workspace. This screen is subscription status only." action={{ href: "/master/companies/new", label: "New company" }} />
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-line bg-paper p-4">
           <p className="text-xs uppercase tracking-wide text-stone-500">Companies</p>
@@ -59,7 +59,7 @@ export default async function MasterPage() {
                   <StatusBadge status={tenant.subscriptionStatus} />
                   <p className="text-xs text-stone-500">{tenant.billingMode}</p>
                 </td>
-                <td className="px-4 py-3 text-right">{money(tenant.monthlyCents)}</td>
+                <td className="px-4 py-3 text-right">{tenant.comped ? "Comped · $0/mo" : money(tenant.monthlyCents)}</td>
               </tr>
             ))}
           </tbody>

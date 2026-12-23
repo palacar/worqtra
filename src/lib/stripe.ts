@@ -23,6 +23,26 @@ function priceItems(plan: PlanId) {
   return [{ price, quantity: 1 }];
 }
 
+export async function ensureStripeCoupon(promo: {
+  code: string;
+  percentOff: number;
+  durationType: "FIRST_MONTH" | "REPEATING" | "FOREVER";
+  durationMonths: number | null;
+  stripeCouponId?: string | null;
+}) {
+  const stripe = stripeClient();
+  if (!stripe) return null;
+  if (promo.stripeCouponId) return promo.stripeCouponId;
+  const coupon = await stripe.coupons.create({
+    name: promo.code,
+    percent_off: promo.percentOff,
+    duration: promo.durationType === "FIRST_MONTH" ? "once" : promo.durationType === "REPEATING" ? "repeating" : "forever",
+    duration_in_months: promo.durationType === "REPEATING" ? promo.durationMonths ?? undefined : undefined,
+    metadata: { code: promo.code },
+  });
+  return coupon.id;
+}
+
 export async function activateStripeSubscription(input: {
   companyId: string;
   name: string;
@@ -30,10 +50,19 @@ export async function activateStripeSubscription(input: {
   plan: PlanId;
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
+  skipCharge?: boolean;
+  couponId?: string | null;
 }) {
   const stripe = stripeClient();
   if (!stripe) return { mode: "stub" as const };
+  if (input.skipCharge) {
+    if (input.stripeSubscriptionId) {
+      await stripe.subscriptions.cancel(input.stripeSubscriptionId);
+    }
+    return { mode: "free" as const, customerId: input.stripeCustomerId, subscriptionId: null, periodEnd: null, status: "active" };
+  }
   const items = priceItems(input.plan);
+  const discounts = input.couponId ? [{ coupon: input.couponId }] : undefined;
   let customerId = input.stripeCustomerId;
   if (!customerId) {
     const customer = await stripe.customers.create({
@@ -47,6 +76,7 @@ export async function activateStripeSubscription(input: {
     const subscription = await stripe.subscriptions.create({
       customer: customerId,
       items,
+      discounts,
       metadata: { companyId: input.companyId },
     });
     return {
@@ -69,6 +99,7 @@ export async function activateStripeSubscription(input: {
   }
   const subscription = await stripe.subscriptions.update(input.stripeSubscriptionId, {
     items: updates,
+    discounts: discounts ?? "",
     metadata: { companyId: input.companyId },
     proration_behavior: "create_prorations",
   });
@@ -79,6 +110,30 @@ export async function activateStripeSubscription(input: {
     periodEnd: periodEndOf(subscription),
     status: subscription.status,
   };
+}
+
+export async function createSubscriptionCheckout(input: {
+  companyId: string;
+  name: string;
+  email: string;
+  plan: PlanId;
+  couponId?: string | null;
+  baseUrl: string;
+}) {
+  const stripe = stripeClient();
+  if (!stripe) return null;
+  const items = priceItems(input.plan);
+  const session = await stripe.checkout.sessions.create({
+    mode: "subscription",
+    customer_email: input.email,
+    line_items: items.map((item) => ({ price: item.price, quantity: item.quantity })),
+    discounts: input.couponId ? [{ coupon: input.couponId }] : undefined,
+    success_url: `${input.baseUrl}/dashboard?billing=success`,
+    cancel_url: `${input.baseUrl}/settings?billing=cancel`,
+    metadata: { companyId: input.companyId },
+    subscription_data: { metadata: { companyId: input.companyId } },
+  });
+  return session.url;
 }
 
 export function mapStripeStatus(status: Stripe.Subscription.Status | string) {

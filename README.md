@@ -1,8 +1,10 @@
 # Worqtra
 
-Worqtra is a multi-tenant field-service app for home repair and remodeling companies. Line Remodeling LLC is the first workspace. The same product is sold to other service companies on a monthly subscription.
+Worqtra owns and operates this multi-tenant field-service platform for home repair and remodeling companies. Each subscribing company gets its own completely separate workspace. Companies do not share clients, crew, jobs, estimates, invoices, or books.
 
-A company keeps its own clients, estimates, jobs, invoices, schedule, time, and expenses. Office staff can convert a request to a quote, share that client's portal link, and convert a quote to a job before or after the client signs. The client portal lets that one client review quotes, sign or decline, message the office, see jobs, and open invoice pay links. A platform master account opens those companies, suspends them, and tracks subscription status. Technicians get a phone-friendly schedule, clock, and expense form.
+When demo data is enabled, Line Remodeling LLC and Harborlight Electric are independent demo subscriber companies. Neither company owns or operates Worqtra. The platform master account belongs to Worqtra.
+
+A company keeps its own admins, managers, technicians, clients, estimates, jobs, invoices, schedule, time, and expenses. Office staff can convert a request to a quote, share that client's portal link, and convert a quote to a job before or after the client signs. The client portal lets that one client review quotes, sign or decline, message the office, see jobs, and open invoice pay links. The Worqtra master account opens those companies, suspends them, and tracks subscription status. Technicians get a phone-friendly schedule, clock, and expense form.
 
 ## Stack
 
@@ -47,7 +49,7 @@ Every demo account uses the password `Worqtra-demo-2026`.
 | Morgan Lee | morgan.lee@harborlight.test | Manager, Harborlight Electric |
 | Andre Brooks | andre.brooks@harborlight.test | Technician, Harborlight Electric |
 
-Line Remodeling is on the Growth plan and active. Harborlight Electric is on the Business plan and past due, so the two workspaces are easy to tell apart.
+Line Remodeling and Harborlight Electric are separate demo subscriber workspaces. Line Remodeling is on the Growth plan and active. Harborlight Electric is on the Business plan and past due.
 
 ## Environment variables
 
@@ -87,7 +89,8 @@ Line Remodeling is on the Growth plan and active. Harborlight Electric is on the
 - Roles enforced on the server: Admin, Manager, Technician, and platform Master
 - Technicians can switch the app between English and Español. The choice is saved on their account
 - Company data is scoped by `companyId` on every query. A user in one company cannot load another company's records by id
-- Master can create a company and its first admin, change plan, mark the subscription active, past due, or canceled, and suspend or reinstate the workspace
+- Master can create a company and its first admin, comp a company at $0/mo, manage revocable promo codes, change plan, mark the subscription active, past due, or canceled, and suspend or reinstate the workspace
+- A new company can create its own isolated workspace at `/signup` and apply an optional promo code
 
 ### Plans
 
@@ -99,7 +102,7 @@ Line Remodeling is on the Growth plan and active. Harborlight Electric is on the
 
 Clients never count as users. Only active Admin, Manager, and Technician accounts count toward the plan limit.
 
-The master screen shows the calculated monthly amount. In stub mode nothing is sent to Stripe.
+The master screen shows the calculated monthly amount. A comped company, or a company on a 100% forever promo, is billed $0 until Master revokes that status. In stub mode nothing is sent to Stripe. When Stripe is configured, a partial promo is applied as a coupon and a $0 company skips checkout.
 
 ### Stubbed until you add keys
 
@@ -112,7 +115,7 @@ Uploads (logos and receipts) are stored under `UPLOADS_DIR`, which defaults to `
 ## Roles
 
 - **Master** manages tenants and billing status. The master does not open a company's clients or invoices.
-- **Admin** runs the company, including team and company profile. Billing changes stay with the master.
+- **Admin** manages that company's team and company profile. Billing changes stay with the Worqtra master.
 - **Manager** runs the pipeline, schedule, approvals, books, reports, and the company email templates.
 - **Technician** sees assigned jobs, their own schedule, their clock, and their expenses.
 

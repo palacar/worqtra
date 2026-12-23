@@ -14,6 +14,8 @@ import {
   setPlanAction,
   setSubscriptionAction,
   setAccessAction,
+  setCompedAction,
+  revokeCompanyDiscountAction,
   updateAccountAction,
   updateJobAction,
   updateMemberAction,
@@ -619,6 +621,8 @@ export function TenantForm() {
               name: String(data.get("name") ?? ""),
               email: String(data.get("email") ?? ""),
               plan: String(data.get("plan") ?? "STARTER"),
+              comped: data.get("comped") === "on",
+              promoCode: String(data.get("promoCode") ?? ""),
               adminName: String(data.get("adminName") ?? ""),
               adminEmail: String(data.get("adminEmail") ?? ""),
               adminPassword: String(data.get("adminPassword") ?? ""),
@@ -644,6 +648,11 @@ export function TenantForm() {
           <option value="BUSINESS">Business · $124.99 · up to 20</option>
         </select>
       </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="comped" />
+        Comped ($0/mo forever)
+      </label>
+      <Field name="promoCode" label="Promo / Access Code" />
       <Field name="adminName" label="First admin name" />
       <Field name="adminEmail" label="First admin email" type="email" />
       <Field name="adminPassword" label="Temporary password" type="text" />
@@ -654,7 +663,21 @@ export function TenantForm() {
   );
 }
 
-export function BillingControls({ companyId, plan, status, suspended }: { companyId: string; plan: string; status: string; suspended: boolean }) {
+export function BillingControls({
+  companyId,
+  plan,
+  status,
+  suspended,
+  comped,
+  hasPromo,
+}: {
+  companyId: string;
+  plan: string;
+  status: string;
+  suspended: boolean;
+  comped: boolean;
+  hasPromo: boolean;
+}) {
   const { error, pending, submit } = useSubmit();
   return (
     <div className="space-y-3">
@@ -664,6 +687,22 @@ export function BillingControls({ companyId, plan, status, suspended }: { compan
             {item}
           </Button>
         ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {comped ? (
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => void submit(() => setCompedAction(companyId, false))}>
+            Revoke comped status
+          </Button>
+        ) : (
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => void submit(() => setCompedAction(companyId, true))}>
+            Comp $0/mo forever
+          </Button>
+        )}
+        {hasPromo ? (
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => void submit(() => revokeCompanyDiscountAction(companyId))}>
+            Revoke Discount
+          </Button>
+        ) : null}
       </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={pending} onClick={() => void submit(() => setSubscriptionAction(companyId, "ACTIVE"))}>

@@ -10,7 +10,7 @@ import { accessRole } from "@/lib/guards";
 import { langOf, messages } from "@/lib/i18n";
 import { navFor } from "@/lib/nav";
 import { can, permissionForPath, ROLE_LABEL } from "@/lib/permissions";
-import { monthlyCents } from "@/lib/plans";
+import { billedMonthlyCents } from "@/lib/billing";
 import { requireViewer } from "@/server/viewer";
 
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
@@ -41,7 +41,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
       ? lang === "es"
         ? copy.billingIssue
         : "This workspace has a billing issue. Ask an admin."
-      : `The Worqtra subscription is past due. ${company.plan} for ${users} people is ${money(monthlyCents(company.plan))} a month.`;
+      : `The Worqtra subscription is past due. ${company.plan} for ${users} staff users is ${money(billedMonthlyCents(company))} a month.`;
   } else if (company.subscriptionStatus === "CANCELED") {
     banner = technician
       ? lang === "es"

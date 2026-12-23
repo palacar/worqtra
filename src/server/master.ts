@@ -4,9 +4,11 @@ import type { Plan, SubscriptionStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { addDateKey, dateKeyToNoonUtc, todayKey } from "@/lib/dates";
 import { AuthError, assertCan, type Viewer } from "@/lib/guards";
-import { monthlyCents, type PlanId } from "@/lib/plans";
+import { billedMonthlyCents, skipsPayment } from "@/lib/billing";
+import { type PlanId } from "@/lib/plans";
 import { assertPlanFitsStaff } from "@/server/seats";
-import { activateStripeSubscription, mapStripeStatus, stripeConfigured } from "@/lib/stripe";
+import { redeemPromoForCompany, validatePromoCode } from "@/server/promos";
+import { activateStripeSubscription, ensureStripeCoupon, mapStripeStatus, stripeConfigured } from "@/lib/stripe";
 import { slugify } from "@/lib/utils";
 import { uploadsRoot } from "@/lib/storage";
 import fs from "fs";
@@ -37,7 +39,9 @@ export async function listTenants(viewer: Viewer) {
     billingMode: company.billingMode,
     currentPeriodEnd: company.currentPeriodEnd,
     activeUsers: company.users.length,
-    monthlyCents: monthlyCents(company.plan),
+    monthlyCents: billedMonthlyCents(company),
+    comped: company.comped,
+    billingLabel: company.comped ? "Comped · $0/mo" : null,
     latestEvent: company.billingEvents[0]?.message ?? "",
   }));
 }
@@ -53,7 +57,7 @@ export async function getTenant(viewer: Viewer, id: string) {
   });
   if (!company) return null;
   const activeUsers = company.users.filter((user) => user.active && user.role !== "MASTER").length;
-  return { ...company, activeUsers, monthlyCents: monthlyCents(company.plan), stripeConfigured: stripeConfigured() };
+  return { ...company, activeUsers, monthlyCents: billedMonthlyCents(company), stripeConfigured: stripeConfigured() };
 }
 
 const createSchema = z.object({
@@ -66,11 +70,14 @@ const createSchema = z.object({
   phone: z.string().max(40).optional().default(""),
   city: z.string().max(80).optional().default(""),
   state: z.string().max(40).optional().default(""),
+  comped: z.boolean().optional().default(false),
+  promoCode: z.string().max(40).optional().default(""),
 });
 
 export async function createTenant(viewer: Viewer, input: unknown) {
   assertMaster(viewer);
   const data = createSchema.parse(input);
+  if (data.promoCode.trim()) await validatePromoCode(data.promoCode, data.plan);
   let slug = slugify(data.name);
   const clash = await prisma.company.findUnique({ where: { slug } });
   if (clash) slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
@@ -84,9 +91,10 @@ export async function createTenant(viewer: Viewer, input: unknown) {
       city: data.city || "",
       state: data.state || "",
       plan: data.plan,
-      subscriptionStatus: "TRIALING",
+      subscriptionStatus: data.comped ? "ACTIVE" : "TRIALING",
       billingMode: "STUB",
       currentPeriodEnd: periodEnd,
+      comped: data.comped,
       estimateTerms: "This estimate is valid for 30 days. Work is scheduled after approval.",
       invoiceTerms: "Payment is due within 14 days of the invoice date.",
     },
@@ -100,13 +108,40 @@ export async function createTenant(viewer: Viewer, input: unknown) {
       role: "ADMIN",
     },
   });
+  let promoNote = "";
+  if (data.promoCode.trim()) {
+    const promo = await redeemPromoForCompany(company.id, data.promoCode, data.plan);
+    promoNote = ` Promo ${promo.code} applied: ${promo.description}.`;
+  }
   await prisma.billingEvent.create({
     data: {
       companyId: company.id,
-      message: `Opened on the ${data.plan} plan. Trial through ${periodEnd.toISOString().slice(0, 10)}. No Stripe charge in stub mode.`,
+      message: data.comped
+        ? `Opened on the ${data.plan} plan as Comped · $0/mo forever. No subscription charge.${promoNote}`
+        : `Opened on the ${data.plan} plan. Trial through ${periodEnd.toISOString().slice(0, 10)}. No Stripe charge in stub mode.${promoNote}`,
     },
   });
   return company;
+}
+
+export async function setTenantComped(viewer: Viewer, companyId: string, comped: boolean) {
+  assertMaster(viewer);
+  const company = await prisma.company.findUnique({ where: { id: companyId } });
+  if (!company) throw new AuthError("Company not found.");
+  await prisma.company.update({
+    where: { id: companyId },
+    data: {
+      comped,
+      subscriptionStatus: comped ? "ACTIVE" : company.subscriptionStatus,
+      billingMode: comped ? "STUB" : company.billingMode,
+    },
+  });
+  await logEvent(
+    companyId,
+    comped
+      ? "Company marked Comped · $0/mo forever. No subscription charge."
+      : "Comped status revoked. The company returns to normal paid billing for its plan tier.",
+  );
 }
 
 async function logEvent(companyId: string, message: string) {
@@ -129,7 +164,20 @@ export async function setTenantSubscription(viewer: Viewer, companyId: string, s
     include: { users: { where: { active: true, role: { in: ["ADMIN", "MANAGER", "TECHNICIAN"] } }, select: { id: true } } },
   });
   if (!company) throw new AuthError("Company not found.");
+  if (status === "ACTIVE" && (company.comped || skipsPayment(company))) {
+    await prisma.company.update({
+      where: { id: companyId },
+      data: { subscriptionStatus: "ACTIVE", billingMode: "STUB", stripeSubscriptionId: company.comped || skipsPayment(company) ? null : company.stripeSubscriptionId },
+    });
+    await logEvent(companyId, company.comped ? "Marked active as Comped · $0/mo. No card was charged." : "Marked active at $0/mo from the current promo. No card was charged.");
+    return;
+  }
   if (status === "ACTIVE" && stripeConfigured()) {
+    let couponId: string | null = null;
+    if (company.promoCodeId && !company.promoRevokedAt) {
+      const promo = await prisma.promoCode.findUnique({ where: { id: company.promoCodeId } });
+      if (promo) couponId = promo.stripeCouponId ?? (await ensureStripeCoupon(promo));
+    }
     const stripeResult = await activateStripeSubscription({
       companyId: company.id,
       name: company.name,
@@ -137,6 +185,8 @@ export async function setTenantSubscription(viewer: Viewer, companyId: string, s
       plan: company.plan as PlanId,
       stripeCustomerId: company.stripeCustomerId,
       stripeSubscriptionId: company.stripeSubscriptionId,
+      skipCharge: false,
+      couponId,
     });
     if (stripeResult.mode === "stripe") {
       await prisma.company.update({
@@ -214,6 +264,7 @@ export async function deleteTenant(viewer: Viewer, companyId: string, confirmNam
     await tx.message.deleteMany({ where: { companyId } });
     await tx.supportTicket.deleteMany({ where: { companyId } });
     await tx.billingEvent.deleteMany({ where: { companyId } });
+    await tx.promoRedemption.deleteMany({ where: { companyId } });
     await tx.user.deleteMany({ where: { companyId } });
     await tx.company.delete({ where: { id: companyId } });
   });

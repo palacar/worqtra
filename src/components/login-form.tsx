@@ -54,6 +54,7 @@ export function LoginForm() {
                 }}
               >
                 <span className="block font-medium">{account.detail}</span>
+                <span className="block text-xs text-stone-500">{account.label}</span>
                 <span className="text-xs text-stone-500">{account.email}</span>
               </button>
             </li>

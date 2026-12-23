@@ -14,6 +14,7 @@ export type NavIcon =
   | "team"
   | "settings"
   | "companies"
+  | "promos"
   | "support";
 
 export type NavItem = { href: string; label: string; icon: NavIcon; primary?: boolean; badge?: number };
@@ -22,6 +23,7 @@ export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN", lang
   if (role === "MASTER") {
     return [
       { href: "/master", label: "Companies", icon: "companies", primary: true },
+      { href: "/master/promos", label: "Promo codes", icon: "promos", primary: true },
       { href: "/master/support", label: "Support", icon: "support", primary: true },
     ];
   }

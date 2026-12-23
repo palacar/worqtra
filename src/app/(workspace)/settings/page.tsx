@@ -8,7 +8,8 @@ import { money } from "@/lib/format";
 import { accessRole } from "@/lib/guards";
 import { langOf, messages } from "@/lib/i18n";
 import { can } from "@/lib/permissions";
-import { PLANS, monthlyCents } from "@/lib/plans";
+import { billedMonthlyCents, billingLabel } from "@/lib/billing";
+import { PLANS } from "@/lib/plans";
 import { companyLogoSrc } from "@/lib/storage";
 import { getSettings } from "@/server/settings";
 import { requireViewer } from "@/server/viewer";
@@ -79,9 +80,9 @@ export default async function SettingsPage() {
         <div className="rounded-2xl border border-line bg-paper p-5">
           <h2 className="font-serif text-2xl">Worqtra plan</h2>
           <p className="mt-2 text-sm">{plan.name} · {plan.blurb}</p>
-          <p className="mt-2 font-serif text-3xl">{money(monthlyCents(company.plan))}</p>
+          <p className="mt-2 font-serif text-3xl">{company.comped ? "Comped · $0/mo" : money(billedMonthlyCents(company))}</p>
           <p className="text-sm text-stone-500">
-            {activeUsers} of {plan.maxUsers} staff users · {company.subscriptionStatus.toLowerCase().replaceAll("_", " ")} · {company.billingMode === "STRIPE" ? "Stripe" : "stub billing"}
+            {billingLabel(company)} · {activeUsers} of {plan.maxUsers} staff users · {company.subscriptionStatus.toLowerCase().replaceAll("_", " ")} · {company.billingMode === "STRIPE" ? "Stripe" : "stub billing"}
           </p>
           <p className="mt-3 text-sm text-stone-600">Clients never count as users. Plan changes are made by the Worqtra master account. This company cannot change its own subscription.</p>
         </div>

@@ -3,7 +3,7 @@ import { invoiceDisplayStatus } from "@/lib/billing-math";
 import { addDateKey, todayKey, zonedDateTime } from "@/lib/dates";
 import { hoursBetween } from "@/lib/format";
 import { assertCompany, type Viewer } from "@/lib/guards";
-import { monthlyCents } from "@/lib/plans";
+import { billedMonthlyCents } from "@/lib/billing";
 
 export async function getDashboard(viewer: Viewer) {
   const companyId = assertCompany(viewer);
@@ -78,7 +78,7 @@ export async function getDashboard(viewer: Viewer) {
 
   return {
     company,
-    subscriptionMonthly: company ? monthlyCents(company.plan) : 0,
+    subscriptionMonthly: company ? billedMonthlyCents(company) : 0,
     visits,
     openClock,
     weekHours,
