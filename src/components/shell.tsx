@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { GlobalSearch } from "@/components/global-search";
 import { LanguageToggle } from "@/components/language-toggle";
+import { WorqtraMark } from "@/components/worqtra-mark";
 import { logoutAction } from "@/server/actions";
 import type { Lang } from "@/lib/i18n";
 import type { NavIcon, NavItem } from "@/lib/nav";
@@ -118,7 +119,7 @@ export function Shell({
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-ink text-sand lg:flex">
         <div className="px-5 pb-4 pt-6">
           <Link href={nav[0]?.href ?? "/"} className="flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-md bg-copper text-sm font-semibold text-white">W</span>
+            <WorqtraMark size={32} />
             <span className="font-serif text-xl text-white">Worqtra</span>
           </Link>
           <p className="mt-4 text-[11px] uppercase tracking-[0.16em] text-stone-500">{section}</p>
@@ -151,7 +152,10 @@ export function Shell({
           <button className="absolute inset-0 bg-ink/50" aria-label="Close menu" onClick={() => setOpen(false)} />
           <div className="absolute inset-y-0 left-0 flex w-72 flex-col bg-ink p-4 text-sand">
             <div className="mb-4 flex items-center justify-between">
-              <span className="font-serif text-xl text-white">Worqtra</span>
+              <span className="flex items-center gap-2">
+                <WorqtraMark size={28} />
+                <span className="font-serif text-xl text-white">Worqtra</span>
+              </span>
               <button onClick={() => setOpen(false)} aria-label="Close">
                 <X className="h-5 w-5" />
               </button>
