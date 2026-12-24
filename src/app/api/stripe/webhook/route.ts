@@ -2,6 +2,7 @@ import Stripe from "stripe";
 import { prisma } from "@/lib/db";
 import { mapStripeStatus } from "@/lib/stripe";
 import { recordStripePayment } from "@/server/invoices";
+import { activateSignupFromWebhook } from "@/server/signup";
 
 export const runtime = "nodejs";
 
@@ -20,6 +21,12 @@ export async function POST(request: Request) {
     const invoiceId = session.metadata?.invoiceId;
     if (invoiceId && session.payment_status === "paid") {
       await recordStripePayment(invoiceId, session.amount_total ?? 0, session.id);
+    }
+    const companyId = session.metadata?.companyId;
+    if (companyId && session.metadata?.signup === "1" && (session.payment_status === "paid" || session.status === "complete")) {
+      const subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
+      const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
+      await activateSignupFromWebhook(companyId, customerId, subscriptionId);
     }
   }
 

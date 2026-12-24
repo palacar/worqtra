@@ -32,7 +32,8 @@ import {
 } from "@/server/invoices";
 import { createTenant, deleteTenant, openSupportWorkspace, setTenantAccess, setTenantComped, setTenantPlan, setTenantSubscription } from "@/server/master";
 import { createPromoCode, revokeCompanyDiscount, revokePromoCode, revokePromoDiscounts } from "@/server/promos";
-import { signupCompany } from "@/server/signup";
+import { startSignup } from "@/server/signup";
+import { appBaseUrl } from "@/server/url";
 import { setSupportTicketStatus, submitSupportTicket } from "@/server/support";
 import { clearSupportCookie, setSupportCookie } from "@/lib/session";
 import { movePipelineCard } from "@/server/pipeline-data";
@@ -60,7 +61,6 @@ import {
   duplicateJob,
   markEstimateAwaiting,
 } from "@/server/record-actions";
-import { appBaseUrl } from "@/server/url";
 import { requireViewer } from "@/server/viewer";
 
 function refresh(...paths: string[]) {
@@ -78,10 +78,11 @@ async function run<T extends object>(fn: () => Promise<T>): Promise<ActionResult
   }
 }
 
-export async function signupAction(input: unknown): Promise<ActionResult> {
+export async function signupAction(input: unknown): Promise<ActionResult<{ checkoutUrl?: string }>> {
   try {
-    const { user } = await signupCompany(input);
-    await setSessionCookie(user.id, user.role, user.sessionEpoch);
+    const result = await startSignup(input, await appBaseUrl());
+    if (result.checkoutUrl) return { ok: true, checkoutUrl: result.checkoutUrl };
+    await setSessionCookie(result.user.id, result.user.role, result.user.sessionEpoch);
   } catch (error) {
     const known = asActionError(error);
     if (known) return known;

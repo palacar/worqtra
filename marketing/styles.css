@@ -184,6 +184,7 @@ p { margin: 0; }
 .amount span { font-family: "Segoe UI", sans-serif; font-size: 1rem; color: var(--muted); }
 .price ul { margin: 16px 0 0; padding: 0; list-style: none; color: #334155; }
 .price li { padding: 6px 0; border-top: 1px solid var(--line); }
+.price .btn { width: 100%; margin-top: 18px; }
 .callout {
   margin-top: 18px;
   border: 1px solid var(--line);

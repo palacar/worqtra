@@ -1,122 +1,212 @@
 "use client";
 
-import { useState } from "react";
-import { signupAction } from "@/server/actions";
+import { useMemo, useState } from "react";
+import { PLANS, type PlanId } from "@/lib/plans";
+import { money } from "@/lib/format";
+import { CARD_CHECKOUT_PENDING, signupQuote, type SignupQuote } from "@/lib/signup-quote";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const selectClass = "h-10 w-full rounded-lg border border-line bg-white px-3 text-sm";
+const PLAN_COPY: Record<PlanId, string> = {
+  STARTER: "Up to 5 users. Clients never count as users.",
+  GROWTH: "6–10 users. Clients never count as users.",
+  BUSINESS: "11–20 users. Clients never count as users.",
+};
 
-export function SignupForm() {
-  const [plan, setPlan] = useState("STARTER");
-  const [promoCode, setPromoCode] = useState("");
-  const [promoMessage, setPromoMessage] = useState<string | null>(null);
+export function SignupForm({
+  initialPlan,
+  stripeReady,
+}: {
+  initialPlan: PlanId;
+  stripeReady: Record<PlanId, boolean>;
+}) {
+  const [plan, setPlan] = useState<PlanId>(initialPlan);
+  const [promoInput, setPromoInput] = useState("");
+  const [quote, setQuote] = useState<SignupQuote>(signupQuote(initialPlan));
+  const [promoError, setPromoError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [applying, setApplying] = useState(false);
 
-  async function checkPromo(nextPlan = plan, nextCode = promoCode) {
+  const dueToday = quote.dueTodayCents;
+  const checkoutReady = stripeReady[plan];
+  const buttonLabel = useMemo(() => {
+    if (pending) return dueToday === 0 ? "Creating workspace…" : "Starting checkout…";
+    if (dueToday === 0) return "Create workspace ($0.00 due today)";
+    return `Continue to checkout (${money(dueToday)})`;
+  }, [dueToday, pending]);
+
+  async function applyPromo(nextPlan = plan, nextCode = promoInput) {
     if (!nextCode.trim()) {
-      setPromoMessage(null);
+      setQuote(signupQuote(nextPlan));
+      setPromoError(null);
       return;
     }
-    const response = await fetch(`/api/promo?code=${encodeURIComponent(nextCode)}&plan=${nextPlan}`);
-    const body = (await response.json()) as { ok: boolean; description?: string; error?: string };
-    setPromoMessage(body.ok ? body.description ?? "Promo applied." : body.error ?? "That promo code is not valid.");
+    setApplying(true);
+    setPromoError(null);
+    const response = await fetch(`/api/signup?plan=${nextPlan}&code=${encodeURIComponent(nextCode)}`);
+    const body = (await response.json()) as SignupQuote & { ok: boolean; error?: string };
+    setApplying(false);
+    if (!body.ok) {
+      setQuote(signupQuote(nextPlan));
+      setPromoError(body.error ?? "That promo code is not valid.");
+      return;
+    }
+    setQuote(body);
+  }
+
+  function choosePlan(next: PlanId) {
+    setPlan(next);
+    if (quote.promo) void applyPromo(next, quote.promo.code);
+    else setQuote(signupQuote(next));
   }
 
   return (
     <form
-      className="space-y-3"
+      className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]"
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
+        if (dueToday > 0 && !checkoutReady) {
+          setError(CARD_CHECKOUT_PENDING);
+          return;
+        }
         setPending(true);
         setError(null);
-        void signupAction({
-          name: String(data.get("name") ?? ""),
-          email: String(data.get("email") ?? ""),
-          plan,
-          adminName: String(data.get("adminName") ?? ""),
-          adminEmail: String(data.get("adminEmail") ?? ""),
-          adminPassword: String(data.get("adminPassword") ?? ""),
-          phone: String(data.get("phone") ?? ""),
-          city: String(data.get("city") ?? ""),
-          state: String(data.get("state") ?? ""),
-          promoCode,
-        }).then((result) => {
-          if (result && !result.ok) {
-            setError(result.error);
+        const workEmail = String(data.get("workEmail") ?? "");
+        void fetch("/api/signup", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            name: String(data.get("name") ?? ""),
+            email: workEmail,
+            plan,
+            adminName: String(data.get("adminName") ?? ""),
+            adminEmail: workEmail,
+            adminPassword: String(data.get("adminPassword") ?? ""),
+            promoCode: quote.promo?.code ?? "",
+          }),
+        })
+          .then(async (response) => {
+            const body = (await response.json()) as { ok: boolean; error?: string; redirect?: string; checkoutUrl?: string };
+            if (!body.ok) {
+              setError(body.error ?? "The workspace could not be created.");
+              setPending(false);
+              return;
+            }
+            window.location.href = body.checkoutUrl || body.redirect || "/dashboard";
+          })
+          .catch(() => {
+            setError("The workspace could not be created.");
             setPending(false);
-          }
-        });
+          });
       }}
     >
-      <div>
-        <Label htmlFor="name">Company name</Label>
-        <Input id="name" name="name" required />
-      </div>
-      <div>
-        <Label htmlFor="email">Company email</Label>
-        <Input id="email" name="email" type="email" required />
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-5 rounded-2xl border border-line bg-paper p-5">
         <div>
-          <Label htmlFor="city">City</Label>
-          <Input id="city" name="city" />
+          <p className="mb-3 text-sm font-medium">Choose a plan</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {(Object.keys(PLANS) as PlanId[]).map((id) => {
+              const selected = plan === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-plan={id}
+                  aria-pressed={selected}
+                  onClick={() => choosePlan(id)}
+                  className={`rounded-xl border p-3 text-left ${selected ? "border-copper bg-copper-soft" : "border-line bg-white"}`}
+                >
+                  <span className="block font-serif text-lg">{PLANS[id].name}</span>
+                  <span className="mt-1 block text-sm font-medium">{money(PLANS[id].baseCents)}/mo</span>
+                  <span className="mt-1 block text-xs text-stone-600">{PLAN_COPY[id]}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
         <div>
-          <Label htmlFor="state">State</Label>
-          <Input id="state" name="state" />
+          <Label htmlFor="name">Company name</Label>
+          <Input id="name" name="name" required />
+        </div>
+        <div>
+          <Label htmlFor="adminName">Your full name</Label>
+          <Input id="adminName" name="adminName" required />
+        </div>
+        <div>
+          <Label htmlFor="workEmail">Work email</Label>
+          <Input id="workEmail" name="workEmail" type="email" required />
+        </div>
+        <div>
+          <Label htmlFor="adminPassword">Password</Label>
+          <Input id="adminPassword" name="adminPassword" type="password" minLength={8} required />
+        </div>
+        <div>
+          <Label htmlFor="promoCode">Coupon / promo code</Label>
+          <div className="flex gap-2">
+            <Input
+              id="promoCode"
+              value={promoInput}
+              onChange={(event) => setPromoInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void applyPromo();
+                }
+              }}
+              placeholder="Optional"
+            />
+            <Button type="button" variant="outline" disabled={applying} onClick={() => void applyPromo()}>
+              {applying ? "Checking…" : "Apply"}
+            </Button>
+          </div>
+          {quote.promo ? (
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-moss">
+              <span className="rounded-full bg-moss-soft px-2 py-0.5 text-xs font-medium">{quote.promo.code} applied</span>
+              <span>{quote.promo.description}</span>
+              <button
+                type="button"
+                className="text-copper"
+                onClick={() => {
+                  setPromoInput("");
+                  setQuote(signupQuote(plan));
+                  setPromoError(null);
+                }}
+              >
+                Remove
+              </button>
+            </p>
+          ) : null}
+          {promoError ? <p className="mt-2 text-sm text-red-700">{promoError}</p> : null}
         </div>
       </div>
-      <div>
-        <Label htmlFor="plan">Plan</Label>
-        <select
-          id="plan"
-          className={selectClass}
-          value={plan}
-          onChange={(event) => {
-            setPlan(event.target.value);
-            void checkPromo(event.target.value, promoCode);
-          }}
-        >
-          <option value="STARTER">Starter · $49.99 · up to 5</option>
-          <option value="GROWTH">Growth · $89.99 · up to 10</option>
-          <option value="BUSINESS">Business · $124.99 · up to 20</option>
-        </select>
-      </div>
-      <div>
-        <Label htmlFor="promoCode">Promo / Access Code</Label>
-        <Input
-          id="promoCode"
-          value={promoCode}
-          onChange={(event) => setPromoCode(event.target.value)}
-          onBlur={() => void checkPromo()}
-          placeholder="Optional"
-        />
-        {promoMessage ? <p className="mt-1 text-sm text-stone-600">{promoMessage}</p> : null}
-      </div>
-      <div>
-        <Label htmlFor="adminName">Admin name</Label>
-        <Input id="adminName" name="adminName" required />
-      </div>
-      <div>
-        <Label htmlFor="adminEmail">Admin email</Label>
-        <Input id="adminEmail" name="adminEmail" type="email" required />
-      </div>
-      <div>
-        <Label htmlFor="adminPassword">Password</Label>
-        <Input id="adminPassword" name="adminPassword" type="password" required />
-      </div>
-      <div>
-        <Label htmlFor="phone">Phone</Label>
-        <Input id="phone" name="phone" />
-      </div>
-      {error ? <p className="text-sm text-red-700">{error}</p> : null}
-      <Button className="w-full" disabled={pending}>
-        {pending ? "Creating workspace…" : "Create workspace"}
-      </Button>
+
+      <aside className="h-fit rounded-2xl border border-line bg-paper p-5">
+        <h2 className="font-serif text-2xl">Order summary</h2>
+        <p className="mt-3 text-sm">
+          {quote.planName} · {money(quote.standardCents)}/mo
+        </p>
+        {quote.promo ? (
+          <p className="mt-2 text-sm text-moss">
+            {quote.promo.label}: -{money(quote.discountCents)}
+          </p>
+        ) : null}
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="text-sm text-stone-600">Total due today</p>
+          <p className="font-serif text-3xl">{money(dueToday)}</p>
+          {dueToday === 0 ? <p className="mt-1 text-sm text-moss">No credit card required</p> : null}
+          <p className="mt-2 text-sm text-stone-600">
+            Then {money(quote.recurringCents)}/mo
+            {quote.promo && quote.promo.durationType !== "FOREVER" ? " after the promo ends" : ""}
+          </p>
+        </div>
+        {dueToday > 0 && !checkoutReady && !error ? <p className="mt-4 text-sm text-stone-600">{CARD_CHECKOUT_PENDING}</p> : null}
+        {error ? <p className="mt-4 text-sm text-red-700">{error}</p> : null}
+        <Button className="mt-5 w-full" disabled={pending}>
+          {buttonLabel}
+        </Button>
+      </aside>
     </form>
   );
 }

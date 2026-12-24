@@ -100,9 +100,8 @@ describe("comped companies and promo codes", () => {
   it("enforces max uses, expiry, and revoked codes", async () => {
     const limited = await createPromoCode(master, {
       code: `once${tag}`,
-      percentOff: 25,
-      durationType: "REPEATING",
-      durationMonths: 3,
+      percentOff: 100,
+      durationType: "FOREVER",
       maxRedemptions: 1,
     });
     const expired = await createPromoCode(master, {

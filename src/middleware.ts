@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readSession, SESSION_COOKIE } from "@/lib/jwt";
 import { technicianForbiddenPath } from "@/lib/permissions";
 
-const PUBLIC_PATH = [/^\/login$/, /^\/signup$/, /^\/forgot-password$/, /^\/reset-password$/, /^\/p\//, /^\/portal\//, /^\/api\/p\//, /^\/api\/promo$/, /^\/api\/auth\//, /^\/api\/stripe\/webhook$/, /^\/api\/health$/, /^\/icon(?:\.svg)?$/];
+const PUBLIC_PATH = [/^\/login$/, /^\/signup(?:\/complete)?$/, /^\/forgot-password$/, /^\/reset-password$/, /^\/p\//, /^\/portal\//, /^\/api\/p\//, /^\/api\/promo$/, /^\/api\/signup$/, /^\/api\/auth\//, /^\/api\/stripe\/webhook$/, /^\/api\/health$/, /^\/icon(?:\.svg)?$/];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

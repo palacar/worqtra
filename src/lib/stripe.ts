@@ -6,6 +6,10 @@ export function stripeConfigured() {
   return Boolean(process.env.STRIPE_SECRET_KEY);
 }
 
+export function stripePriceConfigured(plan: PlanId) {
+  return Boolean(process.env.STRIPE_SECRET_KEY && process.env[PLANS[plan].envPrice]);
+}
+
 export function stripeClient() {
   if (!process.env.STRIPE_SECRET_KEY) return null;
   return new Stripe(process.env.STRIPE_SECRET_KEY);
@@ -128,9 +132,9 @@ export async function createSubscriptionCheckout(input: {
     customer_email: input.email,
     line_items: items.map((item) => ({ price: item.price, quantity: item.quantity })),
     discounts: input.couponId ? [{ coupon: input.couponId }] : undefined,
-    success_url: `${input.baseUrl}/dashboard?billing=success`,
-    cancel_url: `${input.baseUrl}/settings?billing=cancel`,
-    metadata: { companyId: input.companyId },
+    success_url: `${input.baseUrl}/signup/complete?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${input.baseUrl}/signup?plan=${input.plan}&checkout=cancel`,
+    metadata: { companyId: input.companyId, signup: "1" },
     subscription_data: { metadata: { companyId: input.companyId } },
   });
   return session.url;
@@ -175,6 +179,24 @@ export async function createInvoiceCheckout(input: {
     metadata: { invoiceId: input.invoiceId, companyId: input.companyId },
   });
   return session.url;
+}
+
+export async function readSignupCheckout(sessionId: string) {
+  const stripe = stripeClient();
+  if (!stripe) return null;
+  const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
+  const companyId = session.metadata?.companyId;
+  if (!companyId || session.metadata?.signup !== "1") return null;
+  const subscription = session.subscription;
+  const subscriptionId = typeof subscription === "string" ? subscription : subscription?.id ?? null;
+  const paid = session.payment_status === "paid" || session.status === "complete";
+  return {
+    companyId,
+    paid,
+    customerId: typeof session.customer === "string" ? session.customer : session.customer?.id ?? null,
+    subscriptionId,
+    email: session.customer_email ?? session.customer_details?.email ?? null,
+  };
 }
 
 export async function readPaidCheckout(sessionId: string) {
