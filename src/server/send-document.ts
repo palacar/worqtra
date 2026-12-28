@@ -3,6 +3,7 @@ import { parseEmailList, portalDocumentEmail, deliverEmail } from "@/lib/mail";
 import { prisma } from "@/lib/db";
 import { ensureClientPortalToken } from "@/server/clients";
 import { sendEstimate } from "@/server/estimates";
+import { paymentMethodLines } from "@/lib/payment-methods";
 import { sendInvoice } from "@/server/invoices";
 import { estimatePdfForViewer, invoicePdfForViewer } from "@/server/pdf-docs";
 
@@ -113,8 +114,9 @@ export async function sendInvoiceEmail(viewer: Viewer, id: string, input: SendDo
   const content = portalDocumentEmail({
     message,
     link: portalLink,
-    buttonLabel: "View invoice in Client Portal",
+    buttonLabel: invoice.company.stripeConnectChargesEnabled ? "Pay invoice in Client Portal" : "View invoice in Client Portal",
     company: invoice.company.name,
+    paymentLines: paymentMethodLines(invoice.company, portalLink),
   });
   const cc = input.sendCopy ? viewer.email : undefined;
   let delivery: "STUBBED" | "SENT" | "FAILED" = "SENT";

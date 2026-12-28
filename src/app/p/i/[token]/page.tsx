@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { CompanyBrandMark } from "@/components/company-brand-mark";
 import { DocumentPaper } from "@/components/document-paper";
+import { InvoicePaymentOptions } from "@/components/invoice-payment-options";
 import { PublicPay } from "@/components/public-forms";
+import { connectReady } from "@/lib/payment-methods";
 import { invoiceDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { money, onBrandText, oneParam } from "@/lib/format";
@@ -70,9 +72,19 @@ export default async function PublicInvoicePage({
         notes={invoice.notes}
         terms={invoice.terms}
       />
+      <div className="no-print mt-6">
+        <InvoicePaymentOptions
+          company={invoice.company}
+          invoiceId={invoice.id}
+          token={invoice.publicToken}
+          unpaid={invoice.balanceCents > 0}
+        />
+      </div>
       <section className="no-print mt-6 rounded-2xl border border-line bg-paper p-5">
-        {invoice.balanceCents > 0 ? (
+        {invoice.balanceCents > 0 && !connectReady(invoice.company) ? (
           <PublicPay token={invoice.publicToken} balanceCents={invoice.balanceCents} stripe={stripeConfigured()} />
+        ) : invoice.balanceCents > 0 ? (
+          <p className="text-sm">Use Pay Now for card or ACH, or one of the payment methods above.</p>
         ) : (
           <p className="text-sm">This invoice is paid. Thank you.</p>
         )}

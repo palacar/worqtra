@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DocumentPaper } from "@/components/document-paper";
+import { InvoicePaymentOptions } from "@/components/invoice-payment-options";
 import { invoiceDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
@@ -54,9 +55,18 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
         />
       </div>
       {invoice.balanceCents > 0 ? (
-        <Link className="mt-4 inline-block text-sm text-copper" href={`/p/i/${invoice.publicToken}`}>
-          Pay this invoice
-        </Link>
+        <div className="mt-4 space-y-3">
+          <InvoicePaymentOptions
+            company={invoice.company}
+            invoiceId={invoice.id}
+            token={invoice.publicToken}
+            portalToken={token}
+            unpaid
+          />
+          <Link className="inline-block text-sm text-copper" href={`/p/i/${invoice.publicToken}`}>
+            Open shareable invoice
+          </Link>
+        </div>
       ) : null}
     </div>
   );

@@ -19,6 +19,7 @@ export type PdfPayload = {
   totals: { label: string; value: string; emphasis?: boolean }[];
   notes: string;
   terms: string;
+  paymentLines?: string[];
   signature?: { name: string; signedAt: string; dataUrl: string | null } | null;
 };
 
@@ -163,6 +164,7 @@ export function renderPdf(payload: PdfPayload) {
     writeBlock("DESCRIPTION OF WORK", payload.descriptionOfWork ?? "");
     writeBlock("NOTES", payload.notes);
     writeBlock("TERMS", payload.terms);
+    writeBlock("PAYMENT OPTIONS", (payload.paymentLines ?? []).join("\n"));
     if (payload.signature) {
       if (y > 620) {
         pdf.addPage();

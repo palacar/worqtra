@@ -58,7 +58,8 @@ Line Remodeling and Harborlight Electric are separate demo subscriber workspaces
 | `DATABASE_URL` | yes | Postgres connection string |
 | `AUTH_SECRET` | yes | Signs the session cookie. Use at least 16 random characters |
 | `NEXT_PUBLIC_APP_URL` | no on Render | Public origin used in client links. Production uses `https://app.worqtra.com`. If it is empty, the app uses `RENDER_EXTERNAL_URL` |
-| `STRIPE_SECRET_KEY` | no | When empty, subscriptions and client card payments stay in stub mode |
+| `STRIPE_SECRET_KEY` | no | When empty, subscriptions stay in stub mode and invoice card checkout shows a friendly unavailable notice |
+| `STRIPE_CONNECT_WEBHOOK_SECRET` | no | Connect webhook secret. Falls back to `STRIPE_WEBHOOK_SECRET` |
 | `STRIPE_WEBHOOK_SECRET` | no | Verifies `POST /api/stripe/webhook` |
 | `STRIPE_PRICE_STARTER` | no | Stripe Price id for Starter, $49.99 a month, up to 5 staff users |
 | `STRIPE_PRICE_GROWTH` | no | Stripe Price id for Growth, $89.99 a month, up to 10 staff users |
@@ -109,7 +110,8 @@ The master screen shows the calculated monthly amount. A comped company, or a co
 ### Stubbed until you add keys
 
 - **Stripe subscriptions.** `Activate` on a company writes a local subscription and a billing event. With `STRIPE_SECRET_KEY` and the price ids set, the same button creates or updates a Stripe customer and subscription. The webhook updates status from `customer.subscription.updated`, `customer.subscription.deleted`, and `invoice.payment_failed`.
-- **Client card payments.** The public invoice page records a simulated card payment. With `STRIPE_SECRET_KEY` set, the same button opens Stripe Checkout, and the webhook (or the return URL) records the payment.
+- **Invoice payment methods.** Admins and managers can save PayPal, Venmo, Cash App, Zelle, and a payment note in Settings. Those details appear on the invoice, PDF, email, and client portal. There is no custom Stripe payment-link field.
+- **Card and ACH checkout.** When a company finishes Stripe Connect onboarding, unpaid invoices show Pay Now (Card / ACH). Checkout is a Direct Charge on the company's connected account, so the customer statement shows that company. Worqtra collects the Owner-configured platform fee. Connect webhooks post to `/api/webhooks/stripe-connect`.
 - **Email.** Without `SMTP_HOST`, send still marks the document sent and stores the message as `STUBBED`.
 
 Uploads (logos and receipts) are stored under `UPLOADS_DIR`, which defaults to `storage/uploads`. That directory must be a persistent disk in production.
@@ -149,7 +151,7 @@ On each deploy, `preDeployCommand` runs `prisma migrate deploy`. The start scrip
 
 Stripe and SMTP variables are optional and start unset. Leave them blank to keep billing and email in stub mode.
 
-After the service is live, point Stripe webhooks at `https://<your host>/api/stripe/webhook`. The health check is `GET /api/health`.
+After the service is live, point Stripe webhooks at `https://<your host>/api/stripe/webhook` and Connect webhooks at `https://<your host>/api/webhooks/stripe-connect`. The health check is `GET /api/health`.
 
 ### Docker and a VM
 

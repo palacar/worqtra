@@ -1,4 +1,6 @@
 import { EmailTemplatesForm } from "@/components/email-templates-form";
+import { InvoicePaymentSettings } from "@/components/invoice-payment-settings";
+import { stripeConfigured } from "@/lib/stripe";
 import { LogoForm } from "@/components/logo-form";
 import { VendorSettings } from "@/components/vendor-settings";
 import { vendorDisplayStatus } from "@/lib/vendor";
@@ -74,6 +76,22 @@ export default async function SettingsPage() {
         {canEditTemplates ? (
           <div className="rounded-2xl border border-line bg-paper p-5">
             <EmailTemplatesForm templates={effectiveEmailTemplates(company)} />
+          </div>
+        ) : null}
+        {role === "ADMIN" || role === "MANAGER" ? (
+          <div className="rounded-2xl border border-line bg-paper p-5">
+            <InvoicePaymentSettings
+              stripeConfigured={stripeConfigured()}
+              company={{
+                paypalLink: company.paypalLink,
+                venmoHandle: company.venmoHandle,
+                cashAppTag: company.cashAppTag,
+                zelleInfo: company.zelleInfo,
+                paymentInstructions: company.paymentInstructions,
+                stripeConnectStatus: company.stripeConnectStatus,
+                stripeConnectChargesEnabled: company.stripeConnectChargesEnabled,
+              }}
+            />
           </div>
         ) : null}
         {role === "ADMIN" || role === "MANAGER" ? (

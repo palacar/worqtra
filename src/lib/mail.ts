@@ -90,19 +90,24 @@ export function portalDocumentEmail(input: {
   link: string;
   buttonLabel: string;
   company: string;
+  paymentLines?: string[];
 }) {
   const paragraphs = input.message
     .trim()
     .split(/\n{2,}/)
     .map((block) => `<p>${escapeHtml(block).replaceAll("\n", "<br>")}</p>`)
     .join("");
+  const payments = (input.paymentLines ?? []).length
+    ? `<p style="font-size:13px;color:#444">${(input.paymentLines ?? []).map((line) => escapeHtml(line)).join("<br>")}</p>`
+    : "";
   const html = `<div style="font-family:Georgia,serif;color:#0f172a;line-height:1.5">
     ${paragraphs}
     <p><a href="${escapeHtml(input.link)}" style="display:inline-block;background:#1f6b4a;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px">${escapeHtml(input.buttonLabel)}</a></p>
     <p style="font-size:13px;color:#666">Or copy this link:<br>${escapeHtml(input.link)}</p>
+    ${payments}
     <p style="font-size:12px;color:#888">${escapeHtml(input.company)}</p>
   </div>`;
-  const text = `${input.message.trim()}\n\n${input.buttonLabel}: ${input.link}\n\n${input.company}`;
+  const text = `${input.message.trim()}\n\n${input.buttonLabel}: ${input.link}${(input.paymentLines ?? []).length ? `\n\n${(input.paymentLines ?? []).join("\n")}` : ""}\n\n${input.company}`;
   return { html, text };
 }
 

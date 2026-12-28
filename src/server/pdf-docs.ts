@@ -3,6 +3,7 @@ import { formatWhen } from "@/lib/dates";
 import { formatQty, money } from "@/lib/format";
 import { renderPdf, type PdfPayload } from "@/lib/pdf";
 import { statusLabel } from "@/lib/labels";
+import { paymentMethodLines } from "@/lib/payment-methods";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
 import type { Viewer } from "@/lib/guards";
 import { getEstimate, getPublicEstimate } from "@/server/estimates";
@@ -119,7 +120,7 @@ function estimatePayload(estimate: EstimateDoc) {
 
 function invoicePayload(invoice: InvoiceDoc) {
   const status = invoiceDisplayStatus(invoice);
-  return basePayload({
+  const payload = basePayload({
     company: invoice.company,
     docType: "INVOICE",
     number: invoice.number,
@@ -143,4 +144,6 @@ function invoicePayload(invoice: InvoiceDoc) {
     notes: invoice.notes,
     terms: invoice.terms,
   });
+  payload.paymentLines = paymentMethodLines(invoice.company);
+  return payload;
 }

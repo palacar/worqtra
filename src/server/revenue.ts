@@ -159,6 +159,10 @@ export async function getMasterRevenueReport(viewer: Viewer, filters: RevenueFil
     }
   }
 
+  const feeRows = await prisma.payment.aggregate({
+    where: { platformFeeCents: { not: null } },
+    _sum: { platformFeeCents: true },
+  });
   const vendorRows = [...vendors.values()].sort((a, b) => a.name.localeCompare(b.name));
   const selectedOrders = workOrders.filter((row) => inSelectedPeriod(row.acceptedAt, range));
   return {
@@ -192,6 +196,7 @@ export async function getMasterRevenueReport(viewer: Viewer, filters: RevenueFil
     },
     vendors: vendorRows,
     companies: companies.map((company) => ({ id: company.id, name: company.name })),
+    platformFeesCollectedCents: feeRows._sum.platformFeeCents ?? 0,
   };
 }
 
@@ -200,6 +205,7 @@ export async function exportMasterRevenueCsv(viewer: Viewer, filters: RevenueFil
   const lines = [
     ["Section", "Name", "Plan", "Status", "Gross MRR", "Net MRR", "Work orders", "Vendor earnings", "Client revenue", "Net margin"].map(csvCell).join(","),
     ["SaaS", "Active MRR", "", "", "", (report.saas.mrrCents / 100).toFixed(2), "", "", "", ""].map(csvCell).join(","),
+    ["Fees", "Platform invoice fees collected", "", "", "", (report.platformFeesCollectedCents / 100).toFixed(2), "", "", "", ""].map(csvCell).join(","),
     ["SaaS", "Projected ARR", "", "", "", (report.saas.arrCents / 100).toFixed(2), "", "", "", ""].map(csvCell).join(","),
     ...report.saas.tiers.map((tier) =>
       ["Tier", tier.name, tier.plan, "", (tier.grossMrrCents / 100).toFixed(2), (tier.netMrrCents / 100).toFixed(2), String(tier.companyCount), "", "", ""].map(csvCell).join(","),

@@ -1,4 +1,6 @@
 import { PageHeader } from "@/components/page-header";
+import { PlatformFeeForm } from "@/components/platform-fee-form";
+import { getPlatformSettings } from "@/server/platform-settings";
 import { RevenueFilters } from "@/components/revenue-filters";
 import { formatPercent, money } from "@/lib/format";
 import { getMasterRevenueReport, type RevenuePeriod } from "@/server/revenue";
@@ -19,6 +21,7 @@ export default async function MasterRevenuePage({
     to: params.to,
     companyId: params.companyId,
   });
+  const feeSettings = await getPlatformSettings();
   return (
     <div className="space-y-8">
       <PageHeader
@@ -26,6 +29,11 @@ export default async function MasterRevenuePage({
         title="Revenue & Accounting"
         description="SaaS subscription revenue plus work order client pricing, vendor contract payouts, and Worqtra net margin."
       />
+      <PlatformFeeForm feeBps={feeSettings.invoicePlatformFeeBps} flatCents={feeSettings.invoicePlatformFeeFlatCents} canEdit={Boolean(viewer.isMasterOwner)} />
+      <div className="rounded-2xl border border-line bg-paper p-4">
+        <p className="text-xs uppercase tracking-wide text-stone-500">Platform invoice fees collected</p>
+        <p className="font-serif text-3xl">{money(report.platformFeesCollectedCents)}</p>
+      </div>
       <section className="space-y-4">
         <h2 className="font-serif text-2xl">SaaS subscription revenue</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">

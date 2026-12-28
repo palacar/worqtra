@@ -208,6 +208,15 @@ model Company {
   coiUploadedAt        DateTime?
   coiExpiresAt         DateTime?
   vendorApprovedAt     DateTime?
+  paypalLink           String?
+  venmoHandle          String?
+  cashAppTag           String?
+  zelleInfo            String?
+  paymentInstructions  String?
+  stripeConnectAccountId String?
+  stripeConnectStatus  String             @default("NOT_CONNECTED")
+  stripeConnectChargesEnabled Boolean     @default(false)
+  stripeConnectPayoutsEnabled Boolean     @default(false)
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -650,6 +659,10 @@ model Invoice {
   totalCents      Int
   amountPaidCents Int           @default(0)
   balanceCents    Int
+  paidAt          DateTime?
+  platformFeeCents Int?
+  stripeCheckoutSessionId String? @unique
+  stripePaymentIntentId String?
   sentAt          DateTime?
   viewedAt        DateTime?
   portalViewedAt  DateTime?
@@ -698,6 +711,9 @@ model Payment {
   receivedAt   DateTime
   recordedById String?
   source       String        @default("MANUAL")
+  platformFeeCents Int?
+  stripeCheckoutSessionId String?
+  stripePaymentIntentId String?
   createdAt    DateTime      @default(now())
 
   company    Company @relation(fields: [companyId], references: [id])
@@ -920,4 +936,11 @@ model WorkOpportunityMessage {
   company     Company?        @relation(fields: [companyId], references: [id])
 
   @@index([opportunityId, createdAt])
+}
+
+model PlatformSetting {
+  id                          String   @id @default("platform")
+  invoicePlatformFeeBps       Int      @default(100)
+  invoicePlatformFeeFlatCents Int      @default(0)
+  updatedAt                   DateTime @updatedAt
 }

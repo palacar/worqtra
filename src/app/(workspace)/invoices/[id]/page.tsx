@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyLink } from "@/components/copy-link";
 import { DocumentPaper } from "@/components/document-paper";
+import { InvoicePaymentOptions } from "@/components/invoice-payment-options";
 import { PaymentDialog } from "@/components/payment-dialog";
 import { InvoiceMoreMenu } from "@/components/record-menus";
 import { RunButton } from "@/components/run-button";
@@ -114,6 +115,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           {invoice.viewedAt ? <p className="mt-3 text-sm text-stone-600">Client viewed {formatWhen(invoice.viewedAt, true)}</p> : null}
           {invoice.portalViewedAt ? <p className="mt-2 text-sm text-stone-600">Viewed in Client Portal {formatWhen(invoice.portalViewedAt, true)}</p> : null}
         </div>
+        <InvoicePaymentOptions company={invoice.company} invoiceId={invoice.id} unpaid={invoice.balanceCents > 0} staffPreview />
         <div className="rounded-2xl border border-line bg-paper p-4">
           <h2 className="font-serif text-xl">Payments</h2>
           <ul className="mt-2 space-y-2 text-sm">

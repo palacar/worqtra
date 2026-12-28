@@ -348,16 +348,23 @@ export async function payInvoiceByToken(
   if (input.amountCents > invoice.balanceCents) {
     throw new AuthError("That amount is more than the balance due.");
   }
-  const checkout = await createInvoiceCheckout({
-    invoiceId: invoice.id,
-    companyId: invoice.companyId,
-    number: invoice.number,
-    companyName: invoice.company.name,
-    amountCents: input.amountCents,
-    token,
-    email: invoice.client.email,
-    baseUrl: input.baseUrl,
-  });
+  if (invoice.company.stripeConnectChargesEnabled && invoice.company.stripeConnectAccountId) {
+    const { createInvoiceConnectCheckout } = await import("@/server/invoice-payments");
+    const checkout = await createInvoiceConnectCheckout({ invoiceId: invoice.id, token, baseUrl: input.baseUrl });
+    return { mode: "stripe" as const, url: checkout.url };
+  }
+  const checkout = invoice.company.stripeConnectAccountId
+    ? null
+    : await createInvoiceCheckout({
+        invoiceId: invoice.id,
+        companyId: invoice.companyId,
+        number: invoice.number,
+        companyName: invoice.company.name,
+        amountCents: input.amountCents,
+        token,
+        email: invoice.client.email,
+        baseUrl: input.baseUrl,
+      });
   if (checkout) return { mode: "stripe" as const, url: checkout };
   await prisma.payment.create({
     data: {
@@ -398,8 +405,22 @@ export async function recordStripePayment(invoiceId: string, amountCents: number
 }
 
 export async function confirmCheckout(token: string, sessionId: string) {
-  const invoice = await prisma.invoice.findUnique({ where: { publicToken: token } });
+  const invoice = await prisma.invoice.findUnique({ where: { publicToken: token }, include: { company: true } });
   if (!invoice) return;
+  const stripe = (await import("@/lib/stripe")).stripeClient();
+  if (stripe && invoice.company.stripeConnectAccountId) {
+    const session = await stripe.checkout.sessions.retrieve(sessionId, undefined, { stripeAccount: invoice.company.stripeConnectAccountId });
+    if (session.payment_status !== "paid" || session.metadata?.invoiceId !== invoice.id) return;
+    const { recordConnectPayment } = await import("@/server/invoice-payments");
+    await recordConnectPayment({
+      invoiceId: invoice.id,
+      amountCents: session.amount_total ?? 0,
+      sessionId: session.id,
+      paymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id,
+      feeCents: invoice.platformFeeCents,
+    });
+    return;
+  }
   const { readPaidCheckout } = await import("@/lib/stripe");
   const paid = await readPaidCheckout(sessionId);
   if (!paid || paid.invoiceId !== invoice.id) return;
