@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { WorqtraJobBadge } from "@/components/worqtra-job-badge";
 import { formatTimeFromMinutes, formatWeekday } from "@/lib/dates";
 import type { ClientPickerOption } from "@/lib/client-picker";
 
@@ -26,6 +27,7 @@ export type CalendarItem = {
   id: string;
   kind: "job" | "request";
   title: string;
+  worqtraJob?: boolean;
   clientName: string;
   href: string;
   technicianName: string;
@@ -180,6 +182,7 @@ export function ScheduleBoard({
                     >
                       <span className="block text-[10px] uppercase tracking-wide opacity-90">{item.kind === "request" ? copy.request : copy.job}</span>
                       <span className="block font-medium">{item.title}</span>
+                      {item.worqtraJob ? <WorqtraJobBadge className="mt-1" /> : null}
                       <span className="block opacity-90">
                         {formatTimeFromMinutes(item.startMin, locale)} · {item.clientName}
                       </span>
@@ -209,6 +212,7 @@ export function ScheduleBoard({
                   >
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-copper">{item.kind === "request" ? copy.request : copy.job}</span>
                     <span className="mt-1 block font-medium">{item.title}</span>
+                    {item.worqtraJob ? <WorqtraJobBadge className="mt-1" /> : null}
                     <span className="block text-stone-600">
                       {formatTimeFromMinutes(item.startMin, locale)} – {formatTimeFromMinutes(item.endMin, locale)} · {item.technicianName}
                     </span>

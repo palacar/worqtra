@@ -38,7 +38,7 @@ export async function listVisits(viewer: Viewer, fromKey: string, toKey: string,
     },
     include: {
       technician: viewer.role === "TECHNICIAN" ? { select: { name: true, color: true } } : true,
-      job: { include: { client: true, property: true } },
+      job: { include: { client: true, property: true, workOpportunity: { select: { id: true } } } },
       request: { include: { client: true, property: true } },
     },
     orderBy: { startsAt: "asc" },

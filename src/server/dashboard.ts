@@ -21,7 +21,7 @@ export async function getDashboard(viewer: Viewer) {
         ...(viewer.role === "TECHNICIAN" ? { technicianId: viewer.userId } : {}),
       },
       include: {
-        job: { include: { client: true, property: true } },
+        job: { include: { client: true, property: true, workOpportunity: { select: { id: true } } } },
         request: { include: { client: true, property: true } },
         technician: { select: { name: true } },
       },
@@ -70,7 +70,7 @@ export async function getDashboard(viewer: Viewer) {
           status: { not: "CANCELED" },
           OR: [{ assignedTechnicianId: viewer.userId }, { visits: { some: { technicianId: viewer.userId } } }],
         },
-        include: { client: true, property: true },
+        include: { client: true, property: true, workOpportunity: { select: { id: true } } },
         orderBy: { updatedAt: "desc" },
         take: 8,
       })

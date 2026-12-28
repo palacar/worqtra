@@ -7,6 +7,7 @@ import { JobMoreMenu } from "@/components/record-menus";
 import { SignedApproval } from "@/components/signed-approval";
 import { RunButton } from "@/components/run-button";
 import { StatusBadge } from "@/components/status-badge";
+import { WorqtraJobBadge } from "@/components/worqtra-job-badge";
 import { TranslatedText } from "@/components/translated-text";
 import { formatAddress, formatHours, formatPercent, laborCents, mapsHref, money } from "@/lib/format";
 import { hoursBetween } from "@/lib/format";
@@ -56,8 +57,14 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           <h1 className="font-serif text-4xl">{job.title}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge status={job.status} lang={lang} />
+            {job.workOpportunity ? <WorqtraJobBadge /> : null}
             <span className="text-sm text-stone-600">{job.client.name}</span>
           </div>
+          {job.workOpportunity && can(accessRole(viewer), "opportunities.manage") ? (
+            <Link className="mt-2 inline-block text-sm text-copper" href={`/opportunities/${job.workOpportunity.id}`}>
+              Open Worqtra message thread
+            </Link>
+          ) : null}
           </div>
           {can(accessRole(viewer), "jobs.write") ? <JobMoreMenu jobId={job.id} createsBlocked={blocked} /> : null}
         </div>

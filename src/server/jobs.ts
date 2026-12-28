@@ -17,6 +17,7 @@ const jobInclude = {
   expenses: true,
   request: true,
   assignedTechnician: true,
+  workOpportunity: { select: { id: true } },
 };
 
 export async function listJobs(viewer: Viewer) {
@@ -32,6 +33,7 @@ export async function listJobs(viewer: Viewer) {
       invoices: { select: { totalCents: true } },
       visits: { where: { status: { not: "CANCELED" } }, orderBy: { startsAt: "asc" } },
       timeEntries: { select: { userId: true } },
+      workOpportunity: { select: { id: true } },
     },
     orderBy: { createdAt: "desc" },
   });

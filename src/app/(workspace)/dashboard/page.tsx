@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ClockPanel } from "@/components/clock-panel";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
+import { WorqtraJobBadge } from "@/components/worqtra-job-badge";
 import { formatAddress, formatHours, mapsHref, money } from "@/lib/format";
 import { formatTimeFromMinutes, formatWhen, zonedParts } from "@/lib/dates";
 import { langOf, localeOf, messages } from "@/lib/i18n";
@@ -185,7 +186,7 @@ function VisitList({
     startsAt: Date;
     endsAt: Date;
     technician: { name: string } | null;
-    job: { id: string; title: string; client: { name: string }; property: { line1: string; city: string; state: string; postalCode: string } | null } | null;
+    job: { id: string; title: string; client: { name: string }; property: { line1: string; city: string; state: string; postalCode: string } | null; workOpportunity?: { id: string } | null } | null;
     request: { id: string; title: string; client: { name: string }; property: { line1: string; city: string; state: string; postalCode: string } | null } | null;
   }[];
   locale: string;
@@ -205,6 +206,7 @@ function VisitList({
                 <Link href={href} className="font-medium hover:text-copper">
                   {place?.title ?? copy.scheduledVisit}
                 </Link>
+                {visit.job?.workOpportunity ? <WorqtraJobBadge className="ml-2" /> : null}
                 <p className="text-sm text-stone-600">
                   {place?.client.name ?? copy.client} · {visit.technician?.name ?? copy.unassigned}
                 </p>

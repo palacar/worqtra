@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ListSearch } from "@/components/list-search";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
+import { WorqtraJobBadge } from "@/components/worqtra-job-badge";
 import { formatWhen } from "@/lib/dates";
 import { formatAddress } from "@/lib/format";
 import { langOf, localeOf, messages } from "@/lib/i18n";
@@ -67,7 +68,10 @@ export default async function JobsPage() {
                     <Link className="font-medium text-copper" href={`/jobs/${job.id}`}>
                       {job.number}
                     </Link>
-                    <p>{job.title}</p>
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span>{job.title}</span>
+                      {job.workOpportunity ? <WorqtraJobBadge /> : null}
+                    </p>
                   </td>
                   <td className="px-4 py-3">{job.client.name}</td>
                   <td className="px-4 py-3">

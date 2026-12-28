@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { VisitForm } from "@/components/editors";
 import { ScheduleBoard, type CalendarItem } from "@/components/schedule-board";
+import { WorqtraJobBadge } from "@/components/worqtra-job-badge";
 import { RunButton } from "@/components/run-button";
 import { removeFromCalendarAction, setVisitStatusAction } from "@/server/actions";
 import { addDateKey, formatWhen, mondayKey, todayKey, zonedParts } from "@/lib/dates";
@@ -69,6 +70,7 @@ export default async function SchedulePage({
           id: visit.id,
           kind: request && !job ? "request" : "job",
           title: request && !job ? request.title : (job?.title ?? (technician ? copy.scheduledVisit : "Visit")),
+          worqtraJob: Boolean(job?.workOpportunity),
           clientName: request && !job ? request.client.name : (job?.client.name ?? ""),
           href: request && !job ? `/requests/${request.id}` : `/jobs/${visit.jobId}`,
           technicianName: visit.technician?.name ?? (technician ? copy.unassigned : "Unassigned"),
@@ -175,6 +177,7 @@ export default async function SchedulePage({
               <li key={visit.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-paper px-3 py-2 text-sm">
                 <span>
                   {formatWhen(visit.startsAt, true)} · {visit.request && !visit.job ? "Request" : "Job"} · {title} · {visit.technician?.name ?? "Unassigned"}
+                  {visit.job?.workOpportunity ? <WorqtraJobBadge className="ml-2" /> : null}
                 </span>
                 <span className="flex gap-2">
                   <RunButton label="Done" run={setVisitStatusAction.bind(null, visit.id, "COMPLETED", visit.jobId ?? "")} />
