@@ -127,6 +127,10 @@ enum PaymentMethod {
   CHECK
   CARD
   ACH
+  ZELLE
+  VENMO
+  CASH_APP
+  PAYPAL
   OTHER
 }
 
@@ -217,6 +221,9 @@ model Company {
   stripeConnectStatus  String             @default("NOT_CONNECTED")
   stripeConnectChargesEnabled Boolean     @default(false)
   stripeConnectPayoutsEnabled Boolean     @default(false)
+  acceptCash           Boolean            @default(true)
+  acceptCheck          Boolean            @default(true)
+  checkPayableTo       String?
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -335,6 +342,7 @@ model Client {
   phone     String   @default("")
   notes       String   @default("")
   portalToken String   @unique @default(cuid())
+  allowCardPayments Boolean @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -653,6 +661,7 @@ model Invoice {
   terms           String        @default("")
   internalNote    String        @default("")
   publicToken     String        @unique
+  allowCardPayments Boolean     @default(true)
   subtotalCents   Int
   discountTotalCents Int        @default(0)
   taxCents        Int

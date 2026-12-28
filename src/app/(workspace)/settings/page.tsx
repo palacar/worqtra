@@ -90,6 +90,9 @@ export default async function SettingsPage() {
                 paymentInstructions: company.paymentInstructions,
                 stripeConnectStatus: company.stripeConnectStatus,
                 stripeConnectChargesEnabled: company.stripeConnectChargesEnabled,
+                acceptCash: company.acceptCash,
+                acceptCheck: company.acceptCheck,
+                checkPayableTo: company.checkPayableTo,
               }}
             />
           </div>

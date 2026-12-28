@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { formatPercent, formatHours, money, oneParam } from "@/lib/format";
 import { formatWhen } from "@/lib/dates";
+import { PAYMENT_LABEL } from "@/lib/labels";
 import { getReports } from "@/server/reports";
 import { requireViewer } from "@/server/viewer";
 
@@ -98,7 +99,7 @@ export default async function BookkeepingPage({
             {report.revenue.map((row) => (
               <li key={row.id} className="flex justify-between gap-3">
                 <span>
-                  {formatWhen(row.date)} · {row.invoiceNumber} · {row.clientName}
+                  {formatWhen(row.date)} · {row.invoiceNumber} · {row.clientName} · {PAYMENT_LABEL[row.method] ?? row.method}{row.reference ? ` · ${row.reference}` : ""}
                 </span>
                 <span>{money(row.amountCents)}</span>
               </li>

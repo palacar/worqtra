@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { accessRole, assertCompany, AuthError, type Viewer } from "@/lib/guards";
+import { accessRole, assertCompany, AuthError, ForbiddenError, type Viewer } from "@/lib/guards";
 import {
   normalizeCashApp,
   normalizePaypal,
@@ -19,7 +19,16 @@ function assertOffice(viewer: Viewer) {
 
 export async function savePaymentMethods(
   viewer: Viewer,
-  input: { paypalLink?: string; venmoHandle?: string; cashAppTag?: string; zelleInfo?: string; paymentInstructions?: string },
+  input: {
+    paypalLink?: string;
+    venmoHandle?: string;
+    cashAppTag?: string;
+    zelleInfo?: string;
+    paymentInstructions?: string;
+    acceptCash?: boolean;
+    acceptCheck?: boolean;
+    checkPayableTo?: string;
+  },
 ) {
   const companyId = assertOffice(viewer);
   await requireActiveCompany(companyId, viewer);
@@ -32,6 +41,9 @@ export async function savePaymentMethods(
         cashAppTag: input.cashAppTag?.trim() ? normalizeCashApp(input.cashAppTag) : null,
         zelleInfo: input.zelleInfo?.trim() ? normalizeZelle(input.zelleInfo) : null,
         paymentInstructions: input.paymentInstructions?.trim() || null,
+        acceptCash: input.acceptCash !== false,
+        acceptCheck: input.acceptCheck !== false,
+        checkPayableTo: input.checkPayableTo?.trim() || null,
       },
     });
   } catch (error) {
@@ -110,6 +122,7 @@ export async function createInvoiceConnectCheckout(input: {
   }
   if (!invoice || invoice.id !== input.invoiceId) throw new AuthError("This invoice link is not active.");
   if (invoice.balanceCents <= 0) throw new AuthError("This invoice is already paid.");
+  if (!invoice.allowCardPayments) throw new ForbiddenError("Card payments are disabled for this invoice");
   if (!invoice.company.stripeConnectAccountId || !invoice.company.stripeConnectChargesEnabled) {
     throw new AuthError("Card and ACH checkout is not available for this invoice.");
   }

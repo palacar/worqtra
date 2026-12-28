@@ -52,6 +52,7 @@ export async function getReports(viewer: Viewer, from?: string, to?: string) {
     invoiceNumber: payment.invoice.number,
     clientName: payment.invoice.client.name,
     method: payment.method,
+    reference: payment.reference,
     amountCents: payment.amountCents,
     source: payment.source,
   }));

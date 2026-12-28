@@ -10,6 +10,7 @@ const clientSchema = z.object({
   email: z.string().trim().email("Enter a valid email.").or(z.literal("")).optional().default(""),
   phone: z.string().trim().max(40).optional().default(""),
   notes: z.string().max(4000).optional().default(""),
+  allowCardPayments: z.boolean().optional().default(true),
 });
 
 const propertySchema = z.object({
@@ -81,6 +82,7 @@ export async function saveClient(viewer: Viewer, input: unknown, id?: string) {
     email: (data.email || "").toLowerCase(),
     phone: data.phone || "",
     notes: data.notes || "",
+    allowCardPayments: data.allowCardPayments !== false,
   };
   if (id) {
     const existing = await prisma.client.findFirst({ where: { id, companyId } });

@@ -54,7 +54,7 @@ function ErrorLine({ error }: { error: string | null }) {
 
 const selectClass = "h-10 w-full rounded-lg border border-line bg-white px-3 text-sm";
 
-export function ClientForm({ client }: { client?: { id: string; name: string; email: string; phone: string; notes: string } }) {
+export function ClientForm({ client }: { client?: { id: string; name: string; email: string; phone: string; notes: string; allowCardPayments?: boolean } }) {
   const { error, pending, submit } = useSubmit();
   return (
     <form
@@ -70,6 +70,7 @@ export function ClientForm({ client }: { client?: { id: string; name: string; em
                 email: String(data.get("email") ?? ""),
                 phone: String(data.get("phone") ?? ""),
                 notes: String(data.get("notes") ?? ""),
+                allowCardPayments: data.get("allowCardPayments") === "on",
               },
               client?.id,
             ),
@@ -95,6 +96,10 @@ export function ClientForm({ client }: { client?: { id: string; name: string; em
         <Label htmlFor="notes">Notes</Label>
         <Textarea id="notes" name="notes" defaultValue={client?.notes} />
       </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="allowCardPayments" defaultChecked={client?.allowCardPayments !== false} />
+        Allow card payments
+      </label>
       <ErrorLine error={error} />
       <Button disabled={pending}>{pending ? "Saving…" : client ? "Save client" : "Create client"}</Button>
     </form>

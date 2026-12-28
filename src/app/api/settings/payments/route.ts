@@ -10,14 +10,17 @@ export async function POST(request: Request) {
   }
   const viewer = await requireViewer();
   if (viewer.role === "TECHNICIAN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const body = (await request.json().catch(() => null)) as Record<string, string> | null;
+  const body = (await request.json().catch(() => null)) as Record<string, string | boolean> | null;
   try {
     const company = await savePaymentMethods(viewer, {
-      paypalLink: body?.paypalLink,
-      venmoHandle: body?.venmoHandle,
-      cashAppTag: body?.cashAppTag,
-      zelleInfo: body?.zelleInfo,
-      paymentInstructions: body?.paymentInstructions,
+      paypalLink: typeof body?.paypalLink === "string" ? body.paypalLink : "",
+      venmoHandle: typeof body?.venmoHandle === "string" ? body.venmoHandle : "",
+      cashAppTag: typeof body?.cashAppTag === "string" ? body.cashAppTag : "",
+      zelleInfo: typeof body?.zelleInfo === "string" ? body.zelleInfo : "",
+      paymentInstructions: typeof body?.paymentInstructions === "string" ? body.paymentInstructions : "",
+      acceptCash: body?.acceptCash !== false,
+      acceptCheck: body?.acceptCheck !== false,
+      checkPayableTo: typeof body?.checkPayableTo === "string" ? body.checkPayableTo : "",
     });
     return NextResponse.json({ ok: true, company });
   } catch (error) {

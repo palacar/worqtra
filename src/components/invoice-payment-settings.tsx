@@ -24,6 +24,9 @@ export function InvoicePaymentSettings({
     paymentInstructions: string | null;
     stripeConnectStatus: string;
     stripeConnectChargesEnabled: boolean;
+    acceptCash: boolean;
+    acceptCheck: boolean;
+    checkPayableTo: string | null;
   };
   stripeConfigured: boolean;
 }) {
@@ -43,6 +46,9 @@ export function InvoicePaymentSettings({
         cashAppTag: String(data.get("cashAppTag") ?? ""),
         zelleInfo: String(data.get("zelleInfo") ?? ""),
         paymentInstructions: String(data.get("paymentInstructions") ?? ""),
+        acceptCash: data.get("acceptCash") === "on",
+        acceptCheck: data.get("acceptCheck") === "on",
+        checkPayableTo: String(data.get("checkPayableTo") ?? ""),
       }),
     });
     const body = (await response.json()) as { ok?: boolean; error?: string };
@@ -102,6 +108,18 @@ export function InvoicePaymentSettings({
         <div>
           <Label htmlFor="paymentInstructions">Payment instructions</Label>
           <Textarea id="paymentInstructions" name="paymentInstructions" defaultValue={company.paymentInstructions ?? ""} placeholder="Include invoice # in memo" />
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="acceptCash" defaultChecked={company.acceptCash} />
+          Accept Cash
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="acceptCheck" defaultChecked={company.acceptCheck} />
+          Accept Check
+        </label>
+        <div>
+          <Label htmlFor="checkPayableTo">Make checks payable to / mailing address</Label>
+          <Textarea id="checkPayableTo" name="checkPayableTo" defaultValue={company.checkPayableTo ?? ""} placeholder="Line Remodeling LLC, 418 W 6th St, Austin, TX 78701" />
         </div>
         <Button>Save payment methods</Button>
       </form>

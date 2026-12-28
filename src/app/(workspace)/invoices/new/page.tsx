@@ -34,6 +34,7 @@ export default async function NewInvoicePage() {
           companyName: client.companyName,
           email: client.email,
           phone: client.phone,
+          allowCardPayments: client.allowCardPayments,
           properties: client.properties.map((property) => ({ id: property.id, label: property.label, line1: property.line1, city: property.city, state: property.state, postalCode: property.postalCode })),
         }))}
         defaults={{ taxPercent: Number(company?.defaultTaxPercent ?? 0), terms: company?.invoiceTerms ?? "" }}

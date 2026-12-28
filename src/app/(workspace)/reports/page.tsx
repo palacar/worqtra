@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { formatHours, formatPercent, money, oneParam } from "@/lib/format";
 import { formatWhen } from "@/lib/dates";
+import { PAYMENT_LABEL } from "@/lib/labels";
 import { getReports } from "@/server/reports";
 import { requireViewer } from "@/server/viewer";
 
@@ -35,8 +36,8 @@ export default async function ReportsPage({
       <div className="grid gap-4">
         <ReportCard title="Revenue" href={`/api/reports/export?report=revenue&${query}`} note="Payments received in the range.">
           <SimpleTable
-            headers={["Date", "Invoice", "Client", "Method", "Amount"]}
-            rows={report.revenue.map((row) => [formatWhen(row.date), row.invoiceNumber, row.clientName, row.method, money(row.amountCents)])}
+            headers={["Date", "Invoice", "Client", "Method", "Reference", "Amount"]}
+            rows={report.revenue.map((row) => [formatWhen(row.date), row.invoiceNumber, row.clientName, PAYMENT_LABEL[row.method] ?? row.method, row.reference || "—", money(row.amountCents)])}
           />
         </ReportCard>
         <ReportCard title="Outstanding invoices" href={`/api/reports/export?report=outstanding&${query}`} note="Open balances issued on or before the end date.">

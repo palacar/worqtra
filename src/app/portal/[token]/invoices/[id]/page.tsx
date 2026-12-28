@@ -62,6 +62,7 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
             token={invoice.publicToken}
             portalToken={token}
             unpaid
+            allowCardPayments={invoice.allowCardPayments}
           />
           <Link className="inline-block text-sm text-copper" href={`/p/i/${invoice.publicToken}`}>
             Open shareable invoice

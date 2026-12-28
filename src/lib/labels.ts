@@ -54,7 +54,11 @@ export function statusLabel(status: string) {
 export const PAYMENT_LABEL: Record<string, string> = {
   CASH: "Cash",
   CHECK: "Check",
-  CARD: "Card",
-  ACH: "ACH",
+  CARD: "Card / ACH",
+  ACH: "Card / ACH",
+  ZELLE: "Zelle",
+  VENMO: "Venmo",
+  CASH_APP: "Cash App",
+  PAYPAL: "PayPal",
   OTHER: "Other",
 };

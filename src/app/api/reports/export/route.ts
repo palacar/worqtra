@@ -1,5 +1,6 @@
 import { formatHours, money, oneParam, toCsv } from "@/lib/format";
 import { formatWhen } from "@/lib/dates";
+import { PAYMENT_LABEL } from "@/lib/labels";
 import { getReports } from "@/server/reports";
 import { requireViewer } from "@/server/viewer";
 
@@ -13,8 +14,8 @@ export async function GET(request: Request) {
   let csv = "";
   if (report === "revenue") {
     csv = toCsv(
-      ["Date", "Invoice", "Client", "Method", "Amount"],
-      data.revenue.map((row) => [formatWhen(row.date), row.invoiceNumber, row.clientName, row.method, money(row.amountCents)]),
+      ["Date", "Invoice", "Client", "Method", "Reference", "Amount"],
+      data.revenue.map((row) => [formatWhen(row.date), row.invoiceNumber, row.clientName, PAYMENT_LABEL[row.method] ?? row.method, row.reference || "", money(row.amountCents)]),
     );
   } else if (report === "outstanding") {
     csv = toCsv(

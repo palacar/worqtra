@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { cashAppUrl, connectReady, venmoUrl, type CompanyPaymentMethods } from "@/lib/payment-methods";
+import { cardCheckoutAllowed, cashAppUrl, venmoUrl, type CompanyPaymentMethods } from "@/lib/payment-methods";
 
 export function InvoicePaymentOptions({
   company,
@@ -11,6 +11,7 @@ export function InvoicePaymentOptions({
   portalToken,
   unpaid,
   staffPreview = false,
+  allowCardPayments = true,
 }: {
   company: CompanyPaymentMethods & { name: string };
   invoiceId: string;
@@ -18,13 +19,32 @@ export function InvoicePaymentOptions({
   portalToken?: string;
   unpaid: boolean;
   staffPreview?: boolean;
+  allowCardPayments?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const ready = connectReady(company);
-  const hasMethods = Boolean(company.paypalLink || company.venmoHandle || company.cashAppTag || company.zelleInfo || company.paymentInstructions || ready);
+  const ready = cardCheckoutAllowed(company, allowCardPayments);
+  const hasMethods = Boolean(
+    company.acceptCash !== false ||
+      company.acceptCheck !== false ||
+      company.paypalLink ||
+      company.venmoHandle ||
+      company.cashAppTag ||
+      company.zelleInfo ||
+      company.paymentInstructions ||
+      ready,
+  );
   if (!unpaid && !staffPreview) return null;
-  if (!hasMethods) return staffPreview ? <p className="text-sm text-stone-500">No client payment methods are configured yet.</p> : null;
+  if (!hasMethods) {
+    return staffPreview ? (
+      <p className="text-sm text-stone-500">No client payment methods are configured yet.</p>
+    ) : (
+      <section className="rounded-2xl border border-line bg-paper p-5">
+        <h2 className="font-serif text-2xl">Pay this invoice</h2>
+        <p className="mt-2 text-sm">Contact {company.name} for payment options.</p>
+      </section>
+    );
+  }
 
   async function payNow() {
     setError(null);
@@ -47,6 +67,11 @@ export function InvoicePaymentOptions({
         </Button>
       ) : null}
       {ready && staffPreview ? <p className="text-sm">Card / ACH checkout is ready for this company.</p> : null}
+      {!allowCardPayments && staffPreview ? <p className="text-sm text-stone-600">Card payments are turned off for this invoice.</p> : null}
+      {company.acceptCash !== false ? <p className="text-sm">Cash accepted</p> : null}
+      {company.acceptCheck !== false ? (
+        <p className="text-sm">{company.checkPayableTo ? `Check: Make checks payable to ${company.checkPayableTo}` : "Check accepted"}</p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {company.paypalLink ? (
           <a className="rounded-lg border border-line px-3 py-2 text-sm text-copper" href={company.paypalLink} target="_blank" rel="noreferrer">

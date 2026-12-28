@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { recordPaymentAction } from "@/server/actions";
 
-type PayMethod = "CASH" | "CHECK" | "CARD" | "ACH" | "OTHER";
+type PayMethod = "CASH" | "CHECK" | "ZELLE" | "VENMO" | "CASH_APP" | "PAYPAL" | "CARD" | "OTHER";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -64,10 +64,13 @@ export function PaymentDialog({
           <div>
             <Label htmlFor="method">Method</Label>
             <select id="method" className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm" value={method} onChange={(event) => setMethod(event.target.value as PayMethod)}>
-              <option value="CHECK">Check</option>
               <option value="CASH">Cash</option>
-              <option value="CARD">Card</option>
-              <option value="ACH">ACH</option>
+              <option value="CHECK">Check</option>
+              <option value="ZELLE">Zelle</option>
+              <option value="VENMO">Venmo</option>
+              <option value="CASH_APP">Cash App</option>
+              <option value="PAYPAL">PayPal</option>
+              <option value="CARD">Card / ACH</option>
               <option value="OTHER">Other</option>
             </select>
           </div>
@@ -76,7 +79,7 @@ export function PaymentDialog({
             <Input id="received" type="date" value={receivedAt} onChange={(event) => setReceivedAt(event.target.value)} />
           </div>
           <div>
-            <Label htmlFor="reference">Reference</Label>
+            <Label htmlFor="reference">Reference / Check #</Label>
             <Input id="reference" value={reference} onChange={(event) => setReference(event.target.value)} />
           </div>
           {error ? <p className="text-sm text-red-700">{error}</p> : null}

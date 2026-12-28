@@ -10,7 +10,7 @@ import { connectCheckoutRequest } from "../src/lib/stripe-connect";
 import { hashPassword } from "../src/lib/password";
 import { saveClient } from "../src/server/clients";
 import { createInvoiceConnectCheckout, recordConnectPayment, savePaymentMethods, startConnectOnboarding } from "../src/server/invoice-payments";
-import { getInvoice, saveInvoice } from "../src/server/invoices";
+import { getInvoice, payInvoiceByToken, recordPayment, saveInvoice } from "../src/server/invoices";
 import { invoicePdfForViewer } from "../src/server/pdf-docs";
 import { sendInvoiceEmail } from "../src/server/send-document";
 import { updatePlatformFee } from "../src/server/platform-settings";
@@ -99,8 +99,14 @@ describe("invoice payment methods and Stripe Connect", () => {
       cashAppTag: "$LineRemodeling",
       zelleInfo: "billing@lineremodeling.test",
       paymentInstructions: "Include invoice # in memo",
+      acceptCash: true,
+      acceptCheck: true,
+      checkPayableTo: "Pay Co LLC, 100 Main St",
     });
     assert.equal(saved.paypalLink, "https://paypal.me/line-remodeling");
+    assert.equal(saved.acceptCash, true);
+    assert.equal(saved.acceptCheck, true);
+    assert.equal(saved.checkPayableTo, "Pay Co LLC, 100 Main St");
     assert.equal(saved.venmoHandle, "line-remodeling");
     assert.equal(saved.cashAppTag, "$LineRemodeling");
     assert.equal(saved.zelleInfo, "billing@lineremodeling.test");
@@ -119,6 +125,8 @@ describe("invoice payment methods and Stripe Connect", () => {
     const settings = await fetch("http://127.0.0.1:43123/settings", { headers: { cookie: `${SESSION_COOKIE}=${await signSession(admin.userId, "ADMIN")}` } });
     const html = await settings.text();
     assert.match(html, /Invoice Payment Methods/);
+    assert.match(html, /Accept Cash/);
+    assert.match(html, /Accept Check/);
     assert.equal(html.includes("custom Stripe"), false);
     assert.equal(/name="stripe/i.test(html), false);
   });
@@ -163,7 +171,113 @@ describe("invoice payment methods and Stripe Connect", () => {
     const share = await fetch(`http://127.0.0.1:43123/p/i/${publicToken}`);
     const shareHtml = await share.text();
     assert.match(shareHtml, /PayPal/);
+    assert.match(shareHtml, /Cash accepted/);
+    assert.match(shareHtml, /Make checks payable to/);
     assert.equal(shareHtml.includes("Worqtra"), false);
+    assert.equal(shareHtml.includes("simulated"), false);
+    assert.equal(shareHtml.includes("Name on the payment"), false);
+    assert.equal(portalHtml.includes("simulated"), false);
+    assert.equal(portalHtml.includes("Name on the payment"), false);
+  });
+
+  it("shows a contact message when no payment methods are configured, and blocks public fake card payments", async () => {
+    await prisma.company.update({
+      where: { id: companyId },
+      data: { paypalLink: null, venmoHandle: null, cashAppTag: null, zelleInfo: null, paymentInstructions: null, acceptCash: false, acceptCheck: false, stripeConnectStatus: "NOT_CONNECTED", stripeConnectChargesEnabled: false },
+    });
+    const health = await fetch("http://127.0.0.1:43123/api/health").catch(() => null);
+    if (!health?.ok) assert.fail("The app must be running on port 43123 to verify public invoice payment lockdown.");
+    const share = await fetch(`http://127.0.0.1:43123/p/i/${publicToken}`);
+    const shareHtml = await share.text();
+    assert.match(shareHtml, /Contact[\s\S]*for payment options/);
+    assert.match(shareHtml, new RegExp(`Pay Co ${tag}`));
+    assert.equal(shareHtml.includes("simulated"), false);
+    assert.equal(shareHtml.includes("Name on the payment"), false);
+    const portal = await fetch(`http://127.0.0.1:43123/portal/${portalToken}/invoices/${invoiceId}`);
+    const portalHtml = await portal.text();
+    assert.match(portalHtml, /Contact[\s\S]*for payment options/);
+    assert.match(portalHtml, new RegExp(`Pay Co ${tag}`));
+    assert.equal(portalHtml.includes("simulated"), false);
+
+    await assert.rejects(
+      () => payInvoiceByToken(publicToken, { amountCents: 1000, payerName: "Pat Client", baseUrl: "http://127.0.0.1:43123" }),
+      /Card checkout is not available/,
+    );
+    const unpaid = await prisma.invoice.findUnique({ where: { id: invoiceId } });
+    assert.equal(unpaid?.status === "PAID", false);
+    assert.equal(unpaid?.amountPaidCents, 0);
+
+    await recordPayment(admin, invoiceId, { amountCents: 1000, method: "CHECK", receivedAt: "2026-12-28", reference: "1001" });
+    const partial = await prisma.invoice.findUnique({ where: { id: invoiceId } });
+    assert.equal(partial?.amountPaidCents, 1000);
+    await assert.rejects(() => recordPayment(tech, invoiceId, { amountCents: 1000, method: "CASH", receivedAt: "2026-12-28" }));
+
+    await prisma.company.update({
+      where: { id: companyId },
+      data: {
+        paypalLink: "https://paypal.me/line-remodeling",
+        venmoHandle: "line-remodeling",
+        cashAppTag: "$LineRemodeling",
+        zelleInfo: "billing@lineremodeling.test",
+        paymentInstructions: "Include invoice # in memo",
+        acceptCash: true,
+        acceptCheck: true,
+        checkPayableTo: "Pay Co LLC, 100 Main St",
+      },
+    });
+  });
+
+  it("records cash and check payments with method and check number, and enforces per-client card defaults", async () => {
+    const client = await prisma.client.findFirst({ where: { companyId, email: `pat@${tag}.test` } });
+    assert.ok(client);
+    await prisma.client.update({ where: { id: client!.id }, data: { allowCardPayments: false } });
+    const invoice = await saveInvoice(admin, {
+      clientId: client!.id,
+      title: "No card job",
+      issueDate: "2026-12-28",
+      dueDate: "2027-01-11",
+      taxPercent: 0,
+      discountType: "NONE",
+      lines: [{ description: "Labor", quantity: 1, unitPriceCents: 5000, taxable: false }],
+    });
+    assert.ok(invoice);
+    assert.equal(invoice!.allowCardPayments, false);
+    await prisma.invoice.update({ where: { id: invoice!.id }, data: { status: "SENT", sentAt: new Date() } });
+
+    await recordPayment(manager, invoice!.id, { amountCents: 2000, method: "CASH", receivedAt: "2026-12-28", reference: "cash-1" });
+    await recordPayment(admin, invoice!.id, { amountCents: 3000, method: "CHECK", receivedAt: "2026-12-28", reference: "1042" });
+    const payments = await prisma.payment.findMany({ where: { invoiceId: invoice!.id }, orderBy: { createdAt: "asc" } });
+    assert.equal(payments[0]?.method, "CASH");
+    assert.equal(payments[0]?.reference, "cash-1");
+    assert.equal(payments[1]?.method, "CHECK");
+    assert.equal(payments[1]?.reference, "1042");
+
+    await prisma.company.update({
+      where: { id: companyId },
+      data: { stripeConnectAccountId: "acct_test_connect", stripeConnectStatus: "CONNECTED", stripeConnectChargesEnabled: true },
+    });
+    await prisma.invoice.update({ where: { id: invoiceId }, data: { allowCardPayments: false } });
+    const health = await fetch("http://127.0.0.1:43123/api/health").catch(() => null);
+    if (!health?.ok) assert.fail("The app must be running on port 43123 to verify card payment lockdown.");
+    const share = await fetch(`http://127.0.0.1:43123/p/i/${publicToken}`);
+    const shareHtml = await share.text();
+    assert.equal(shareHtml.includes("Pay Now (Card / ACH)"), false);
+    const portal = await fetch(`http://127.0.0.1:43123/portal/${portalToken}/invoices/${invoiceId}`);
+    assert.equal((await portal.text()).includes("Pay Now (Card / ACH)"), false);
+    const blocked = await fetch(`http://127.0.0.1:43123/api/portal/invoices/${invoiceId}/pay`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token: publicToken }),
+    });
+    assert.equal(blocked.status, 403);
+    assert.match(((await blocked.json()) as { error?: string }).error ?? "", /Card payments are disabled for this invoice/);
+
+    await prisma.invoice.update({ where: { id: invoiceId }, data: { allowCardPayments: true } });
+    await prisma.company.update({
+      where: { id: companyId },
+      data: { stripeConnectAccountId: null, stripeConnectStatus: "NOT_CONNECTED", stripeConnectChargesEnabled: false },
+    });
+    await prisma.client.update({ where: { id: client!.id }, data: { allowCardPayments: true } });
   });
 
   it("calculates platform fees and lets only the Owner Master change the rate", async () => {

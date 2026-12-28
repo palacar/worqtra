@@ -88,12 +88,12 @@ describe("tenant isolation and permissions", () => {
       () => payInvoiceByToken(invoice.publicToken, { amountCents: invoice.totalCents + 50, payerName: "Private Client", baseUrl: "http://localhost" }),
       /more than the balance/,
     );
-    const paid = await payInvoiceByToken(invoice.publicToken, {
-      amountCents: Math.min(1000, invoice.balanceCents),
-      payerName: "Private Client",
-      baseUrl: "http://localhost",
-    });
-    assert.equal(paid.mode, "stub");
+    await assert.rejects(
+      () => payInvoiceByToken(invoice.publicToken, { amountCents: Math.min(1000, invoice.balanceCents), payerName: "Private Client", baseUrl: "http://localhost" }),
+      /Card checkout is not available/,
+    );
+    const unpaid = await prisma.invoice.findUnique({ where: { id: invoice.id } });
+    assert.equal(unpaid?.amountPaidCents, 0);
 
     assert.equal(await getInvoice(adminB, invoice.id), null);
     const leaked = await listClients(adminB);

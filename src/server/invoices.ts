@@ -6,8 +6,7 @@ import { invoiceInputSchema } from "@/lib/documents";
 import { money } from "@/lib/format";
 import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
 import { deliverEmail, documentEmail } from "@/lib/mail";
-import { createInvoiceCheckout } from "@/lib/stripe";
-import { publicToken, shortRef } from "@/lib/token";
+import { publicToken } from "@/lib/token";
 import { lineData, nextNumber } from "@/server/numbers";
 import { decimalToNumber, requireActiveCompany, requireClient, requireProperty } from "@/server/scope";
 
@@ -65,7 +64,7 @@ export async function saveInvoice(viewer: Viewer, input: unknown, id?: string) {
   assertCan(viewer, "invoices.write");
   const company = await requireActiveCompany(companyId, viewer);
   const data = invoiceInputSchema.parse(input);
-  await requireClient(companyId, data.clientId);
+  const client = await requireClient(companyId, data.clientId);
   await requireProperty(companyId, data.clientId, data.propertyId);
   if (data.jobId) {
     const job = await prisma.job.findFirst({ where: { id: data.jobId, companyId, clientId: data.clientId } });
@@ -110,6 +109,7 @@ export async function saveInvoice(viewer: Viewer, input: unknown, id?: string) {
         where: { id },
         data: {
           ...shared,
+          allowCardPayments: data.allowCardPayments ?? existing.allowCardPayments,
           balanceCents: totals.totalCents - existing.amountPaidCents,
           lines: { create: lineData(data.lines) },
         },
@@ -124,6 +124,7 @@ export async function saveInvoice(viewer: Viewer, input: unknown, id?: string) {
       number: await nextNumber(companyId, "invoice"),
       publicToken: publicToken(),
       amountPaidCents: 0,
+      allowCardPayments: data.allowCardPayments ?? client.allowCardPayments,
       balanceCents: totals.totalCents,
       createdById: viewer.userId,
       lines: { create: lineData(data.lines) },
@@ -304,6 +305,16 @@ export async function recordPayment(
   return refreshInvoice(invoiceId);
 }
 
+export async function setInvoiceCardPayments(viewer: Viewer, invoiceId: string, allowCardPayments: boolean) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "invoices.write");
+  await requireActiveCompany(companyId, viewer);
+  const invoice = await prisma.invoice.findFirst({ where: { id: invoiceId, companyId } });
+  if (!invoice) throw new AuthError("That invoice is not in your company.");
+  if (invoice.status === "VOID") throw new AuthError("Void invoices cannot change card payment settings.");
+  return prisma.invoice.update({ where: { id: invoiceId }, data: { allowCardPayments } });
+}
+
 export async function voidInvoice(viewer: Viewer, invoiceId: string) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "invoices.write");
@@ -348,38 +359,13 @@ export async function payInvoiceByToken(
   if (input.amountCents > invoice.balanceCents) {
     throw new AuthError("That amount is more than the balance due.");
   }
-  if (invoice.company.stripeConnectChargesEnabled && invoice.company.stripeConnectAccountId) {
+  if (!invoice.allowCardPayments) throw new AuthError("Card payments are disabled for this invoice");
+  if (invoice.company.stripeConnectStatus === "CONNECTED" && invoice.company.stripeConnectChargesEnabled && invoice.company.stripeConnectAccountId) {
     const { createInvoiceConnectCheckout } = await import("@/server/invoice-payments");
     const checkout = await createInvoiceConnectCheckout({ invoiceId: invoice.id, token, baseUrl: input.baseUrl });
     return { mode: "stripe" as const, url: checkout.url };
   }
-  const checkout = invoice.company.stripeConnectAccountId
-    ? null
-    : await createInvoiceCheckout({
-        invoiceId: invoice.id,
-        companyId: invoice.companyId,
-        number: invoice.number,
-        companyName: invoice.company.name,
-        amountCents: input.amountCents,
-        token,
-        email: invoice.client.email,
-        baseUrl: input.baseUrl,
-      });
-  if (checkout) return { mode: "stripe" as const, url: checkout };
-  await prisma.payment.create({
-    data: {
-      companyId: invoice.companyId,
-      invoiceId: invoice.id,
-      amountCents: input.amountCents,
-      method: "CARD",
-      reference: shortRef("SIM"),
-      note: `Simulated card payment by ${input.payerName.trim()}`,
-      receivedAt: new Date(),
-      source: "CLIENT",
-    },
-  });
-  await refreshInvoice(invoice.id);
-  return { mode: "stub" as const, url: null };
+  throw new AuthError("Card checkout is not available for this invoice. Use the payment methods on the invoice, or contact the company.");
 }
 
 export async function recordStripePayment(invoiceId: string, amountCents: number, reference: string) {

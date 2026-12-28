@@ -25,6 +25,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
           companyName: client.companyName,
           email: client.email,
           phone: client.phone,
+          allowCardPayments: client.allowCardPayments,
           properties: client.properties.map((property) => ({ id: property.id, label: property.label, line1: property.line1, city: property.city, state: property.state, postalCode: property.postalCode })),
         }))}
         defaults={{ taxPercent: Number(invoice.taxPercent), terms: invoice.terms }}
@@ -52,6 +53,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
           jobId: invoice.jobId,
           estimateId: invoice.estimateId,
           lockClient: Boolean(invoice.jobId),
+          allowCardPayments: invoice.allowCardPayments,
         }}
       />
     </div>

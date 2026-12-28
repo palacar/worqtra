@@ -19,6 +19,7 @@ type ClientOption = {
   companyName?: string;
   email?: string;
   phone?: string;
+  allowCardPayments?: boolean;
   properties: { id: string; label: string; line1: string; city: string; state?: string; postalCode?: string }[];
 };
 
@@ -66,6 +67,7 @@ export function DocumentForm({
     jobId?: string | null;
     estimateId?: string | null;
     lockClient?: boolean;
+    allowCardPayments?: boolean;
   };
 }) {
   const router = useRouter();
@@ -95,6 +97,7 @@ export function DocumentForm({
   const [templateId, setTemplateId] = useState("");
   const [terms, setTerms] = useState(initial?.terms || defaults.terms);
   const [internalNote, setInternalNote] = useState(initial?.internalNote ?? "");
+  const [allowCardPayments, setAllowCardPayments] = useState(initial?.allowCardPayments ?? true);
   const [lines, setLines] = useState<LineState[]>(
     initial?.lines.length
       ? initial.lines.map((line, index) => ({
@@ -203,6 +206,7 @@ export function DocumentForm({
               dueDate: secondaryDate,
               jobId: initial?.jobId ?? null,
               estimateId: initial?.estimateId ?? null,
+              allowCardPayments,
             },
             initial?.id,
           );
@@ -226,6 +230,10 @@ export function DocumentForm({
             onClientsChange={setClientChoices}
             onSelect={(nextClientId, nextPropertyId) => {
               setClientId(nextClientId);
+              if (mode === "invoice") {
+                const next = clients.find((item) => item.id === nextClientId);
+                setAllowCardPayments(next?.allowCardPayments !== false);
+              }
               setPropertyId(nextPropertyId);
             }}
           />
@@ -354,6 +362,12 @@ export function DocumentForm({
           <Label htmlFor="internal">Internal note</Label>
           <Textarea id="internal" value={internalNote} onChange={(event) => setInternalNote(event.target.value)} placeholder="Not printed or emailed." />
         </div>
+        {mode === "invoice" ? (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={allowCardPayments} onChange={(event) => setAllowCardPayments(event.target.checked)} />
+            Allow card payments on this invoice
+          </label>
+        ) : null}
       </div>
       <aside className="h-fit space-y-4 rounded-2xl border border-line bg-ink p-5 text-sand lg:sticky lg:top-6">
         <p className="text-xs uppercase tracking-[0.16em] text-stone-400">{mode === "estimate" ? "Estimate total" : "Invoice total"}</p>

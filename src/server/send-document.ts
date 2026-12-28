@@ -114,9 +114,9 @@ export async function sendInvoiceEmail(viewer: Viewer, id: string, input: SendDo
   const content = portalDocumentEmail({
     message,
     link: portalLink,
-    buttonLabel: invoice.company.stripeConnectChargesEnabled ? "Pay invoice in Client Portal" : "View invoice in Client Portal",
+    buttonLabel: invoice.allowCardPayments && invoice.company.stripeConnectChargesEnabled ? "Pay invoice in Client Portal" : "View invoice in Client Portal",
     company: invoice.company.name,
-    paymentLines: paymentMethodLines(invoice.company, portalLink),
+    paymentLines: paymentMethodLines(invoice.company, portalLink, invoice.allowCardPayments),
   });
   const cc = input.sendCopy ? viewer.email : undefined;
   let delivery: "STUBBED" | "SENT" | "FAILED" = "SENT";

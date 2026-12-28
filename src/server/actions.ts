@@ -24,9 +24,9 @@ import {
   confirmCheckout,
   createInvoiceFromEstimate,
   createInvoiceFromJob,
-  payInvoiceByToken,
   recordPayment,
   saveInvoice,
+  setInvoiceCardPayments,
   sendInvoice,
   voidInvoice,
 } from "@/server/invoices";
@@ -365,6 +365,16 @@ export async function sendInvoiceAction(id: string, input: { to: string; note?: 
   const baseUrl = await appBaseUrl();
   const result = await run(() => sendInvoice(viewer, id, { ...input, baseUrl }));
   if (result.ok) refresh(`/invoices/${id}`, "/invoices", "/pipeline");
+  return result;
+}
+
+export async function setInvoiceCardPaymentsAction(invoiceId: string, allowCardPayments: boolean) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await setInvoiceCardPayments(viewer, invoiceId, allowCardPayments);
+    return {};
+  });
+  if (result.ok) refresh(`/invoices/${invoiceId}`);
   return result;
 }
 
@@ -843,20 +853,6 @@ export async function publicDecisionAction(
   });
   if (result.ok) refresh(`/p/e/${token}`);
   return result;
-}
-
-export async function publicPayAction(token: string, amountCents: number, payerName: string) {
-  const baseUrl = await appBaseUrl();
-  try {
-    const paid = await payInvoiceByToken(token, { amountCents, payerName, baseUrl });
-    if (paid.url) redirect(paid.url);
-    refresh(`/p/i/${token}`);
-    return { ok: true as const, mode: paid.mode };
-  } catch (error) {
-    const known = asActionError(error);
-    if (known) return known;
-    throw error;
-  }
 }
 
 export async function rememberCheckoutAction(token: string, sessionId: string) {

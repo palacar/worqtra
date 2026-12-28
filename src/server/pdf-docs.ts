@@ -144,6 +144,6 @@ function invoicePayload(invoice: InvoiceDoc) {
     notes: invoice.notes,
     terms: invoice.terms,
   });
-  payload.paymentLines = paymentMethodLines(invoice.company);
+  payload.paymentLines = paymentMethodLines(invoice.company, undefined, invoice.allowCardPayments);
   return payload;
 }

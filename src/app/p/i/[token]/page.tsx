@@ -2,13 +2,10 @@ import { notFound } from "next/navigation";
 import { CompanyBrandMark } from "@/components/company-brand-mark";
 import { DocumentPaper } from "@/components/document-paper";
 import { InvoicePaymentOptions } from "@/components/invoice-payment-options";
-import { PublicPay } from "@/components/public-forms";
-import { connectReady } from "@/lib/payment-methods";
 import { invoiceDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { money, onBrandText, oneParam } from "@/lib/format";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
-import { stripeConfigured } from "@/lib/stripe";
 import { companyLogoSrc, readUploadDataUrl } from "@/lib/storage";
 import { confirmCheckout, getPublicInvoice, markInvoiceViewed } from "@/server/invoices";
 
@@ -78,16 +75,11 @@ export default async function PublicInvoicePage({
           invoiceId={invoice.id}
           token={invoice.publicToken}
           unpaid={invoice.balanceCents > 0}
+          allowCardPayments={invoice.allowCardPayments}
         />
       </div>
-      <section className="no-print mt-6 rounded-2xl border border-line bg-paper p-5">
-        {invoice.balanceCents > 0 && !connectReady(invoice.company) ? (
-          <PublicPay token={invoice.publicToken} balanceCents={invoice.balanceCents} stripe={stripeConfigured()} />
-        ) : invoice.balanceCents > 0 ? (
-          <p className="text-sm">Use Pay Now for card or ACH, or one of the payment methods above.</p>
-        ) : (
-          <p className="text-sm">This invoice is paid. Thank you.</p>
-        )}
+      <section className="no-print mt-6">
+        {invoice.balanceCents > 0 ? null : <p className="text-sm">This invoice is paid. Thank you.</p>}
         <a className="mt-4 inline-block text-sm text-copper" href={`/api/p/invoices/${invoice.publicToken}/pdf`}>
           Download PDF
         </a>

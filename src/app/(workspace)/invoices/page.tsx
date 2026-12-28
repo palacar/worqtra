@@ -22,7 +22,7 @@ export default async function InvoicesPage() {
       <PageHeader
         eyebrow="Money"
         title="Invoices"
-        description="Send a branded invoice, watch when the client opens it, and record checks, cash, or a simulated card payment."
+        description="Send a branded invoice, watch when the client opens it, and record checks, cash, card, or ACH payments."
         action={blocked ? undefined : { href: "/invoices/new", label: "New invoice" }}
       />
       {blocked ? <div className="mb-4"><SuspendedCreateNotice /></div> : null}

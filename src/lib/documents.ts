@@ -53,6 +53,7 @@ export const invoiceInputSchema = z.object({
     .nullable()
     .optional()
     .transform((value) => value || null),
+  allowCardPayments: z.boolean().optional(),
 });
 
 export type EstimateInput = z.infer<typeof estimateInputSchema>;

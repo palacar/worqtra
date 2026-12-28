@@ -23,6 +23,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         <div>
           <h1 className="font-serif text-4xl">{client.name}</h1>
           <p className="text-sm text-stone-600">{[client.email, client.phone].filter(Boolean).join(" · ")}</p>
+          <p className="text-sm text-stone-600">{client.allowCardPayments ? "Card payments allowed" : "Card payments off for new invoices"}</p>
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
           {blocked ? null : (
