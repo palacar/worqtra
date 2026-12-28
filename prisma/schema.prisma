@@ -49,6 +49,31 @@ enum SupportTicketStatus {
   RESOLVED
 }
 
+enum VendorStatus {
+  NOT_ENROLLED
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum WorkOpportunityStatus {
+  OPEN
+  ACCEPTED
+  CANCELED
+  EXPIRED
+}
+
+enum WorkPricingMode {
+  FIXED_PAYOUT
+  REQUEST_QUOTE
+}
+
+enum WorkMessageRole {
+  MASTER
+  COMPANY
+}
+
 enum RequestStatus {
   NEW
   ASSESSED
@@ -169,6 +194,20 @@ model Company {
   invoiceSeq           Int                @default(1000)
   jobSeq               Int                @default(1000)
   requestSeq           Int                @default(1000)
+  workNetworkOptIn     Boolean            @default(false)
+  vendorStatus         VendorStatus       @default(NOT_ENROLLED)
+  vendorReviewNote     String?
+  vendorTrades         String[]           @default([])
+  vendorStates         String[]           @default([])
+  vendorCities         String[]           @default([])
+  w9FilePath           String?
+  w9FileName           String?
+  w9UploadedAt         DateTime?
+  coiFilePath          String?
+  coiFileName          String?
+  coiUploadedAt        DateTime?
+  coiExpiresAt         DateTime?
+  vendorApprovedAt     DateTime?
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -193,6 +232,9 @@ model Company {
   supportTickets SupportTicket[]
   promoCode      PromoCode?         @relation(fields: [promoCodeId], references: [id])
   promoRedemptions PromoRedemption[]
+  workOpportunityTargets WorkOpportunityTarget[]
+  acceptedOpportunities WorkOpportunity[] @relation("AcceptedOpportunity")
+  workOpportunityMessages WorkOpportunityMessage[]
 }
 
 model PromoCode {
@@ -255,6 +297,8 @@ model User {
   fieldPhotos       FieldPhoto[]
   supportTickets    SupportTicket[]
   passwordResetTokens PasswordResetToken[]
+  workOpportunitiesCreated WorkOpportunity[]
+  workOpportunityMessages WorkOpportunityMessage[]
 
   @@index([companyId])
 }
@@ -481,6 +525,7 @@ model Job {
   fieldCheckIns      FieldCheckIn[]
   fieldNotes         FieldNote[]
   fieldPhotos        FieldPhoto[]
+  workOpportunity    WorkOpportunity?
 
   @@unique([companyId, number])
   @@index([companyId, status])
@@ -803,4 +848,73 @@ model SupportTicket {
 
   @@index([companyId, createdAt])
   @@index([status, createdAt])
+}
+
+model WorkOpportunity {
+  id                 String                 @id @default(cuid())
+  workOrderNumber    String                 @unique
+  title              String
+  description        String                 @default("")
+  trades             String[]               @default([])
+  propertyAddress    String
+  city               String
+  state              String
+  zip                String
+  contactName        String?
+  contactPhone       String?
+  contactEmail       String?
+  pricingMode        WorkPricingMode
+  payoutCents        Int?
+  dueDate            DateTime?
+  status             WorkOpportunityStatus  @default(OPEN)
+  acceptWindowMinutes Int
+  expiresAt          DateTime
+  acceptedCompanyId  String?
+  acceptedAt         DateTime?
+  linkedJobId        String?                @unique
+  canceledAt         DateTime?
+  cancelReason       String?
+  createdByUserId    String
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  acceptedCompany Company? @relation("AcceptedOpportunity", fields: [acceptedCompanyId], references: [id])
+  linkedJob       Job?     @relation(fields: [linkedJobId], references: [id], onDelete: SetNull)
+  createdBy       User     @relation(fields: [createdByUserId], references: [id])
+  targets         WorkOpportunityTarget[]
+  messages        WorkOpportunityMessage[]
+
+  @@index([status, expiresAt])
+  @@index([acceptedCompanyId])
+}
+
+model WorkOpportunityTarget {
+  id            String    @id @default(cuid())
+  opportunityId String
+  companyId     String
+  sentAt        DateTime  @default(now())
+  declinedAt    DateTime?
+  revokedAt     DateTime?
+
+  opportunity WorkOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  company     Company         @relation(fields: [companyId], references: [id])
+
+  @@unique([opportunityId, companyId])
+  @@index([companyId, declinedAt])
+}
+
+model WorkOpportunityMessage {
+  id            String          @id @default(cuid())
+  opportunityId String
+  senderUserId  String
+  senderRole    WorkMessageRole
+  companyId     String?
+  body          String
+  createdAt     DateTime        @default(now())
+
+  opportunity WorkOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  sender      User            @relation(fields: [senderUserId], references: [id])
+  company     Company?        @relation(fields: [companyId], references: [id])
+
+  @@index([opportunityId, createdAt])
 }

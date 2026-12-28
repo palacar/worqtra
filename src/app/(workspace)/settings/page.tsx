@@ -1,5 +1,7 @@
 import { EmailTemplatesForm } from "@/components/email-templates-form";
 import { LogoForm } from "@/components/logo-form";
+import { VendorSettings } from "@/components/vendor-settings";
+import { vendorDisplayStatus } from "@/lib/vendor";
 import { SettingsForm } from "@/components/editors";
 import { SupportForm } from "@/components/support-form";
 import { PageHeader } from "@/components/page-header";
@@ -72,6 +74,24 @@ export default async function SettingsPage() {
         {canEditTemplates ? (
           <div className="rounded-2xl border border-line bg-paper p-5">
             <EmailTemplatesForm templates={effectiveEmailTemplates(company)} />
+          </div>
+        ) : null}
+        {role === "ADMIN" || role === "MANAGER" ? (
+          <div className="rounded-2xl border border-line bg-paper p-5">
+            <VendorSettings
+              companyId={company.id}
+              profile={{
+                workNetworkOptIn: company.workNetworkOptIn,
+                displayStatus: vendorDisplayStatus(company),
+                vendorReviewNote: company.vendorReviewNote,
+                vendorTrades: company.vendorTrades,
+                vendorStates: company.vendorStates,
+                vendorCities: company.vendorCities,
+                w9FileName: company.w9FileName,
+                coiFileName: company.coiFileName,
+                coiExpiresAt: company.coiExpiresAt ? company.coiExpiresAt.toISOString() : null,
+              }}
+            />
           </div>
         ) : null}
         <SupportForm companyName={company.name} email={viewer.email || company.email} />

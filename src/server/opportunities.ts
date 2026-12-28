@@ -1,0 +1,488 @@
+import { prisma } from "@/lib/db";
+import { accessRole, assertCompany, AuthError, type Viewer } from "@/lib/guards";
+import { deliverEmail } from "@/lib/mail";
+import { publicToken } from "@/lib/token";
+import { normalizeCity, normalizeState, normalizeTrade, uniqueNormalized, vendorEligible } from "@/lib/vendor";
+import { nextNumber } from "@/server/numbers";
+import { eligibleVendors } from "@/server/vendor";
+import type { Plan, WorkPricingMode } from "@prisma/client";
+
+function assertMaster(viewer: Viewer) {
+  if (viewer.role !== "MASTER" || viewer.supportMode) throw new AuthError("Only the platform master can do that.");
+}
+
+function assertOffice(viewer: Viewer) {
+  const role = accessRole(viewer);
+  if (role !== "ADMIN" && role !== "MANAGER") throw new AuthError("Only admins and managers can manage work opportunities.");
+  return assertCompany(viewer);
+}
+
+async function expireOpenOpportunities() {
+  await prisma.workOpportunity.updateMany({
+    where: { status: "OPEN", expiresAt: { lte: new Date() } },
+    data: { status: "EXPIRED" },
+  });
+}
+
+async function nextWorkOrderNumber(custom?: string) {
+  const wanted = custom?.trim();
+  if (wanted) {
+    const clash = await prisma.workOpportunity.findUnique({ where: { workOrderNumber: wanted } });
+    if (clash) throw new AuthError("That work order number is already in use.");
+    return wanted;
+  }
+  const latest = await prisma.workOpportunity.findMany({ select: { workOrderNumber: true } });
+  let max = 1000;
+  for (const row of latest) {
+    const value = Number(row.workOrderNumber.replace(/\D/g, ""));
+    if (Number.isFinite(value) && value > max) max = value;
+  }
+  return `WO-${max + 1}`;
+}
+
+async function notifyCompany(companyId: string, subject: string, body: string) {
+  try {
+    const admins = await prisma.user.findMany({
+      where: { companyId, active: true, role: { in: ["ADMIN", "MANAGER"] } },
+      select: { email: true },
+    });
+    const company = await prisma.company.findUnique({ where: { id: companyId }, select: { email: true } });
+    const recipients = [...new Set([...admins.map((user) => user.email), company?.email].filter(Boolean))] as string[];
+    for (const to of recipients) {
+      await deliverEmail({
+        to,
+        subject,
+        text: body,
+        html: `<p>${body.replaceAll("\n", "<br/>")}</p>`,
+        from: "Worqtra <notifications@worqtra.com>",
+      });
+    }
+  } catch {
+    // Missing SMTP or a delivery failure must never block dispatch.
+  }
+}
+
+export function liveJobBadge(job: {
+  status: string;
+  visits: { startsAt: Date; status: string }[];
+  fieldCheckIns: { checkOutAt: Date | null }[];
+} | null) {
+  if (!job) return { label: "Not scheduled yet", detail: "" };
+  if (job.status === "CANCELED") return { label: "Canceled", detail: "" };
+  if (job.status === "COMPLETED") return { label: "Completed", detail: "" };
+  const openCheckIn = job.fieldCheckIns.some((item) => !item.checkOutAt);
+  if (job.status === "IN_PROGRESS" || openCheckIn) return { label: "In progress", detail: "" };
+  const visit = job.visits.find((item) => item.status === "SCHEDULED") ?? job.visits[0];
+  if (job.status === "SCHEDULED" || visit) {
+    return {
+      label: "Scheduled",
+      detail: visit ? visit.startsAt.toLocaleString("en-US", { timeZone: "America/Chicago" }) : "",
+    };
+  }
+  return { label: "Not scheduled yet", detail: "" };
+}
+
+async function ensureNetworkJob(companyId: string, createdById: string, opportunity: {
+  title: string;
+  description: string;
+  propertyAddress: string;
+  city: string;
+  state: string;
+  zip: string;
+  contactName: string | null;
+  contactPhone: string | null;
+  contactEmail: string | null;
+  workOrderNumber: string;
+}) {
+  let client = await prisma.client.findFirst({ where: { companyId, name: "Worqtra Network" } });
+  if (!client) {
+    client = await prisma.client.create({
+      data: {
+        companyId,
+        name: "Worqtra Network",
+        email: opportunity.contactEmail || "",
+        phone: opportunity.contactPhone || "",
+        notes: "Work orders dispatched by Worqtra.",
+        portalToken: publicToken(),
+      },
+    });
+  }
+  let property = await prisma.property.findFirst({
+    where: {
+      companyId,
+      clientId: client.id,
+      line1: opportunity.propertyAddress,
+      city: opportunity.city,
+      postalCode: opportunity.zip,
+    },
+  });
+  if (!property) {
+    property = await prisma.property.create({
+      data: {
+        companyId,
+        clientId: client.id,
+        label: "Work order address",
+        line1: opportunity.propertyAddress,
+        city: opportunity.city,
+        state: opportunity.state,
+        postalCode: opportunity.zip,
+      },
+    });
+  }
+  return prisma.job.create({
+    data: {
+      companyId,
+      clientId: client.id,
+      propertyId: property.id,
+      number: await nextNumber(companyId, "job"),
+      title: `${opportunity.workOrderNumber} · ${opportunity.title}`,
+      description: opportunity.description,
+      status: "UNSCHEDULED",
+      createdById,
+      internalNote: `Worqtra work order ${opportunity.workOrderNumber}.`,
+    },
+  });
+}
+
+async function markJobCanceled(jobId: string | null, note: string) {
+  if (!jobId) return;
+  const job = await prisma.job.findUnique({ where: { id: jobId } });
+  if (!job) return;
+  await prisma.job.update({
+    where: { id: jobId },
+    data: {
+      status: "CANCELED",
+      internalNote: [job.internalNote, note].filter(Boolean).join("\n"),
+    },
+  });
+}
+
+export async function createAndSendOpportunity(
+  viewer: Viewer,
+  input: {
+    title: string;
+    workOrderNumber?: string;
+    description: string;
+    trades: string[];
+    propertyAddress: string;
+    city: string;
+    state: string;
+    zip: string;
+    contactName?: string;
+    contactPhone?: string;
+    contactEmail?: string;
+    pricingMode: WorkPricingMode;
+    payoutCents?: number | null;
+    dueDate?: string | null;
+    acceptWindowMinutes: number;
+    targetMode: "ALL" | "SELECTED";
+    companyIds?: string[];
+    filterState?: string;
+    filterCity?: string;
+    filterPlan?: Plan | "";
+  },
+) {
+  assertMaster(viewer);
+  const title = input.title.trim();
+  if (!title) throw new AuthError("Add a work order title.");
+  if (!input.propertyAddress.trim() || !input.city.trim() || !normalizeState(input.state) || !input.zip.trim()) {
+    throw new AuthError("Add the property address, city, state, and ZIP.");
+  }
+  if (input.acceptWindowMinutes < 1) throw new AuthError("Set an accept timer.");
+  if (input.pricingMode === "FIXED_PAYOUT" && (!input.payoutCents || input.payoutCents < 1)) {
+    throw new AuthError("Enter a fixed payout.");
+  }
+  const trades = uniqueNormalized(input.trades, normalizeTrade);
+  const pool = await eligibleVendors(viewer, {
+    state: input.filterState,
+    city: input.filterCity,
+    trades,
+    plan: input.filterPlan,
+  });
+  const selected =
+    input.targetMode === "SELECTED"
+      ? pool.filter((company) => input.companyIds?.includes(company.id))
+      : pool;
+  if (selected.length === 0) throw new AuthError("No approved vendors match those filters.");
+  const expiresAt = new Date(Date.now() + input.acceptWindowMinutes * 60_000);
+  const opportunity = await prisma.workOpportunity.create({
+    data: {
+      workOrderNumber: await nextWorkOrderNumber(input.workOrderNumber),
+      title,
+      description: input.description.trim(),
+      trades,
+      propertyAddress: input.propertyAddress.trim(),
+      city: normalizeCity(input.city),
+      state: normalizeState(input.state),
+      zip: input.zip.trim(),
+      contactName: input.contactName?.trim() || null,
+      contactPhone: input.contactPhone?.trim() || null,
+      contactEmail: input.contactEmail?.trim() || null,
+      pricingMode: input.pricingMode,
+      payoutCents: input.pricingMode === "FIXED_PAYOUT" ? input.payoutCents ?? null : null,
+      dueDate: input.dueDate ? new Date(input.dueDate) : null,
+      acceptWindowMinutes: input.acceptWindowMinutes,
+      expiresAt,
+      createdByUserId: viewer.userId,
+      targets: { create: selected.map((company) => ({ companyId: company.id })) },
+    },
+  });
+  for (const company of selected) {
+    await notifyCompany(
+      company.id,
+      `New Worqtra work order ${opportunity.workOrderNumber}`,
+      `${opportunity.title} is open for ${opportunity.acceptWindowMinutes} minutes. Sign in to accept or decline.`,
+    );
+  }
+  return opportunity;
+}
+
+export async function listMasterOpportunities(viewer: Viewer) {
+  assertMaster(viewer);
+  await expireOpenOpportunities();
+  return prisma.workOpportunity.findMany({
+    include: { acceptedCompany: { select: { id: true, name: true } }, _count: { select: { targets: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export async function getMasterOpportunity(viewer: Viewer, id: string) {
+  assertMaster(viewer);
+  await expireOpenOpportunities();
+  const opportunity = await prisma.workOpportunity.findUnique({
+    where: { id },
+    include: {
+      acceptedCompany: { select: { id: true, name: true } },
+      targets: { include: { company: { select: { id: true, name: true, plan: true } } }, orderBy: { sentAt: "asc" } },
+      messages: { include: { sender: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
+      linkedJob: {
+        include: {
+          visits: { orderBy: { startsAt: "asc" } },
+          fieldCheckIns: { select: { checkOutAt: true } },
+        },
+      },
+    },
+  });
+  if (!opportunity) throw new AuthError("That work order was not found.");
+  return { ...opportunity, liveStatus: liveJobBadge(opportunity.linkedJob) };
+}
+
+export async function cancelOpportunity(viewer: Viewer, id: string, reason?: string) {
+  assertMaster(viewer);
+  const opportunity = await prisma.workOpportunity.findUnique({ where: { id } });
+  if (!opportunity) throw new AuthError("That work order was not found.");
+  if (opportunity.status === "CANCELED") return opportunity;
+  await markJobCanceled(opportunity.linkedJobId, `Canceled by Worqtra${reason?.trim() ? `: ${reason.trim()}` : "."}`);
+  const updated = await prisma.workOpportunity.update({
+    where: { id },
+    data: { status: "CANCELED", canceledAt: new Date(), cancelReason: reason?.trim() || null },
+  });
+  if (opportunity.acceptedCompanyId) {
+    await notifyCompany(opportunity.acceptedCompanyId, `Work order ${opportunity.workOrderNumber} canceled`, `Worqtra canceled ${opportunity.title}.`);
+  }
+  return updated;
+}
+
+export async function reassignOpportunity(
+  viewer: Viewer,
+  id: string,
+  input: { mode: "DIRECT" | "BROADCAST"; companyId?: string; acceptWindowMinutes?: number; filterState?: string; filterCity?: string; filterPlan?: Plan | ""; trades?: string[] },
+) {
+  assertMaster(viewer);
+  await expireOpenOpportunities();
+  const opportunity = await prisma.workOpportunity.findUnique({ where: { id } });
+  if (!opportunity) throw new AuthError("That work order was not found.");
+  if (opportunity.status === "CANCELED") throw new AuthError("Canceled work orders cannot be reassigned.");
+  const previousCompanyId = opportunity.acceptedCompanyId;
+  await markJobCanceled(opportunity.linkedJobId, `Reassigned by Worqtra.`);
+  await prisma.workOpportunityTarget.updateMany({
+    where: { opportunityId: id, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+  if (input.mode === "DIRECT") {
+    if (!input.companyId) throw new AuthError("Choose a company.");
+    const company = await prisma.company.findUnique({ where: { id: input.companyId } });
+    if (!company || !vendorEligible(company)) throw new AuthError("That company is not an approved vendor.");
+    const admin = await prisma.user.findFirst({ where: { companyId: company.id, role: "ADMIN", active: true } });
+    if (!admin) throw new AuthError("That company has no admin.");
+    const job = await ensureNetworkJob(company.id, admin.id, opportunity);
+    await prisma.workOpportunityTarget.upsert({
+      where: { opportunityId_companyId: { opportunityId: id, companyId: company.id } },
+      update: { sentAt: new Date(), declinedAt: null, revokedAt: null },
+      create: { opportunityId: id, companyId: company.id },
+    });
+    const updated = await prisma.workOpportunity.update({
+      where: { id },
+      data: {
+        status: "ACCEPTED",
+        acceptedCompanyId: company.id,
+        acceptedAt: new Date(),
+        linkedJobId: job.id,
+        canceledAt: null,
+        cancelReason: null,
+      },
+    });
+    if (previousCompanyId && previousCompanyId !== company.id) {
+      await notifyCompany(previousCompanyId, `Work order ${opportunity.workOrderNumber} reassigned`, `Worqtra reassigned ${opportunity.title}.`);
+    }
+    await notifyCompany(company.id, `Work order ${opportunity.workOrderNumber} assigned`, `Worqtra assigned ${opportunity.title} to your company.`);
+    return updated;
+  }
+  const minutes = input.acceptWindowMinutes && input.acceptWindowMinutes > 0 ? input.acceptWindowMinutes : opportunity.acceptWindowMinutes;
+  const pool = await eligibleVendors(viewer, {
+    state: input.filterState,
+    city: input.filterCity,
+    trades: input.trades?.length ? input.trades : opportunity.trades,
+    plan: input.filterPlan,
+  });
+  if (pool.length === 0) throw new AuthError("No approved vendors match those filters.");
+  for (const company of pool) {
+    await prisma.workOpportunityTarget.upsert({
+      where: { opportunityId_companyId: { opportunityId: id, companyId: company.id } },
+      update: { sentAt: new Date(), declinedAt: null, revokedAt: null },
+      create: { opportunityId: id, companyId: company.id },
+    });
+    await notifyCompany(company.id, `Work order ${opportunity.workOrderNumber} reopened`, `${opportunity.title} is open again for ${minutes} minutes.`);
+  }
+  if (previousCompanyId) {
+    await notifyCompany(previousCompanyId, `Work order ${opportunity.workOrderNumber} reassigned`, `Worqtra pulled back ${opportunity.title}.`);
+  }
+  return prisma.workOpportunity.update({
+    where: { id },
+    data: {
+      status: "OPEN",
+      acceptedCompanyId: null,
+      acceptedAt: null,
+      linkedJobId: null,
+      expiresAt: new Date(Date.now() + minutes * 60_000),
+      acceptWindowMinutes: minutes,
+    },
+  });
+}
+
+export async function listCompanyOpportunities(viewer: Viewer) {
+  const companyId = assertOffice(viewer);
+  await expireOpenOpportunities();
+  const now = new Date();
+  const targets = await prisma.workOpportunityTarget.findMany({
+    where: { companyId, revokedAt: null },
+    include: { opportunity: true },
+    orderBy: { sentAt: "desc" },
+  });
+  const open = targets
+    .filter((target) => !target.declinedAt && target.opportunity.status === "OPEN" && target.opportunity.expiresAt > now)
+    .map((target) => target.opportunity);
+  const accepted = await prisma.workOpportunity.findMany({
+    where: { acceptedCompanyId: companyId },
+    include: { linkedJob: { include: { visits: true, fieldCheckIns: { select: { checkOutAt: true } } } } },
+    orderBy: { acceptedAt: "desc" },
+  });
+  return {
+    open,
+    accepted: accepted.map((item) => ({ ...item, liveStatus: liveJobBadge(item.linkedJob) })),
+  };
+}
+
+export async function getCompanyOpportunity(viewer: Viewer, id: string) {
+  const companyId = assertOffice(viewer);
+  await expireOpenOpportunities();
+  const opportunity = await prisma.workOpportunity.findUnique({
+    where: { id },
+    include: {
+      targets: { where: { companyId } },
+      messages: { include: { sender: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
+      linkedJob: { include: { visits: true, fieldCheckIns: { select: { checkOutAt: true } } } },
+    },
+  });
+  if (!opportunity) throw new AuthError("That work order was not found.");
+  const targeted = opportunity.targets[0];
+  const accepted = opportunity.acceptedCompanyId === companyId;
+  if (!accepted && (!targeted || targeted.revokedAt)) throw new AuthError("That work order was not found.");
+  return {
+    ...opportunity,
+    accepted,
+    declined: Boolean(targeted?.declinedAt),
+    liveStatus: liveJobBadge(opportunity.linkedJob),
+    messages: opportunity.messages.filter((message) => !message.companyId || message.companyId === companyId || accepted),
+  };
+}
+
+export async function acceptOpportunity(viewer: Viewer, id: string) {
+  const companyId = assertOffice(viewer);
+  await expireOpenOpportunities();
+  const company = await prisma.company.findUnique({ where: { id: companyId } });
+  if (!company || !vendorEligible(company)) throw new AuthError("This company is not approved for work opportunities.");
+  const target = await prisma.workOpportunityTarget.findUnique({
+    where: { opportunityId_companyId: { opportunityId: id, companyId } },
+  });
+  if (!target || target.revokedAt || target.declinedAt) throw new AuthError("This work order is no longer available");
+
+  const claimed = await prisma.$transaction(async (tx) => {
+    const result = await tx.workOpportunity.updateMany({
+      where: { id, status: "OPEN", acceptedCompanyId: null, expiresAt: { gt: new Date() } },
+      data: { status: "ACCEPTED", acceptedCompanyId: companyId, acceptedAt: new Date() },
+    });
+    return result.count;
+  });
+  if (claimed === 0) {
+    const error = new AuthError("This work order is no longer available");
+    (error as AuthError & { status?: number }).status = 409;
+    throw error;
+  }
+  const opportunity = await prisma.workOpportunity.findUnique({ where: { id } });
+  if (!opportunity) throw new AuthError("This work order is no longer available");
+  const job = await ensureNetworkJob(companyId, viewer.userId, opportunity);
+  return prisma.workOpportunity.update({
+    where: { id },
+    data: { linkedJobId: job.id },
+    include: { linkedJob: true },
+  });
+}
+
+export async function declineOpportunity(viewer: Viewer, id: string) {
+  const companyId = assertOffice(viewer);
+  const target = await prisma.workOpportunityTarget.findUnique({
+    where: { opportunityId_companyId: { opportunityId: id, companyId } },
+  });
+  if (!target || target.revokedAt) throw new AuthError("That work order was not found.");
+  return prisma.workOpportunityTarget.update({
+    where: { id: target.id },
+    data: { declinedAt: new Date() },
+  });
+}
+
+export async function postOpportunityMessage(viewer: Viewer, id: string, body: string) {
+  const text = body.trim();
+  if (!text) throw new AuthError("Write a message.");
+  const master = viewer.role === "MASTER" && !viewer.supportMode;
+  const opportunity = await prisma.workOpportunity.findUnique({ where: { id } });
+  if (!opportunity) throw new AuthError("That work order was not found.");
+  if (master) {
+    if (!opportunity.acceptedCompanyId) throw new AuthError("Wait until a company accepts before messaging.");
+    const message = await prisma.workOpportunityMessage.create({
+      data: { opportunityId: id, senderUserId: viewer.userId, senderRole: "MASTER", companyId: opportunity.acceptedCompanyId, body: text },
+    });
+    await notifyCompany(opportunity.acceptedCompanyId, `Message on ${opportunity.workOrderNumber}`, text);
+    return message;
+  }
+  const companyId = assertOffice(viewer);
+  if (opportunity.acceptedCompanyId !== companyId) throw new AuthError("That work order was not found.");
+  const message = await prisma.workOpportunityMessage.create({
+    data: { opportunityId: id, senderUserId: viewer.userId, senderRole: "COMPANY", companyId, body: text },
+  });
+  const masterUser = await prisma.user.findFirst({ where: { role: "MASTER", active: true } });
+  if (masterUser) {
+    try {
+      await deliverEmail({
+        to: masterUser.email,
+        subject: `Company message on ${opportunity.workOrderNumber}`,
+        text,
+        html: `<p>${text}</p>`,
+        from: "Worqtra <notifications@worqtra.com>",
+      });
+    } catch {
+      // Keep messaging available even if mail fails.
+    }
+  }
+  return message;
+}

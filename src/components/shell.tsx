@@ -22,6 +22,7 @@ import {
   TicketPercent,
   Users,
   Wallet,
+  Wrench,
   X,
 } from "lucide-react";
 import { GlobalSearch } from "@/components/global-search";
@@ -50,6 +51,8 @@ const ICONS: Record<NavIcon, typeof LayoutDashboard> = {
   companies: Building2,
   promos: TicketPercent,
   support: Inbox,
+  vendors: Wrench,
+  opportunities: Inbox,
 };
 
 function active(pathname: string, href: string) {

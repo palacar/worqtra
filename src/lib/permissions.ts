@@ -23,6 +23,7 @@ export const PERMISSIONS = [
   "company.logo",
   "company.emailTemplates",
   "tenants.manage",
+  "opportunities.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -49,6 +50,7 @@ const MANAGER: Permission[] = [
   "reports.view",
   "company.logo",
   "company.emailTemplates",
+  "opportunities.manage",
 ];
 
 const ADMIN: Permission[] = [...MANAGER, "team.manage", "company.settings"];
@@ -69,8 +71,8 @@ export function can(role: RoleName, permission: Permission) {
 export function technicianForbiddenPath(pathname: string) {
   if (/^\/requests\/(?!new$)[^/]+$/.test(pathname)) return false;
   if (pathname === "/jobs/new" || pathname.startsWith("/jobs/new/")) return true;
-  const blocked = ["/pipeline", "/clients", "/estimates", "/invoices", "/requests", "/bookkeeping", "/reports", "/team", "/expenses"];
-  const blockedApi = ["/api/estimates", "/api/invoices", "/api/reports", "/api/expenses"];
+  const blocked = ["/pipeline", "/clients", "/estimates", "/invoices", "/requests", "/bookkeeping", "/reports", "/team", "/expenses", "/opportunities"];
+  const blockedApi = ["/api/estimates", "/api/invoices", "/api/reports", "/api/expenses", "/api/opportunities", "/api/vendor"];
   return blocked.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)) || blockedApi.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
@@ -91,6 +93,7 @@ export function permissionForPath(pathname: string): Permission | null {
   if (pathname.startsWith("/schedule")) return "schedule.view";
   if (pathname.startsWith("/timesheets")) return "time.view";
   if (pathname.startsWith("/expenses")) return "expenses.view";
+  if (pathname.startsWith("/opportunities")) return "opportunities.manage";
   return null;
 }
 

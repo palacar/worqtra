@@ -15,7 +15,9 @@ export type NavIcon =
   | "settings"
   | "companies"
   | "promos"
-  | "support";
+  | "support"
+  | "vendors"
+  | "opportunities";
 
 export type NavItem = { href: string; label: string; icon: NavIcon; primary?: boolean; badge?: number };
 
@@ -24,6 +26,8 @@ export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN", lang
     return [
       { href: "/master", label: "Companies", icon: "companies", primary: true },
       { href: "/master/promos", label: "Promo codes", icon: "promos", primary: true },
+      { href: "/master/vendors", label: "Vendors", icon: "vendors", primary: true },
+      { href: "/master/opportunities", label: "Work orders", icon: "opportunities" },
       { href: "/master/support", label: "Support", icon: "support", primary: true },
     ];
   }
@@ -46,6 +50,7 @@ export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN", lang
     { href: "/clients", label: "Clients", icon: "clients" },
     { href: "/requests", label: "Requests", icon: "requests" },
     { href: "/jobs", label: "Jobs", icon: "jobs" },
+    { href: "/opportunities", label: "Opportunities", icon: "opportunities" },
     { href: "/timesheets", label: "Timesheets", icon: "time" },
     { href: "/expenses", label: "Expenses", icon: "expenses" },
     { href: "/bookkeeping", label: "Books", icon: "books" },

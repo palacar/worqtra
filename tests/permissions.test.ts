@@ -34,6 +34,9 @@ describe("role permissions", () => {
     assert.equal(technicianForbiddenPath("/api/expenses"), true);
     assert.equal(technicianForbiddenPath("/jobs"), false);
     assert.equal(technicianForbiddenPath("/jobs/new"), true);
+    assert.equal(technicianForbiddenPath("/opportunities"), true);
+    assert.equal(technicianForbiddenPath("/api/opportunities/abc/accept"), true);
+    assert.equal(technicianForbiddenPath("/api/vendor/compliance"), true);
     assert.equal(technicianForbiddenPath("/requests/abc"), false);
   });
 });
