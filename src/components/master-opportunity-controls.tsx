@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { VendorPicker, type VendorPickerOption } from "@/components/vendor-picker";
 
 export function MasterOpportunityControls({
   id,
   vendors,
 }: {
   id: string;
-  vendors: { id: string; name: string }[];
+  vendors: VendorPickerOption[];
 }) {
   const [reason, setReason] = useState("");
   const [companyId, setCompanyId] = useState(vendors[0]?.id ?? "");
@@ -31,13 +32,7 @@ export function MasterOpportunityControls({
       <Button type="button" variant="outline" onClick={() => void post(`/api/master/opportunities/${id}/cancel`, { reason })}>
         Cancel work order
       </Button>
-      <select value={companyId} onChange={(event) => setCompanyId(event.target.value)} className="h-10 w-full rounded-lg border border-line px-3 text-sm">
-        {vendors.map((vendor) => (
-          <option key={vendor.id} value={vendor.id}>
-            {vendor.name}
-          </option>
-        ))}
-      </select>
+      <VendorPicker vendors={vendors} selected={companyId ? [companyId] : []} onChange={(ids) => setCompanyId(ids[0] ?? "")} multiple={false} />
       <Button type="button" onClick={() => void post(`/api/master/opportunities/${id}/reassign`, { mode: "DIRECT", companyId })}>
         Assign directly
       </Button>

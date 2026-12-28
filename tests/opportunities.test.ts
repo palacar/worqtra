@@ -240,6 +240,65 @@ describe("work opportunities and vendor network", () => {
     assert.ok((broadcast?.expiresAt.getTime() ?? 0) > Date.now());
   });
 
+  it("lets Master send a selected work order to any company and still limits all-vendor sends", async () => {
+    const outsider = await makeCompany(`Outsider ${tag}`, "STARTER", `outsider@${tag}.test`);
+    const selected = await createAndSendOpportunity(master, {
+      title: "Selected outsider",
+      description: "Send outside the usual filters.",
+      trades: ["Plumbing"],
+      propertyAddress: "500 Congress Ave",
+      city: "Austin",
+      state: "TX",
+      zip: "78701",
+      pricingMode: "FIXED_PAYOUT",
+      payoutCents: 7200,
+      acceptWindowMinutes: 30,
+      targetMode: "SELECTED",
+      companyIds: [outsider.company.id],
+      filterState: "TX",
+      filterCity: "Austin",
+    });
+    opportunityIds.push(selected.id);
+    const targets = await prisma.workOpportunityTarget.findMany({ where: { opportunityId: selected.id } });
+    assert.deepEqual(targets.map((target) => target.companyId), [outsider.company.id]);
+    const outsiderAdmin = viewer(outsider.admin.id, "ADMIN", outsider.company.id, "Outsider");
+    const accepted = await acceptOpportunity(outsiderAdmin, selected.id);
+    assert.ok(accepted.linkedJobId);
+    const job = await prisma.job.findUnique({ where: { id: accepted.linkedJobId! }, include: { workOpportunity: true } });
+    assert.equal(job?.workOpportunity?.id, selected.id);
+
+    const broadcast = await createAndSendOpportunity(master, {
+      title: "Approved only",
+      description: "All matching approved vendors.",
+      trades: ["Plumbing"],
+      propertyAddress: "600 Congress Ave",
+      city: "Austin",
+      state: "TX",
+      zip: "78701",
+      pricingMode: "FIXED_PAYOUT",
+      payoutCents: 6400,
+      acceptWindowMinutes: 30,
+      targetMode: "ALL",
+      filterState: "TX",
+      filterCity: "Austin",
+    });
+    opportunityIds.push(broadcast.id);
+    const broadcastTargets = await prisma.workOpportunityTarget.findMany({ where: { opportunityId: broadcast.id } });
+    assert.equal(broadcastTargets.some((target) => target.companyId === outsider.company.id), false);
+    assert.equal(broadcastTargets.some((target) => target.companyId === alphaId), true);
+    assert.equal(broadcastTargets.some((target) => target.companyId === betaId), false);
+
+    const health = await fetch("http://127.0.0.1:43123/api/health").catch(() => null);
+    if (!health?.ok) assert.fail("The app must be running on port 43123 to verify the vendor dropdown.");
+    const masterCookie = `${SESSION_COOKIE}=${await signSession(master.userId, "MASTER")}`;
+    const page = await fetch("http://127.0.0.1:43123/master/opportunities/new", { headers: { cookie: masterCookie } });
+    const html = await page.text();
+    assert.match(html, /Select specific vendors/);
+    const picker = await import("node:fs").then((fs) => fs.readFileSync("src/components/vendor-picker.tsx", "utf8"));
+    assert.match(picker, /All states/);
+    assert.match(picker, /Search company, city, state, or trade/);
+  });
+
   it("blocks technicians and non-targeted companies over HTTP", async () => {
     const health = await fetch("http://127.0.0.1:43123/api/health").catch(() => null);
     if (!health?.ok) assert.fail("The app must be running on port 43123 to verify opportunity permissions.");

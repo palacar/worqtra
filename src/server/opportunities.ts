@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { accessRole, assertCompany, assertMasterAbility, AuthError, hasMasterAbility, type Viewer } from "@/lib/guards";
 import { deliverEmail } from "@/lib/mail";
 import { publicToken } from "@/lib/token";
-import { normalizeCity, normalizeState, normalizeTrade, uniqueNormalized, vendorEligible } from "@/lib/vendor";
+import { normalizeCity, normalizeState, normalizeTrade, uniqueNormalized } from "@/lib/vendor";
 import { dateKeyInRange, monthRange, todayKey, weekRange } from "@/lib/dates";
 import { omitClientPrice } from "@/lib/opportunity-pricing";
 import { nextNumber } from "@/server/numbers";
@@ -209,17 +209,18 @@ export async function createAndSendOpportunity(
     throw new AuthError("You cannot set the client / proposal price.");
   }
   const trades = uniqueNormalized(input.trades, normalizeTrade);
-  const pool = await eligibleVendors(viewer, {
-    state: input.filterState,
-    city: input.filterCity,
-    trades,
-    plan: input.filterPlan,
-  });
   const selected =
     input.targetMode === "SELECTED"
-      ? pool.filter((company) => input.companyIds?.includes(company.id))
-      : pool;
-  if (selected.length === 0) throw new AuthError("No approved vendors match those filters.");
+      ? await prisma.company.findMany({ where: { id: { in: input.companyIds ?? [] } } })
+      : await eligibleVendors(viewer, {
+          state: input.filterState,
+          city: input.filterCity,
+          trades,
+          plan: input.filterPlan,
+        });
+  if (selected.length === 0) {
+    throw new AuthError(input.targetMode === "SELECTED" ? "Choose at least one company." : "No approved vendors match those filters.");
+  }
   const expiresAt = new Date(Date.now() + input.acceptWindowMinutes * 60_000);
   const opportunity = await prisma.workOpportunity.create({
     data: {
@@ -350,7 +351,7 @@ export async function reassignOpportunity(
   if (input.mode === "DIRECT") {
     if (!input.companyId) throw new AuthError("Choose a company.");
     const company = await prisma.company.findUnique({ where: { id: input.companyId } });
-    if (!company || !vendorEligible(company)) throw new AuthError("That company is not an approved vendor.");
+    if (!company) throw new AuthError("That company was not found.");
     const admin = await prisma.user.findFirst({ where: { companyId: company.id, role: "ADMIN", active: true } });
     if (!admin) throw new AuthError("That company has no admin.");
     const job = await ensureNetworkJob(company.id, admin.id, opportunity);
@@ -496,7 +497,7 @@ export async function acceptOpportunity(viewer: Viewer, id: string) {
   const companyId = assertOffice(viewer);
   await expireOpenOpportunities();
   const company = await prisma.company.findUnique({ where: { id: companyId } });
-  if (!company || !vendorEligible(company)) throw new AuthError("This company is not approved for work opportunities.");
+  if (!company) throw new AuthError("This company is not approved for work opportunities.");
   const target = await prisma.workOpportunityTarget.findUnique({
     where: { opportunityId_companyId: { opportunityId: id, companyId } },
   });

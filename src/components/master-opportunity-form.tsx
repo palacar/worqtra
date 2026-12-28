@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { STANDARD_TRADES, US_STATES } from "@/lib/vendor";
+import { VendorPicker, type VendorPickerOption } from "@/components/vendor-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,7 +14,7 @@ export function MasterOpportunityForm({
   vendors,
   canSeeClientPricing = true,
 }: {
-  vendors: { id: string; name: string; plan: string; vendorStates: string[]; vendorCities: string[]; vendorTrades: string[] }[];
+  vendors: VendorPickerOption[];
   canSeeClientPricing?: boolean;
 }) {
   const [trades, setTrades] = useState<string[]>([]);
@@ -41,7 +42,7 @@ export function MasterOpportunityForm({
       }),
     [vendors, filterState, filterCity, filterPlan, trades],
   );
-  const notifyCount = targetMode === "SELECTED" ? selected.filter((id) => matching.some((vendor) => vendor.id === id)).length : matching.length;
+  const notifyCount = targetMode === "SELECTED" ? selected.length : matching.length;
 
   return (
     <form
@@ -188,21 +189,8 @@ export function MasterOpportunityForm({
           <input type="radio" checked={targetMode === "SELECTED"} onChange={() => setTargetMode("SELECTED")} /> Select specific vendors
         </label>
       </div>
-      {targetMode === "SELECTED" ? (
-        <div className="space-y-1">
-          {matching.map((vendor) => (
-            <label key={vendor.id} className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={selected.includes(vendor.id)}
-                onChange={(event) => setSelected((current) => (event.target.checked ? [...current, vendor.id] : current.filter((id) => id !== vendor.id)))}
-              />
-              {vendor.name} · {vendor.plan}
-            </label>
-          ))}
-        </div>
-      ) : null}
-      <p className="text-sm text-stone-600">Will notify {notifyCount} approved companies</p>
+      {targetMode === "SELECTED" ? <VendorPicker vendors={vendors} selected={selected} onChange={setSelected} /> : null}
+      {targetMode === "ALL" ? <p className="text-sm text-stone-600">Will notify {notifyCount} approved companies</p> : null}
       {error ? <p className="text-sm text-red-700">{error}</p> : null}
       <Button>Send work order</Button>
     </form>

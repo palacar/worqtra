@@ -6,7 +6,7 @@ import { OpportunityThread } from "@/components/opportunity-thread";
 import { PageHeader } from "@/components/page-header";
 import { money } from "@/lib/format";
 import { getMasterOpportunity } from "@/server/opportunities";
-import { eligibleVendors } from "@/server/vendor";
+import { listSelectableCompanies } from "@/server/vendor";
 import { hasMasterAbility } from "@/lib/guards";
 import { requireMasterViewer } from "@/server/viewer";
 
@@ -16,7 +16,7 @@ export default async function MasterOpportunityDetailPage({ params }: { params: 
   const viewer = await requireMasterViewer("workOrders");
   const opportunity = await getMasterOpportunity(viewer, (await params).id).catch(() => null);
   if (!opportunity) notFound();
-  const vendors = await eligibleVendors(viewer);
+  const vendors = await listSelectableCompanies(viewer);
   const canSeeClientPricing = hasMasterAbility(viewer, "clientPricing");
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -88,7 +88,7 @@ export default async function MasterOpportunityDetailPage({ params }: { params: 
           payoutCents={opportunity.payoutCents}
           canSeeClientPricing={canSeeClientPricing}
         />
-        <MasterOpportunityControls id={opportunity.id} vendors={vendors.map((vendor) => ({ id: vendor.id, name: vendor.name }))} />
+        <MasterOpportunityControls id={opportunity.id} vendors={vendors} />
       </div>
     </div>
   );

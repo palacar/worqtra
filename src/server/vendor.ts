@@ -199,6 +199,33 @@ export async function updateVendorCoverage(
   });
 }
 
+export async function listSelectableCompanies(viewer: Viewer) {
+  if (viewer.role !== "MASTER" || viewer.supportMode) throw new AuthError("Only the platform master can do that.");
+  if (!hasMasterAbility(viewer, "workOrders") && !hasMasterAbility(viewer, "vendors")) {
+    assertMasterAbility(viewer, "workOrders");
+  }
+  const companies = await prisma.company.findMany({ orderBy: { name: "asc" } });
+  return companies
+    .map((company) => ({
+      id: company.id,
+      name: company.name,
+      plan: company.plan,
+      vendorStatus: company.vendorStatus,
+      displayStatus: vendorDisplayStatus(company),
+      vendorTrades: company.vendorTrades,
+      vendorCities: company.vendorCities,
+      vendorStates: company.vendorStates,
+      city: company.city,
+      state: company.state,
+    }))
+    .sort((a, b) => {
+      const aApproved = a.displayStatus === "APPROVED" ? 0 : 1;
+      const bApproved = b.displayStatus === "APPROVED" ? 0 : 1;
+      if (aApproved !== bApproved) return aApproved - bApproved;
+      return a.name.localeCompare(b.name);
+    });
+}
+
 export async function eligibleVendors(
   viewer: Viewer,
   filters: { state?: string; city?: string; trades?: string[]; plan?: Plan | "" } = {},
