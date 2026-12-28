@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { asActionError } from "@/server/errors";
+import { actionFailure } from "@/server/errors";
 import { reviewVendor, updateVendorCoverage } from "@/server/vendor";
 import { requireViewer } from "@/server/viewer";
 
@@ -27,7 +27,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     }
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const known = asActionError(error);
-    return NextResponse.json({ error: known?.error ?? "The vendor could not be updated." }, { status: known ? 400 : 500 });
+    const known = actionFailure(error, "The vendor could not be updated.");
+    return NextResponse.json({ error: known.error }, { status: known.status });
   }
 }

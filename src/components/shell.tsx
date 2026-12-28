@@ -10,6 +10,7 @@ import {
   Building2,
   CalendarDays,
   Clock3,
+  DollarSign,
   FileText,
   Inbox,
   Kanban,
@@ -53,6 +54,7 @@ const ICONS: Record<NavIcon, typeof LayoutDashboard> = {
   support: Inbox,
   vendors: Wrench,
   opportunities: Inbox,
+  revenue: DollarSign,
 };
 
 function active(pathname: string, href: string) {

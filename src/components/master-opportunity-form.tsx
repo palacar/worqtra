@@ -11,11 +11,18 @@ const PRESETS = [15, 30, 60, 120, 240, 1440];
 
 export function MasterOpportunityForm({
   vendors,
+  canSeeClientPricing = true,
 }: {
   vendors: { id: string; name: string; plan: string; vendorStates: string[]; vendorCities: string[]; vendorTrades: string[] }[];
+  canSeeClientPricing?: boolean;
 }) {
   const [trades, setTrades] = useState<string[]>([]);
   const [pricingMode, setPricingMode] = useState<"FIXED_PAYOUT" | "REQUEST_QUOTE">("FIXED_PAYOUT");
+  const [clientPrice, setClientPrice] = useState("");
+  const [vendorPrice, setVendorPrice] = useState("");
+  const clientCents = clientPrice ? Math.round(Number(clientPrice) * 100) : null;
+  const vendorCents = vendorPrice ? Math.round(Number(vendorPrice) * 100) : null;
+  const marginCents = clientCents != null && vendorCents != null ? clientCents - vendorCents : null;
   const [minutes, setMinutes] = useState(60);
   const [targetMode, setTargetMode] = useState<"ALL" | "SELECTED">("ALL");
   const [selected, setSelected] = useState<string[]>([]);
@@ -42,7 +49,8 @@ export function MasterOpportunityForm({
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
-        const payout = String(data.get("payout") ?? "");
+        const payout = vendorPrice;
+        const client = clientPrice;
         void fetch("/api/master/opportunities", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -60,6 +68,7 @@ export function MasterOpportunityForm({
             contactEmail: String(data.get("contactEmail") ?? ""),
             pricingMode,
             payoutCents: payout ? Math.round(Number(payout) * 100) : null,
+            clientPriceCents: canSeeClientPricing && client ? Math.round(Number(client) * 100) : null,
             dueDate: String(data.get("dueDate") ?? ""),
             acceptWindowMinutes: minutes,
             targetMode,
@@ -121,13 +130,30 @@ export function MasterOpportunityForm({
       <Textarea name="description" placeholder="Description / scope of work" rows={5} />
       <div className="flex flex-wrap gap-3">
         <label className="text-sm">
-          <input type="radio" checked={pricingMode === "FIXED_PAYOUT"} onChange={() => setPricingMode("FIXED_PAYOUT")} /> Fixed payout
+          <input type="radio" checked={pricingMode === "FIXED_PAYOUT"} onChange={() => setPricingMode("FIXED_PAYOUT")} /> Fixed vendor contract
         </label>
         <label className="text-sm">
           <input type="radio" checked={pricingMode === "REQUEST_QUOTE"} onChange={() => setPricingMode("REQUEST_QUOTE")} /> Request a quote
         </label>
-        {pricingMode === "FIXED_PAYOUT" ? <Input name="payout" placeholder="0.00" className="max-w-32" /> : null}
         <Input name="dueDate" type="date" className="max-w-44" />
+      </div>
+      <div className={`grid gap-3 ${canSeeClientPricing ? "sm:grid-cols-3" : "sm:grid-cols-1"}`}>
+        {canSeeClientPricing ? (
+          <div>
+            <Label htmlFor="clientPrice">Client / Proposal Price (Master only)</Label>
+            <Input id="clientPrice" name="clientPrice" inputMode="decimal" placeholder="0.00" value={clientPrice} onChange={(event) => setClientPrice(event.target.value)} />
+          </div>
+        ) : null}
+        <div>
+          <Label htmlFor="payout">Vendor Contract Price</Label>
+          <Input id="payout" name="payout" inputMode="decimal" placeholder="0.00" value={vendorPrice} onChange={(event) => setVendorPrice(event.target.value)} />
+        </div>
+        {canSeeClientPricing ? (
+          <div>
+            <Label>Net Margin</Label>
+            <p className="flex h-10 items-center text-sm font-medium">{marginCents == null ? "—" : `$${(marginCents / 100).toFixed(2)}`}</p>
+          </div>
+        ) : null}
       </div>
       <div className="flex flex-wrap gap-2">
         {PRESETS.map((preset) => (

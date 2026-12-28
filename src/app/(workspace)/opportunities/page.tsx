@@ -10,10 +10,27 @@ export const metadata = { title: "Opportunities" };
 
 export default async function OpportunitiesPage() {
   const viewer = await requireViewer();
-  const { open, accepted } = await listCompanyOpportunities(viewer);
+  const { open, accepted, earnings } = await listCompanyOpportunities(viewer);
   return (
     <div className="space-y-8">
       <PageHeader eyebrow="Work" title="Opportunities" description="Open Worqtra work orders sent to this company. The first approved company to accept gets the job." />
+      <div className="grid gap-3 sm:grid-cols-3">
+        {(
+          [
+            ["Today", earnings.today],
+            ["This week", earnings.week],
+            ["This month", earnings.month],
+          ] as const
+        ).map(([label, bucket]) => (
+          <div key={label} className="rounded-2xl border border-line bg-paper p-4">
+            <p className="text-xs uppercase tracking-wide text-stone-500">{label} vendor earnings</p>
+            <p className="font-serif text-3xl">{money(bucket.totalCents)}</p>
+            <p className="mt-1 text-xs text-stone-500">
+              Active {money(bucket.activeCents)} · Completed {money(bucket.completedCents)}
+            </p>
+          </div>
+        ))}
+      </div>
       <section className="space-y-3">
         <h2 className="font-serif text-2xl">Open opportunities</h2>
         {open.length === 0 ? <p className="text-sm text-stone-500">No open work orders right now.</p> : null}
@@ -30,7 +47,9 @@ export default async function OpportunitiesPage() {
               <OpportunityCountdown expiresAt={item.expiresAt.toISOString()} />
             </div>
             <p className="mt-3 whitespace-pre-wrap text-sm">{item.description}</p>
-            <p className="mt-2 text-sm font-medium">{item.pricingMode === "FIXED_PAYOUT" ? money(item.payoutCents ?? 0) : "Quote requested"}</p>
+            <p className="mt-2 text-sm font-medium">
+              Vendor Contract Price: {item.pricingMode === "FIXED_PAYOUT" ? money(item.payoutCents ?? 0) : item.payoutCents != null ? money(item.payoutCents) : "Quote requested"}
+            </p>
             <div className="mt-4">
               <OpportunityActions id={item.id} />
             </div>

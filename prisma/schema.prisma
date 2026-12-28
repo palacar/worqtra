@@ -277,6 +277,8 @@ model User {
   color           String   @default("#9a3412")
   preferredLanguage String @default("en")
   sessionEpoch    Int      @default(0)
+  isMasterOwner   Boolean  @default(false)
+  masterPermissions Json?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -865,6 +867,7 @@ model WorkOpportunity {
   contactEmail       String?
   pricingMode        WorkPricingMode
   payoutCents        Int?
+  clientPriceCents   Int?
   dueDate            DateTime?
   status             WorkOpportunityStatus  @default(OPEN)
   acceptWindowMinutes Int

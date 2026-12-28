@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { AuthError } from "@/lib/guards";
 import { asActionError } from "@/server/errors";
+import { omitClientPrice } from "@/lib/opportunity-pricing";
 import { acceptOpportunity } from "@/server/opportunities";
 import { requireViewer } from "@/server/viewer";
 
@@ -12,7 +13,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   try {
     const viewer = await requireViewer();
     const opportunity = await acceptOpportunity(viewer, (await context.params).id);
-    return NextResponse.json({ ok: true, opportunity, jobId: opportunity.linkedJobId });
+    return NextResponse.json({ ok: true, opportunity: omitClientPrice(opportunity), jobId: opportunity.linkedJobId });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     if (message === "This work order is no longer available") {

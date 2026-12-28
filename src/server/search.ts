@@ -62,6 +62,8 @@ export async function searchWorkspace(viewer: Viewer, rawQuery: string): Promise
 
 async function searchCompanies(viewer: Viewer, query: string): Promise<SearchGroup[]> {
   if (viewer.role !== "MASTER") return [];
+  const { hasMasterAbility } = await import("@/lib/guards");
+  if (!hasMasterAbility(viewer, "companies")) return [];
   const companies = await prisma.company.findMany({
     where: {
       OR: [{ name: contains(query) }, { email: contains(query) }, { city: contains(query) }],

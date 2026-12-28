@@ -2,6 +2,7 @@ import { randomBytes } from "crypto";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { deleteCompanyRecords, removeCompanyUploads } from "@/server/company-delete";
+import { ensureMasterOwner } from "@/server/master-owner";
 
 const DEMO_MASTER_EMAIL = "carlos.palacios@worqtra.test";
 
@@ -25,6 +26,7 @@ export async function bootstrapMasterAdmin(emailInput = process.env.MASTER_ADMIN
     if (existing.role !== "MASTER") {
       throw new Error(`MASTER_ADMIN_EMAIL ${email} belongs to a non-master user.`);
     }
+    await ensureMasterOwner(email);
     return { status: "present" as const, userId: existing.id };
   }
   const demoMaster = await prisma.user.findUnique({ where: { email: demoMasterEmail } });
@@ -38,6 +40,7 @@ export async function bootstrapMasterAdmin(emailInput = process.env.MASTER_ADMIN
         sessionEpoch: { increment: 1 },
       },
     });
+    await ensureMasterOwner(email);
     return { status: "migrated" as const, userId: updated.id };
   }
   const created = await prisma.user.create({
@@ -46,8 +49,10 @@ export async function bootstrapMasterAdmin(emailInput = process.env.MASTER_ADMIN
       name: "Carlos Palacios",
       passwordHash: await unusedPasswordHash(),
       role: "MASTER",
+      isMasterOwner: true,
     },
   });
+  await ensureMasterOwner(email);
   return { status: "created" as const, userId: created.id };
 }
 
@@ -101,6 +106,7 @@ export async function runProductionBootstrap() {
     return { skipped: true as const, reason: "SEED_DEMO" };
   }
   const master = await bootstrapMasterAdmin();
+  await ensureMasterOwner();
   let cleanup = { deletedCompanies: 0, deletedUsers: 0 };
   if (process.env.CLEANUP_DEMO_DATA === "true") {
     cleanup = await cleanupDemoData();

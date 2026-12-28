@@ -5,6 +5,7 @@ import { prisma } from "../src/lib/db";
 import { hashPassword, verifyPassword } from "../src/lib/password";
 import { DEMO_PASSWORD } from "../src/lib/demo-accounts";
 import { bootstrapMasterAdmin, cleanupDemoData } from "../src/server/production-bootstrap";
+import { ensureMasterOwner } from "../src/server/master-owner";
 
 const tag = `boot-${Date.now()}`;
 const masterEmail = `owner-${tag}@worqtra.com`;
@@ -44,6 +45,7 @@ after(async () => {
     },
   });
   await prisma.company.deleteMany({ where: { id: { in: companyIds } } });
+  await ensureMasterOwner();
   await prisma.$disconnect();
 });
 

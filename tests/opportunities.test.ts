@@ -10,6 +10,7 @@ import {
   acceptOpportunity,
   cancelOpportunity,
   createAndSendOpportunity,
+  getCompanyOpportunity,
   getMasterOpportunity,
   listCompanyOpportunities,
   postOpportunityMessage,
@@ -126,6 +127,7 @@ describe("work opportunities and vendor network", () => {
       zip: "78701",
       pricingMode: "FIXED_PAYOUT",
       payoutCents: 18500,
+      clientPriceCents: 26000,
       acceptWindowMinutes: 30,
       targetMode: "ALL",
       filterState: "TX",
@@ -146,6 +148,21 @@ describe("work opportunities and vendor network", () => {
     assert.ok(accepted?.linkedJobId);
     const job = await prisma.job.findUnique({ where: { id: accepted!.linkedJobId! }, include: { client: true } });
     assert.equal(job?.client.name, "Worqtra Network");
+    assert.equal(job?.description.includes("185"), false);
+    assert.equal(job?.description.includes("260"), false);
+    const masterView = await getMasterOpportunity(master, opportunity.id);
+    assert.equal(masterView.clientPriceCents, 26000);
+    assert.equal(masterView.payoutCents, 18500);
+    assert.equal(masterView.netMarginCents, 7500);
+    const companyView = await getCompanyOpportunity(alphaAdmin, opportunity.id);
+    assert.equal("clientPriceCents" in companyView, false);
+    assert.equal(companyView.payoutCents, 18500);
+    assert.match(companyView.description, /hose bib/);
+    const listed = await listCompanyOpportunities(alphaAdmin);
+    assert.equal(listed.accepted.some((item) => "clientPriceCents" in item), false);
+    assert.ok(listed.earnings.today.totalCents >= 18500);
+    assert.ok(listed.earnings.week.totalCents >= 18500);
+    assert.ok(listed.earnings.month.totalCents >= 18500);
 
     const gammaOpen = await listCompanyOpportunities(gammaAdmin);
     assert.equal(gammaOpen.open.some((item) => item.id === opportunity.id), false);
@@ -248,6 +265,8 @@ describe("work opportunities and vendor network", () => {
     assert.equal(techPage.status, 403);
     const techAccept = await fetch(`http://127.0.0.1:43123/api/opportunities/${opportunity.id}/accept`, { method: "POST", headers: { cookie: techCookie } });
     assert.equal(techAccept.status, 403);
+    const techApi = await fetch("http://127.0.0.1:43123/api/opportunities", { headers: { cookie: techCookie } });
+    assert.equal(techApi.status, 403);
 
     const betaCookie = `${SESSION_COOKIE}=${await signSession(betaAdmin.userId, "ADMIN")}`;
     const betaAccept = await fetch(`http://127.0.0.1:43123/api/opportunities/${opportunity.id}/accept`, { method: "POST", headers: { cookie: betaCookie } });
@@ -259,6 +278,15 @@ describe("work opportunities and vendor network", () => {
     const alphaCookie = `${SESSION_COOKIE}=${await signSession(alphaAdmin.userId, "ADMIN")}`;
     const settings = await fetch("http://127.0.0.1:43123/settings", { headers: { cookie: alphaCookie } });
     assert.match(await settings.text(), /Work Opportunities Network/);
+    const companyApi = await fetch("http://127.0.0.1:43123/api/opportunities", { headers: { cookie: alphaCookie } });
+    assert.equal(companyApi.status, 200);
+    const companyPayload = await companyApi.text();
+    assert.equal(companyPayload.includes("clientPriceCents"), false);
+    const companyPage = await fetch("http://127.0.0.1:43123/opportunities", { headers: { cookie: alphaCookie } });
+    const companyHtml = await companyPage.text();
+    assert.match(companyHtml, /Vendor Contract Price|vendor earnings/i);
+    assert.equal(companyHtml.includes("Client / Proposal Price"), false);
+    assert.equal(companyHtml.includes("clientPriceCents"), false);
     const masterCookie = `${SESSION_COOKIE}=${await signSession(master.userId, "MASTER")}`;
     const vendors = await fetch("http://127.0.0.1:43123/master/vendors", { headers: { cookie: masterCookie } });
     assert.equal(vendors.status, 200);

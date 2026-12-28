@@ -91,7 +91,7 @@ Line Remodeling and Harborlight Electric are separate demo subscriber workspaces
 - Roles enforced on the server: Admin, Manager, Technician, and platform Master
 - Technicians can switch the app between English and Español. The choice is saved on their account
 - Company data is scoped by `companyId` on every query. A user in one company cannot load another company's records by id
-- Master can create a company and its first admin, comp a company at $0/mo, manage revocable promo codes, change plan, mark the subscription active, past due, or canceled, and suspend or reinstate the workspace
+- Master can create a company and its first admin, add other Master Admins, comp a company at $0/mo, manage revocable promo codes, change plan, mark the subscription active, past due, or canceled, suspend or reinstate the workspace, and review SaaS plus work-order revenue
 - A new company can create its own isolated workspace at `/signup` and apply an optional promo code
 
 ### Plans
@@ -116,7 +116,7 @@ Uploads (logos and receipts) are stored under `UPLOADS_DIR`, which defaults to `
 
 ## Roles
 
-- **Master** manages tenants and billing status. The master does not open a company's clients or invoices.
+- **Master** manages tenants, billing status, Master Team, vendor work orders, and revenue. The Owner Master Admin cannot be deactivated or deleted. Additional Master Admins can be given per-page permissions. Client / proposal prices stay on the Master console. Vendor companies see only the vendor contract price.
 - **Admin** manages that company's team and company profile. Billing changes stay with the Worqtra master.
 - **Manager** runs the pipeline, schedule, approvals, books, reports, and the company email templates.
 - **Technician** sees assigned jobs, their own schedule, their clock, and their expenses.

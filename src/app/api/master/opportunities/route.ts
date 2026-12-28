@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { asActionError } from "@/server/errors";
+import { actionFailure } from "@/server/errors";
 import { createAndSendOpportunity } from "@/server/opportunities";
 import { requireViewer } from "@/server/viewer";
 import type { Plan, WorkPricingMode } from "@prisma/client";
@@ -26,6 +26,7 @@ export async function POST(request: Request) {
       contactEmail: String(body?.contactEmail ?? ""),
       pricingMode: (body?.pricingMode === "REQUEST_QUOTE" ? "REQUEST_QUOTE" : "FIXED_PAYOUT") as WorkPricingMode,
       payoutCents: body?.payoutCents == null ? null : Number(body.payoutCents),
+      clientPriceCents: body?.clientPriceCents == null || body?.clientPriceCents === "" ? null : Number(body.clientPriceCents),
       dueDate: String(body?.dueDate ?? "") || null,
       acceptWindowMinutes: Number(body?.acceptWindowMinutes ?? 0),
       targetMode: body?.targetMode === "SELECTED" ? "SELECTED" : "ALL",
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ ok: true, id: opportunity.id });
   } catch (error) {
-    const known = asActionError(error);
-    return NextResponse.json({ error: known?.error ?? "The work order could not be sent." }, { status: known ? 400 : 500 });
+    const known = actionFailure(error, "The work order could not be sent.");
+    return NextResponse.json({ error: known.error }, { status: known.status });
   }
 }

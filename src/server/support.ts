@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
+import { AuthError, assertCompany, assertMasterAbility, type Viewer } from "@/lib/guards";
 
 const ticketSchema = z.object({
   companyName: z.string().trim().min(2, "Company name is required.").max(160),
@@ -9,8 +9,7 @@ const ticketSchema = z.object({
 });
 
 function assertMaster(viewer: Viewer) {
-  assertCan(viewer, "tenants.manage");
-  if (viewer.role !== "MASTER") throw new AuthError("Only the platform master can do that.");
+  assertMasterAbility(viewer, "companies");
 }
 
 export async function submitSupportTicket(viewer: Viewer, input: unknown) {

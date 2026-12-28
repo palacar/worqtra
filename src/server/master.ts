@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Plan, SubscriptionStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { addDateKey, dateKeyToNoonUtc, todayKey } from "@/lib/dates";
-import { AuthError, assertCan, type Viewer } from "@/lib/guards";
+import { AuthError, assertMasterAbility, type Viewer } from "@/lib/guards";
 import { billedMonthlyCents, skipsPayment } from "@/lib/billing";
 import { type PlanId } from "@/lib/plans";
 import { assertPlanFitsStaff } from "@/server/seats";
@@ -13,8 +13,7 @@ import { activateStripeSubscription, ensureStripeCoupon, mapStripeStatus, stripe
 import { slugify } from "@/lib/utils";
 
 function assertMaster(viewer: Viewer) {
-  assertCan(viewer, "tenants.manage");
-  if (viewer.role !== "MASTER") throw new AuthError("Only the platform master can do that.");
+  assertMasterAbility(viewer, "companies");
 }
 
 export async function listTenants(viewer: Viewer) {
@@ -226,7 +225,7 @@ export async function setTenantAccess(viewer: Viewer, companyId: string, suspend
 }
 
 export async function openSupportWorkspace(viewer: Viewer, companyId: string) {
-  assertMaster(viewer);
+  assertMasterAbility(viewer, "supportMode");
   const company = await prisma.company.findUnique({ where: { id: companyId } });
   if (!company) throw new AuthError("Company not found.");
   return company;

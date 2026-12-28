@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { asActionError } from "@/server/errors";
+import { actionFailure } from "@/server/errors";
 import { reassignOpportunity } from "@/server/opportunities";
 import { requireViewer } from "@/server/viewer";
 import type { Plan } from "@prisma/client";
@@ -23,7 +23,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const known = asActionError(error);
-    return NextResponse.json({ error: known?.error ?? "The work order could not be reassigned." }, { status: known ? 400 : 500 });
+    const known = actionFailure(error, "The work order could not be reassigned.");
+    return NextResponse.json({ error: known.error }, { status: known.status });
   }
 }

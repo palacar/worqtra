@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { accessRole, assertCompany, AuthError, type Viewer } from "@/lib/guards";
+import { accessRole, assertCompany, assertMasterAbility, AuthError, hasMasterAbility, type Viewer } from "@/lib/guards";
 import { saveUpload } from "@/lib/storage";
 import {
   insuranceExpired,
@@ -21,7 +21,7 @@ function assertOffice(viewer: Viewer) {
 }
 
 function assertMaster(viewer: Viewer) {
-  if (viewer.role !== "MASTER" || viewer.supportMode) throw new AuthError("Only the platform master can do that.");
+  assertMasterAbility(viewer, "vendors");
 }
 
 export function nextVendorStatus(company: {
@@ -110,6 +110,7 @@ export async function uploadVendorDocument(viewer: Viewer, kind: "w9" | "coi", f
 
 export async function vendorDocumentForViewer(viewer: Viewer, companyId: string, kind: "w9" | "coi") {
   if (viewer.role === "TECHNICIAN") throw new AuthError("Your role cannot do that.");
+  if (viewer.role === "MASTER") assertMasterAbility(viewer, "vendors");
   if (viewer.role !== "MASTER" && viewer.companyId !== companyId) throw new AuthError("You do not have access to that.");
   if (viewer.role !== "MASTER") assertOffice(viewer);
   const company = await prisma.company.findUnique({ where: { id: companyId } });
@@ -202,7 +203,10 @@ export async function eligibleVendors(
   viewer: Viewer,
   filters: { state?: string; city?: string; trades?: string[]; plan?: Plan | "" } = {},
 ) {
-  assertMaster(viewer);
+  if (viewer.role !== "MASTER" || viewer.supportMode) throw new AuthError("Only the platform master can do that.");
+  if (!hasMasterAbility(viewer, "workOrders") && !hasMasterAbility(viewer, "vendors")) {
+    assertMasterAbility(viewer, "workOrders");
+  }
   const companies = await prisma.company.findMany({
     where: { workNetworkOptIn: true, vendorStatus: "APPROVED", status: "ACTIVE" },
     orderBy: { name: "asc" },

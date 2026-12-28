@@ -7,7 +7,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function MasterCompanyActions({ companyId, companyName }: { companyId: string; companyName: string }) {
+export function MasterCompanyActions({
+  companyId,
+  companyName,
+  canSupport = true,
+}: {
+  companyId: string;
+  companyName: string;
+  canSupport?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [confirmName, setConfirmName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -31,13 +39,15 @@ export function MasterCompanyActions({ companyId, companyName }: { companyId: st
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-line bg-paper p-5">
-        <h2 className="font-serif text-2xl">Support Mode</h2>
-        <p className="mt-2 text-sm text-stone-600">Open this company workspace with admin access to help with edits or troubleshooting.</p>
-        <Button className="mt-3" disabled={pending} onClick={() => void openWorkspace()}>
-          Open Workspace
-        </Button>
-      </div>
+      {canSupport ? (
+        <div className="rounded-2xl border border-line bg-paper p-5">
+          <h2 className="font-serif text-2xl">Support Mode</h2>
+          <p className="mt-2 text-sm text-stone-600">Open this company workspace with admin access to help with edits or troubleshooting.</p>
+          <Button className="mt-3" disabled={pending} onClick={() => void openWorkspace()}>
+            Open Workspace
+          </Button>
+        </div>
+      ) : null}
       <div className="rounded-2xl border border-red-200 bg-paper p-5">
         <h2 className="font-serif text-2xl">Delete Company</h2>
         <p className="mt-2 text-sm text-stone-600">This permanently removes the company, its records, and its uploaded files.</p>

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 import { prisma } from "@/lib/db";
 import { deliverEmail } from "@/lib/mail";
-import { passwordResetEmail } from "@/lib/password-reset-email";
+import { masterInviteEmail, passwordResetEmail } from "@/lib/password-reset-email";
 import { hashPassword } from "@/lib/password";
 import { configuredAppUrl } from "@/server/url";
 
@@ -51,6 +51,45 @@ export async function requestPasswordReset(email: string, baseUrl = configuredAp
     console.log(`Password reset for ${user.email}: ${link}`);
   }
   return { ok: true as const, notice: FORGOT_PASSWORD_NOTICE, sent: delivered.status !== "FAILED", token };
+}
+
+const INVITE_MS = 24 * 60 * 60 * 1000;
+
+export async function issuePasswordSetupToken(
+  user: { id: string; email: string; name: string },
+  options: { hours?: number; invite?: boolean; baseUrl?: string } = {},
+) {
+  const token = newResetToken();
+  const hours = options.hours ?? (options.invite ? 24 : 1);
+  await prisma.passwordResetToken.updateMany({
+    where: { userId: user.id, usedAt: null },
+    data: { usedAt: new Date() },
+  });
+  await prisma.passwordResetToken.create({
+    data: {
+      userId: user.id,
+      tokenHash: hashResetToken(token),
+      expiresAt: new Date(Date.now() + (options.invite ? INVITE_MS : hours * 60 * 60 * 1000)),
+    },
+  });
+  const baseUrl = (options.baseUrl || configuredAppUrl() || "http://127.0.0.1:43123").replace(/\/$/, "");
+  const link = `${baseUrl}/reset-password?token=${encodeURIComponent(token)}`;
+  const content = options.invite ? masterInviteEmail(link, user.name) : passwordResetEmail(link);
+  try {
+    const delivered = await deliverEmail({
+      to: user.email,
+      subject: content.subject,
+      html: content.html,
+      text: content.text,
+      from: resetFromAddress(),
+    });
+    if (delivered.status === "STUBBED") {
+      console.log(`Password setup for ${user.email}: ${link}`);
+    }
+    return { token, link, sent: delivered.status !== "FAILED" };
+  } catch {
+    return { token, link, sent: false };
+  }
 }
 
 export async function resetPasswordWithToken(token: string, password: string) {

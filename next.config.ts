@@ -21,6 +21,7 @@ const hosts = publicHosts();
 const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfkit", "bcryptjs", "fflate"],
   experimental: {
+    authInterrupts: true,
     serverActions: {
       bodySizeLimit: "8mb",
       ...(hosts.length ? { allowedOrigins: hosts } : {}),

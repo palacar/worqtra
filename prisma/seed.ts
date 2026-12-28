@@ -88,6 +88,7 @@ async function main() {
       email: "carlos.palacios@worqtra.test",
       passwordHash,
       role: "MASTER",
+      isMasterOwner: true,
       phone: "(512) 555-0100",
     },
   });

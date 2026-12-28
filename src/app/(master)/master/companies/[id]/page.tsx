@@ -7,12 +7,13 @@ import { billingLabel } from "@/lib/billing";
 import { money } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { getTenant } from "@/server/master";
-import { requireViewer } from "@/server/viewer";
+import { hasMasterAbility } from "@/lib/guards";
+import { requireMasterViewer } from "@/server/viewer";
 
 export const metadata = { title: "Company billing" };
 
 export default async function TenantPage({ params }: { params: Promise<{ id: string }> }) {
-  const viewer = await requireViewer();
+  const viewer = await requireMasterViewer("companies");
   const company = await getTenant(viewer, (await params).id);
   if (!company) notFound();
   return (
@@ -68,7 +69,7 @@ export default async function TenantPage({ params }: { params: Promise<{ id: str
             hasPromo={Boolean(company.promoCodeId && !company.promoRevokedAt)}
           />
         </div>
-        <MasterCompanyActions companyId={company.id} companyName={company.name} />
+        <MasterCompanyActions companyId={company.id} companyName={company.name} canSupport={hasMasterAbility(viewer, "supportMode")} />
       </aside>
     </div>
   );

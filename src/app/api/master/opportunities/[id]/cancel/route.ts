@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { asActionError } from "@/server/errors";
+import { actionFailure } from "@/server/errors";
 import { cancelOpportunity } from "@/server/opportunities";
 import { requireViewer } from "@/server/viewer";
 
@@ -14,7 +14,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     await cancelOpportunity(viewer, (await context.params).id, body?.reason);
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const known = asActionError(error);
-    return NextResponse.json({ error: known?.error ?? "The work order could not be canceled." }, { status: known ? 400 : 500 });
+    const known = actionFailure(error, "The work order could not be canceled.");
+    return NextResponse.json({ error: known.error }, { status: known.status });
   }
 }

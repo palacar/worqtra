@@ -99,7 +99,11 @@ export async function loginAction(input: { email: string; password: string }): P
   const matches = await verifyPassword(input.password, user.passwordHash);
   if (!matches) return { ok: false, error: "Email or password is incorrect." };
   await setSessionCookie(user.id, user.role, user.sessionEpoch);
-  redirect(user.role === "MASTER" ? "/master" : "/dashboard");
+  if (user.role === "MASTER") {
+    const { firstMasterPath, resolveMasterPermissions } = await import("@/lib/master-permissions");
+    redirect(firstMasterPath(resolveMasterPermissions(user)));
+  }
+  redirect("/dashboard");
 }
 
 export async function logoutAction() {

@@ -1,14 +1,23 @@
 import { prisma } from "@/lib/db";
-import { accessRole, assertCompany, AuthError, type Viewer } from "@/lib/guards";
+import { accessRole, assertCompany, assertMasterAbility, AuthError, hasMasterAbility, type Viewer } from "@/lib/guards";
 import { deliverEmail } from "@/lib/mail";
 import { publicToken } from "@/lib/token";
 import { normalizeCity, normalizeState, normalizeTrade, uniqueNormalized, vendorEligible } from "@/lib/vendor";
+import { dateKeyInRange, monthRange, todayKey, weekRange } from "@/lib/dates";
+import { omitClientPrice } from "@/lib/opportunity-pricing";
 import { nextNumber } from "@/server/numbers";
 import { eligibleVendors } from "@/server/vendor";
 import type { Plan, WorkPricingMode } from "@prisma/client";
 
 function assertMaster(viewer: Viewer) {
-  if (viewer.role !== "MASTER" || viewer.supportMode) throw new AuthError("Only the platform master can do that.");
+  assertMasterAbility(viewer, "workOrders");
+}
+
+function masterOpportunityView<T extends { clientPriceCents?: number | null }>(viewer: Viewer, row: T) {
+  if (hasMasterAbility(viewer, "clientPricing")) return row;
+  const safe = omitClientPrice(row) as T & { netMarginCents?: number | null };
+  if ("netMarginCents" in safe) delete safe.netMarginCents;
+  return safe;
 }
 
 function assertOffice(viewer: Viewer) {
@@ -173,6 +182,7 @@ export async function createAndSendOpportunity(
     contactEmail?: string;
     pricingMode: WorkPricingMode;
     payoutCents?: number | null;
+    clientPriceCents?: number | null;
     dueDate?: string | null;
     acceptWindowMinutes: number;
     targetMode: "ALL" | "SELECTED";
@@ -190,7 +200,13 @@ export async function createAndSendOpportunity(
   }
   if (input.acceptWindowMinutes < 1) throw new AuthError("Set an accept timer.");
   if (input.pricingMode === "FIXED_PAYOUT" && (!input.payoutCents || input.payoutCents < 1)) {
-    throw new AuthError("Enter a fixed payout.");
+    throw new AuthError("Enter a vendor contract price.");
+  }
+  if (input.clientPriceCents != null && input.clientPriceCents < 0) {
+    throw new AuthError("Client / proposal price cannot be negative.");
+  }
+  if (input.clientPriceCents != null && !hasMasterAbility(viewer, "clientPricing")) {
+    throw new AuthError("You cannot set the client / proposal price.");
   }
   const trades = uniqueNormalized(input.trades, normalizeTrade);
   const pool = await eligibleVendors(viewer, {
@@ -219,7 +235,8 @@ export async function createAndSendOpportunity(
       contactPhone: input.contactPhone?.trim() || null,
       contactEmail: input.contactEmail?.trim() || null,
       pricingMode: input.pricingMode,
-      payoutCents: input.pricingMode === "FIXED_PAYOUT" ? input.payoutCents ?? null : null,
+      payoutCents: input.pricingMode === "FIXED_PAYOUT" ? input.payoutCents ?? null : input.payoutCents ?? null,
+      clientPriceCents: hasMasterAbility(viewer, "clientPricing") ? input.clientPriceCents ?? null : null,
       dueDate: input.dueDate ? new Date(input.dueDate) : null,
       acceptWindowMinutes: input.acceptWindowMinutes,
       expiresAt,
@@ -240,10 +257,11 @@ export async function createAndSendOpportunity(
 export async function listMasterOpportunities(viewer: Viewer) {
   assertMaster(viewer);
   await expireOpenOpportunities();
-  return prisma.workOpportunity.findMany({
+  const rows = await prisma.workOpportunity.findMany({
     include: { acceptedCompany: { select: { id: true, name: true } }, _count: { select: { targets: true } } },
     orderBy: { createdAt: "desc" },
   });
+  return rows.map((row) => masterOpportunityView(viewer, row));
 }
 
 export async function getMasterOpportunity(viewer: Viewer, id: string) {
@@ -264,7 +282,37 @@ export async function getMasterOpportunity(viewer: Viewer, id: string) {
     },
   });
   if (!opportunity) throw new AuthError("That work order was not found.");
-  return { ...opportunity, liveStatus: liveJobBadge(opportunity.linkedJob) };
+  return masterOpportunityView(viewer, {
+    ...opportunity,
+    liveStatus: liveJobBadge(opportunity.linkedJob),
+    netMarginCents:
+      opportunity.clientPriceCents != null && opportunity.payoutCents != null
+        ? opportunity.clientPriceCents - opportunity.payoutCents
+        : null,
+  });
+}
+
+export async function updateOpportunityPricing(
+  viewer: Viewer,
+  id: string,
+  input: { clientPriceCents?: number | null; payoutCents?: number | null },
+) {
+  assertMaster(viewer);
+  const opportunity = await prisma.workOpportunity.findUnique({ where: { id } });
+  if (!opportunity) throw new AuthError("That work order was not found.");
+  if (input.clientPriceCents != null && input.clientPriceCents < 0) throw new AuthError("Client / proposal price cannot be negative.");
+  if (input.payoutCents != null && input.payoutCents < 0) throw new AuthError("Vendor contract price cannot be negative.");
+  if (input.clientPriceCents !== undefined && !hasMasterAbility(viewer, "clientPricing")) {
+    throw new AuthError("You cannot set the client / proposal price.");
+  }
+  const updated = await prisma.workOpportunity.update({
+    where: { id },
+    data: {
+      clientPriceCents: input.clientPriceCents === undefined ? opportunity.clientPriceCents : input.clientPriceCents,
+      payoutCents: input.payoutCents === undefined ? opportunity.payoutCents : input.payoutCents,
+    },
+  });
+  return masterOpportunityView(viewer, updated);
 }
 
 export async function cancelOpportunity(viewer: Viewer, id: string, reason?: string) {
@@ -371,7 +419,7 @@ export async function listCompanyOpportunities(viewer: Viewer) {
   });
   const open = targets
     .filter((target) => !target.declinedAt && target.opportunity.status === "OPEN" && target.opportunity.expiresAt > now)
-    .map((target) => target.opportunity);
+    .map((target) => omitClientPrice(target.opportunity));
   const accepted = await prisma.workOpportunity.findMany({
     where: { acceptedCompanyId: companyId },
     include: { linkedJob: { include: { visits: true, fieldCheckIns: { select: { checkOutAt: true } } } } },
@@ -379,8 +427,45 @@ export async function listCompanyOpportunities(viewer: Viewer) {
   });
   return {
     open,
-    accepted: accepted.map((item) => ({ ...item, liveStatus: liveJobBadge(item.linkedJob) })),
+    accepted: accepted.map((item) => ({ ...omitClientPrice(item), liveStatus: liveJobBadge(item.linkedJob) })),
+    earnings: await companyVendorEarnings(companyId),
   };
+}
+
+function emptyEarnings() {
+  return { totalCents: 0, activeCents: 0, completedCents: 0, count: 0 };
+}
+
+async function companyVendorEarnings(companyId: string) {
+  const today = todayKey();
+  const week = weekRange(today);
+  const month = monthRange(today);
+  const rows = await prisma.workOpportunity.findMany({
+    where: { acceptedCompanyId: companyId, status: "ACCEPTED" },
+    select: { payoutCents: true, acceptedAt: true, linkedJob: { select: { status: true } } },
+  });
+  const bucket = (from: string, to: string) => {
+    const totals = emptyEarnings();
+    for (const row of rows) {
+      if (!row.acceptedAt || !dateKeyInRange(todayKey(row.acceptedAt), from, to)) continue;
+      const cents = row.payoutCents ?? 0;
+      totals.totalCents += cents;
+      totals.count += 1;
+      if (row.linkedJob?.status === "COMPLETED") totals.completedCents += cents;
+      else totals.activeCents += cents;
+    }
+    return totals;
+  };
+  return {
+    today: bucket(today, today),
+    week: bucket(week.from, week.to),
+    month: bucket(month.from, month.to),
+  };
+}
+
+export async function getCompanyVendorEarnings(viewer: Viewer) {
+  const companyId = assertOffice(viewer);
+  return companyVendorEarnings(companyId);
 }
 
 export async function getCompanyOpportunity(viewer: Viewer, id: string) {
@@ -399,7 +484,7 @@ export async function getCompanyOpportunity(viewer: Viewer, id: string) {
   const accepted = opportunity.acceptedCompanyId === companyId;
   if (!accepted && (!targeted || targeted.revokedAt)) throw new AuthError("That work order was not found.");
   return {
-    ...opportunity,
+    ...omitClientPrice(opportunity),
     accepted,
     declined: Boolean(targeted?.declinedAt),
     liveStatus: liveJobBadge(opportunity.linkedJob),
@@ -432,11 +517,12 @@ export async function acceptOpportunity(viewer: Viewer, id: string) {
   const opportunity = await prisma.workOpportunity.findUnique({ where: { id } });
   if (!opportunity) throw new AuthError("This work order is no longer available");
   const job = await ensureNetworkJob(companyId, viewer.userId, opportunity);
-  return prisma.workOpportunity.update({
+  const updated = await prisma.workOpportunity.update({
     where: { id },
     data: { linkedJobId: job.id },
     include: { linkedJob: true },
   });
+  return omitClientPrice(updated);
 }
 
 export async function declineOpportunity(viewer: Viewer, id: string) {
@@ -458,6 +544,7 @@ export async function postOpportunityMessage(viewer: Viewer, id: string, body: s
   const opportunity = await prisma.workOpportunity.findUnique({ where: { id } });
   if (!opportunity) throw new AuthError("That work order was not found.");
   if (master) {
+    assertMaster(viewer);
     if (!opportunity.acceptedCompanyId) throw new AuthError("Wait until a company accepts before messaging.");
     const message = await prisma.workOpportunityMessage.create({
       data: { opportunityId: id, senderUserId: viewer.userId, senderRole: "MASTER", companyId: opportunity.acceptedCompanyId, body: text },

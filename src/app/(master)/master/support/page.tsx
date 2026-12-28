@@ -4,13 +4,13 @@ import { SupportInboxActions } from "@/components/support-inbox-actions";
 import { Button } from "@/components/ui/button";
 import { formatWhen } from "@/lib/dates";
 import { listSupportTickets } from "@/server/support";
-import { requireViewer } from "@/server/viewer";
+import { requireMasterViewer } from "@/server/viewer";
 import { openWorkspaceAction } from "@/server/actions";
 
 export const metadata = { title: "Support inbox" };
 
 export default async function MasterSupportPage() {
-  const viewer = await requireViewer();
+  const viewer = await requireMasterViewer("companies");
   const tickets = await listSupportTickets(viewer);
   return (
     <div>

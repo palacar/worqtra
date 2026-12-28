@@ -2,12 +2,12 @@ import Link from "next/link";
 import { OpportunityCountdown } from "@/components/opportunity-countdown";
 import { PageHeader } from "@/components/page-header";
 import { listMasterOpportunities } from "@/server/opportunities";
-import { requireViewer } from "@/server/viewer";
+import { requireMasterViewer } from "@/server/viewer";
 
 export const metadata = { title: "Work orders" };
 
 export default async function MasterOpportunitiesPage() {
-  const viewer = await requireViewer();
+  const viewer = await requireMasterViewer("workOrders");
   const opportunities = await listMasterOpportunities(viewer);
   return (
     <div>

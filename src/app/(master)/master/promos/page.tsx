@@ -2,12 +2,12 @@ import { PageHeader } from "@/components/page-header";
 import { PromoCodeActions, PromoCodeForm } from "@/components/promo-admin";
 import { formatWhen } from "@/lib/dates";
 import { listPromoCodes } from "@/server/promos";
-import { requireViewer } from "@/server/viewer";
+import { requireMasterViewer } from "@/server/viewer";
 
 export const metadata = { title: "Promo codes" };
 
 export default async function PromoCodesPage() {
-  const viewer = await requireViewer();
+  const viewer = await requireMasterViewer("promos");
   const codes = await listPromoCodes(viewer);
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">

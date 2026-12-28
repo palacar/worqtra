@@ -137,3 +137,16 @@ export function formatTimeFromMinutes(minutes: number, locale = "en-US") {
 export function dateKeyInRange(key: string, from: string, to: string) {
   return key >= from && key <= to;
 }
+
+export function weekRange(today = todayKey()) {
+  const from = mondayKey(today);
+  return { from, to: addDateKey(from, 6) };
+}
+
+export function dateKeyStart(key: string) {
+  return zonedDateTime(key, "00:00");
+}
+
+export function dateKeyEndExclusive(key: string) {
+  return zonedDateTime(addDateKey(key, 1), "00:00");
+}

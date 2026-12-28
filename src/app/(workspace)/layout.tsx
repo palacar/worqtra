@@ -24,7 +24,8 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
         </Shell>
       );
     }
-    redirect("/master");
+    const { firstMasterPath, resolveMasterPermissions } = await import("@/lib/master-permissions");
+    redirect(firstMasterPath(viewer.masterPermissions ?? resolveMasterPermissions({ isMasterOwner: viewer.isMasterOwner })));
   }
   const company = await prisma.company.findUnique({ where: { id: viewer.companyId } });
   if (!company) redirect("/login");

@@ -2,7 +2,7 @@ import { MasterVendorCard } from "@/components/master-vendor-card";
 import { PageHeader } from "@/components/page-header";
 import { STANDARD_TRADES, US_STATES } from "@/lib/vendor";
 import { listVendors } from "@/server/vendor";
-import { requireViewer } from "@/server/viewer";
+import { requireMasterViewer } from "@/server/viewer";
 
 export const metadata = { title: "Vendors" };
 
@@ -11,7 +11,7 @@ export default async function MasterVendorsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const viewer = await requireViewer();
+  const viewer = await requireMasterViewer("vendors");
   const params = await searchParams;
   const filters = {
     status: typeof params.status === "string" ? params.status : "ALL",

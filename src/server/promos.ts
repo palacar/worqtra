@@ -2,13 +2,12 @@ import { z } from "zod";
 import type { Plan, PromoDurationType } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { billedMonthlyCents, describePromo, normalizePromoCode, promoEndsAt } from "@/lib/billing";
-import { AuthError, assertCan, type Viewer } from "@/lib/guards";
+import { AuthError, assertMasterAbility, type Viewer } from "@/lib/guards";
 import { monthlyCents, type PlanId } from "@/lib/plans";
 import { ensureStripeCoupon } from "@/lib/stripe";
 
 function assertMaster(viewer: Viewer) {
-  assertCan(viewer, "tenants.manage");
-  if (viewer.role !== "MASTER") throw new AuthError("Only the platform master can do that.");
+  assertMasterAbility(viewer, "promos");
 }
 
 const createSchema = z.object({

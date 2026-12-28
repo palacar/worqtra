@@ -3,12 +3,12 @@ import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { money } from "@/lib/format";
 import { listTenants } from "@/server/master";
-import { requireViewer } from "@/server/viewer";
+import { requireMasterViewer } from "@/server/viewer";
 
 export const metadata = { title: "Companies" };
 
 export default async function MasterPage() {
-  const viewer = await requireViewer();
+  const viewer = await requireMasterViewer("companies");
   const tenants = await listTenants(viewer);
   const mrr = tenants.filter((tenant) => tenant.subscriptionStatus === "ACTIVE" || tenant.subscriptionStatus === "TRIALING").reduce((sum, tenant) => sum + (tenant.subscriptionStatus === "ACTIVE" ? tenant.monthlyCents : 0), 0);
   const pastDue = tenants.filter((tenant) => tenant.subscriptionStatus === "PAST_DUE").length;

@@ -21,7 +21,9 @@ export default async function OpportunityDetailPage({ params }: { params: Promis
           {opportunity.liveStatus.detail ? ` · ${opportunity.liveStatus.detail}` : ""}
         </p>
         <p className="mt-3 whitespace-pre-wrap text-sm">{opportunity.description}</p>
-        <p className="mt-3 text-sm font-medium">{opportunity.pricingMode === "FIXED_PAYOUT" ? money(opportunity.payoutCents ?? 0) : "Quote requested"}</p>
+        <p className="mt-3 text-sm font-medium">
+          Vendor Contract Price: {opportunity.pricingMode === "FIXED_PAYOUT" ? money(opportunity.payoutCents ?? 0) : opportunity.payoutCents != null ? money(opportunity.payoutCents) : "Quote requested"}
+        </p>
         {opportunity.linkedJobId ? (
           <Link href={`/jobs/${opportunity.linkedJobId}`} className="mt-4 inline-block text-sm text-copper">
             Open Job / Schedule

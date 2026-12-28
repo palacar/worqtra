@@ -23,7 +23,7 @@ export async function GET(_request: Request, context: { params: Promise<{ compan
       },
     });
   } catch (error) {
-    if (error instanceof AuthError && viewer.role === "TECHNICIAN") return new Response("Forbidden", { status: 403 });
+    if (error instanceof AuthError && (viewer.role === "TECHNICIAN" || viewer.role === "MASTER")) return new Response("Forbidden", { status: 403 });
     return new Response("Not found", { status: 404 });
   }
 }

@@ -1,4 +1,5 @@
 import { can, type Permission, type RoleName } from "@/lib/permissions";
+import { DEFAULT_MASTER_PERMISSIONS, type MasterAbility, type MasterPermissions } from "@/lib/master-permissions";
 
 export type Viewer = {
   userId: string;
@@ -8,6 +9,8 @@ export type Viewer = {
   companyId: string | null;
   supportMode?: boolean;
   preferredLanguage?: "en" | "es";
+  isMasterOwner?: boolean;
+  masterPermissions?: MasterPermissions;
 };
 
 export class AuthError extends Error {
@@ -15,6 +18,28 @@ export class AuthError extends Error {
     super(message);
     this.name = "AuthError";
   }
+}
+
+export class ForbiddenError extends AuthError {
+  status = 403;
+  constructor(message = "Forbidden") {
+    super(message);
+    this.name = "ForbiddenError";
+  }
+}
+
+export function hasMasterAbility(viewer: Viewer, ability: MasterAbility) {
+  if (viewer.role !== "MASTER") return false;
+  if (viewer.supportMode && ability !== "supportMode") return false;
+  if (viewer.isMasterOwner) return true;
+  const permissions = viewer.masterPermissions ?? DEFAULT_MASTER_PERMISSIONS;
+  return Boolean(permissions[ability]);
+}
+
+export function assertMasterAbility(viewer: Viewer, ability: MasterAbility) {
+  if (viewer.role !== "MASTER") throw new AuthError("Only the platform master can do that.");
+  if (viewer.supportMode) throw new AuthError("Only the platform master can do that.");
+  if (!hasMasterAbility(viewer, ability)) throw new ForbiddenError("Forbidden");
 }
 
 export function accessRole(viewer: Viewer): RoleName {

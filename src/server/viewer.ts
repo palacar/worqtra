@@ -1,9 +1,10 @@
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { cookies, headers } from "next/headers";
+import { forbidden, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
-import type { Viewer } from "@/lib/guards";
+import { assertMasterAbility, type Viewer } from "@/lib/guards";
 import { normalizeLang } from "@/lib/i18n";
 import { readSession, SESSION_COOKIE } from "@/lib/jwt";
+import { masterAbilityForPath, resolveMasterPermissions, type MasterAbility } from "@/lib/master-permissions";
 import { SUPPORT_COOKIE } from "@/lib/session";
 
 export async function getViewer(): Promise<Viewer | null> {
@@ -12,10 +13,20 @@ export async function getViewer(): Promise<Viewer | null> {
   if (!token) return null;
   const session = await readSession(token);
   if (!session) return null;
-  const user = await prisma.user.findUnique({ where: { id: session.userId } });
+  let user = await prisma.user.findUnique({ where: { id: session.userId } });
   if (!user || !user.active) return null;
   if (session.sessionEpoch !== user.sessionEpoch) return null;
-  const supportCompanyId = user.role === "MASTER" ? jar.get(SUPPORT_COOKIE)?.value ?? null : null;
+  if (user.role === "MASTER") {
+    const owner = await prisma.user.findFirst({ where: { role: "MASTER", isMasterOwner: true }, select: { id: true } });
+    if (!owner) {
+      const { ensureMasterOwner } = await import("@/server/master-owner");
+      await ensureMasterOwner();
+      user = (await prisma.user.findUnique({ where: { id: session.userId } })) ?? user;
+    }
+  }
+  const masterPermissions = user.role === "MASTER" ? resolveMasterPermissions(user) : undefined;
+  const supportCompanyId =
+    user.role === "MASTER" && (user.isMasterOwner || masterPermissions?.supportMode) ? jar.get(SUPPORT_COOKIE)?.value ?? null : null;
   if (supportCompanyId) {
     const company = await prisma.company.findUnique({ where: { id: supportCompanyId }, select: { id: true } });
     if (company) {
@@ -27,6 +38,8 @@ export async function getViewer(): Promise<Viewer | null> {
         companyId: company.id,
         supportMode: true,
         preferredLanguage: normalizeLang(user.preferredLanguage),
+        isMasterOwner: user.isMasterOwner,
+        masterPermissions,
       };
     }
   }
@@ -37,11 +50,28 @@ export async function getViewer(): Promise<Viewer | null> {
     role: user.role,
     companyId: user.companyId,
     preferredLanguage: normalizeLang(user.preferredLanguage),
+    isMasterOwner: user.isMasterOwner,
+    masterPermissions,
   };
 }
 
 export async function requireViewer() {
   const viewer = await getViewer();
   if (!viewer) redirect("/login");
+  return viewer;
+}
+
+export async function requireMasterViewer(ability?: MasterAbility) {
+  const viewer = await requireViewer();
+  if (viewer.role !== "MASTER") redirect("/dashboard");
+  const pathname = (await headers()).get("x-pathname") ?? "";
+  const needed = ability ?? masterAbilityForPath(pathname);
+  if (needed) {
+    try {
+      assertMasterAbility(viewer, needed);
+    } catch {
+      forbidden();
+    }
+  }
   return viewer;
 }
