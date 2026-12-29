@@ -47,6 +47,8 @@ services:
         sync: false
       - key: CLEANUP_DEMO_DATA
         sync: false
+      - key: DEMO_VENDOR_EMAIL
+        sync: false
       - key: STRIPE_SECRET_KEY
         sync: false
       - key: MERCURY_API_TOKEN

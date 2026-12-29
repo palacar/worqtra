@@ -48,7 +48,7 @@ export async function requestPasswordReset(email: string, baseUrl = configuredAp
     from: resetFromAddress(),
   });
   if (delivered.status === "STUBBED") {
-    console.log(`Password reset for ${user.email}: ${link}`);
+    console.log(`Password reset email stubbed for ${user.email}.`);
   }
   return { ok: true as const, notice: FORGOT_PASSWORD_NOTICE, sent: delivered.status !== "FAILED", token };
 }

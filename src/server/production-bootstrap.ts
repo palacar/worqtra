@@ -2,6 +2,7 @@ import { randomBytes } from "crypto";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { deleteCompanyRecords, removeCompanyUploads } from "@/server/company-delete";
+import { bootstrapDemoVendor } from "@/server/demo-vendor-bootstrap";
 import { ensureMasterOwner } from "@/server/master-owner";
 
 const DEMO_MASTER_EMAIL = "carlos.palacios@worqtra.test";
@@ -111,8 +112,11 @@ export async function runProductionBootstrap() {
   if (process.env.CLEANUP_DEMO_DATA === "true") {
     cleanup = await cleanupDemoData();
   }
+  const demoVendor = await bootstrapDemoVendor();
+  const demoNote =
+    demoVendor.status === "skipped" ? "skipped" : `${demoVendor.status}; reset email ${demoVendor.reset}`;
   console.log(
-    `Production bootstrap: master ${master.status}; deleted ${cleanup.deletedCompanies} demo companies and ${cleanup.deletedUsers} leftover .test users.`,
+    `Production bootstrap: master ${master.status}; deleted ${cleanup.deletedCompanies} demo companies and ${cleanup.deletedUsers} leftover .test users; demo vendor ${demoNote}.`,
   );
-  return { skipped: false as const, master, cleanup };
+  return { skipped: false as const, master, cleanup, demoVendor };
 }
