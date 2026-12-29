@@ -2,6 +2,7 @@ import Link from "next/link";
 import { OpportunityActions } from "@/components/opportunity-actions";
 import { OpportunityCountdown } from "@/components/opportunity-countdown";
 import { PageHeader } from "@/components/page-header";
+import { formatWhen } from "@/lib/dates";
 import { money } from "@/lib/format";
 import { listCompanyOpportunities } from "@/server/opportunities";
 import { listVendorPayoutHistory } from "@/server/vendor-payouts";
@@ -91,7 +92,7 @@ export default async function OpportunitiesPage() {
             <tbody>
               {payouts.map((row) => (
                 <tr key={row.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3">{row.date.toLocaleDateString()}</td>
+                  <td className="px-4 py-3">{formatWhen(row.date)}</td>
                   <td className="px-4 py-3">{row.workOrders.join(", ")}</td>
                   <td className="px-4 py-3">{money(row.amountCents)}</td>
                   <td className="px-4 py-3">{row.provider}</td>

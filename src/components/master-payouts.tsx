@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatWhen } from "@/lib/dates";
 import { money } from "@/lib/format";
 
 type VendorRollup = {
@@ -79,7 +80,7 @@ export function MasterPayouts({
                 <span className="text-sm">{vendor.readiness}</span>
               </span>
               <span className="mt-1 block text-sm text-stone-600">
-                {vendor.workOrderCount} work orders · {money(vendor.amountCents)} owed
+                {vendor.workOrderCount} work order{vendor.workOrderCount === 1 ? "" : "s"} · {money(vendor.amountCents)} owed
               </span>
               <details className="mt-2 text-sm">
                 <summary>Work orders</summary>
@@ -87,7 +88,7 @@ export function MasterPayouts({
                   {vendor.workOrders.map((order) => (
                     <li key={order.id}>
                       {order.workOrderNumber} · {order.title} · {money(order.payoutCents)}
-                      {order.completedAt ? ` · ${new Date(order.completedAt).toLocaleDateString()}` : ""}
+                      {order.completedAt ? ` · ${formatWhen(new Date(order.completedAt))}` : ""}
                     </li>
                   ))}
                 </ul>

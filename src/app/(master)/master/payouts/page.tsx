@@ -1,5 +1,6 @@
 import { MasterPayouts } from "@/components/master-payouts";
 import { PageHeader } from "@/components/page-header";
+import { formatWhen } from "@/lib/dates";
 import { money } from "@/lib/format";
 import { getWeeklyPayoutRollup, listVendorPayoutHistory, type PayoutPeriod } from "@/server/vendor-payouts";
 import { requireMasterViewer } from "@/server/viewer";
@@ -31,7 +32,11 @@ export default async function MasterPayoutsPage({
           ["last-week", "Last Week"],
           ["all", "All Unpaid"],
         ].map(([value, label]) => (
-          <a key={value} href={`/master/payouts?period=${value}&completedOnly=${completedOnly}`} className="rounded-lg border border-line bg-paper px-3 py-2">
+          <a
+            key={value}
+            href={`/master/payouts?period=${value}&completedOnly=${completedOnly}`}
+            className={`rounded-lg border px-3 py-2 ${period === value ? "border-copper bg-copper text-white" : "border-line bg-paper"}`}
+          >
             {label}
           </a>
         ))}
@@ -44,9 +49,9 @@ export default async function MasterPayoutsPage({
         </form>
         <a
           href={`/master/payouts?period=${period}&completedOnly=${completedOnly ? "false" : "true"}`}
-          className="rounded-lg border border-line bg-paper px-3 py-2"
+          className={`rounded-lg border px-3 py-2 ${completedOnly ? "border-copper bg-copper text-white" : "border-line bg-paper"}`}
         >
-          {completedOnly ? "Completed work orders only" : "Include in-progress/accepted"}
+          {completedOnly ? "Completed work orders only: On" : "Completed work orders only: Off"}
         </a>
       </div>
       <MasterPayouts
@@ -81,7 +86,7 @@ export default async function MasterPayoutsPage({
             <tbody>
               {history.map((row) => (
                 <tr key={row.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3">{row.date.toLocaleDateString()}</td>
+                  <td className="px-4 py-3">{formatWhen(row.date)}</td>
                   <td className="px-4 py-3">{row.companyName}</td>
                   <td className="px-4 py-3">{row.workOrders.join(", ")}</td>
                   <td className="px-4 py-3">{money(row.amountCents)}</td>
