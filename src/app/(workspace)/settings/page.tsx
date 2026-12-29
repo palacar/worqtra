@@ -3,6 +3,8 @@ import { InvoicePaymentSettings } from "@/components/invoice-payment-settings";
 import { stripeConfigured } from "@/lib/stripe";
 import { LogoForm } from "@/components/logo-form";
 import { VendorSettings } from "@/components/vendor-settings";
+import { PayoutAccountSettings } from "@/components/payout-account-settings";
+import { payoutAccountView } from "@/server/payout-accounts";
 import { vendorDisplayStatus } from "@/lib/vendor";
 import { SettingsForm } from "@/components/editors";
 import { SupportForm } from "@/components/support-form";
@@ -62,8 +64,18 @@ export default async function SettingsPage() {
           <div className="rounded-2xl border border-line bg-paper p-5">
             <SettingsForm
               company={{
-                ...company,
+                name: company.name,
+                email: company.email,
+                phone: company.phone,
+                website: company.website,
+                addressLine: company.addressLine,
+                city: company.city,
+                state: company.state,
+                postalCode: company.postalCode,
+                brandColor: company.brandColor,
                 defaultTaxPercent: Number(company.defaultTaxPercent),
+                estimateTerms: company.estimateTerms,
+                invoiceTerms: company.invoiceTerms,
               }}
             />
           </div>
@@ -113,6 +125,7 @@ export default async function SettingsPage() {
                 coiExpiresAt: company.coiExpiresAt ? company.coiExpiresAt.toISOString() : null,
               }}
             />
+            <PayoutAccountSettings account={payoutAccountView(company)} />
           </div>
         ) : null}
         <SupportForm companyName={company.name} email={viewer.email || company.email} />

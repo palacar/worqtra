@@ -64,6 +64,8 @@ Line Remodeling and Harborlight Electric are separate demo subscriber workspaces
 | `STRIPE_PRICE_STARTER` | no | Stripe Price id for Starter, $49.99 a month, up to 5 staff users |
 | `STRIPE_PRICE_GROWTH` | no | Stripe Price id for Growth, $89.99 a month, up to 10 staff users |
 | `STRIPE_PRICE_BUSINESS` | no | Stripe Price id for Business, $124.99 a month, up to 20 staff users |
+| `MERCURY_API_TOKEN` | no | Mercury API token for $0 vendor ACH payouts. Leave blank until Mercury is connected |
+| `MERCURY_ACCOUNT_ID` | no | Mercury account id that sends vendor ACH payouts |
 | `SMTP_HOST` | no | When empty, estimate and invoice email is logged as stubbed |
 | `SMTP_PORT` | no | Defaults to 587 |
 | `SMTP_SECURE` | no | `true` for implicit TLS |

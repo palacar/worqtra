@@ -55,6 +55,7 @@ const ICONS: Record<NavIcon, typeof LayoutDashboard> = {
   vendors: Wrench,
   opportunities: Inbox,
   revenue: DollarSign,
+  payouts: Wallet,
 };
 
 function active(pathname: string, href: string) {

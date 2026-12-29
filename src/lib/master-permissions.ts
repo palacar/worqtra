@@ -63,6 +63,7 @@ export function resolveMasterPermissions(user: { isMasterOwner?: boolean | null;
 export function masterAbilityForPath(pathname: string): MasterAbility | null {
   if (pathname.startsWith("/master/team") || pathname.startsWith("/api/master/team")) return "manageTeam";
   if (pathname.startsWith("/master/revenue") || pathname.startsWith("/api/master/revenue")) return "revenue";
+  if (pathname.startsWith("/master/payouts") || pathname.startsWith("/api/master/payouts")) return "revenue";
   if (pathname.startsWith("/master/promos")) return "promos";
   if (pathname.startsWith("/master/vendors") || pathname.startsWith("/api/master/vendors")) return "vendors";
   if (pathname.startsWith("/master/opportunities") || pathname.startsWith("/api/master/opportunities")) return "workOrders";
@@ -78,6 +79,7 @@ export function firstMasterPath(permissions: MasterPermissions) {
   if (permissions.workOrders) return "/master/opportunities";
   if (permissions.promos) return "/master/promos";
   if (permissions.revenue) return "/master/revenue";
+  if (permissions.revenue) return "/master/payouts";
   if (permissions.manageTeam) return "/master/team";
   return "/account";
 }

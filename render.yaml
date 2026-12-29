@@ -49,6 +49,10 @@ services:
         sync: false
       - key: STRIPE_SECRET_KEY
         sync: false
+      - key: MERCURY_API_TOKEN
+        sync: false
+      - key: MERCURY_ACCOUNT_ID
+        sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
       - key: STRIPE_CONNECT_WEBHOOK_SECRET

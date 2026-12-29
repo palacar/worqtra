@@ -224,6 +224,14 @@ model Company {
   acceptCash           Boolean            @default(true)
   acceptCheck          Boolean            @default(true)
   checkPayableTo       String?
+  payoutAccountHolder  String?
+  payoutBankName       String?
+  payoutAccountType    String?
+  payoutRoutingLast4   String?
+  payoutAccountLast4   String?
+  payoutBankEncrypted  String?
+  mercuryRecipientId   String?
+  stripePayoutRecipientId String?
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -251,6 +259,7 @@ model Company {
   workOpportunityTargets WorkOpportunityTarget[]
   acceptedOpportunities WorkOpportunity[] @relation("AcceptedOpportunity")
   workOpportunityMessages WorkOpportunityMessage[]
+  vendorPayouts VendorPayout[]
 }
 
 model PromoCode {
@@ -317,6 +326,7 @@ model User {
   passwordResetTokens PasswordResetToken[]
   workOpportunitiesCreated WorkOpportunity[]
   workOpportunityMessages WorkOpportunityMessage[]
+  vendorPayoutsCreated VendorPayout[]
 
   @@index([companyId])
 }
@@ -902,6 +912,8 @@ model WorkOpportunity {
   linkedJobId        String?                @unique
   canceledAt         DateTime?
   cancelReason       String?
+  vendorPayoutId     String?
+  paidOutAt          DateTime?
   createdByUserId    String
   createdAt          DateTime               @default(now())
   updatedAt          DateTime               @updatedAt
@@ -909,11 +921,51 @@ model WorkOpportunity {
   acceptedCompany Company? @relation("AcceptedOpportunity", fields: [acceptedCompanyId], references: [id])
   linkedJob       Job?     @relation(fields: [linkedJobId], references: [id], onDelete: SetNull)
   createdBy       User     @relation(fields: [createdByUserId], references: [id])
+  vendorPayout    VendorPayout? @relation(fields: [vendorPayoutId], references: [id], onDelete: SetNull)
   targets         WorkOpportunityTarget[]
   messages        WorkOpportunityMessage[]
 
   @@index([status, expiresAt])
   @@index([acceptedCompanyId])
+  @@index([vendorPayoutId])
+}
+
+enum VendorPayoutProvider {
+  MERCURY_ACH
+  STRIPE_GLOBAL_PAYOUT
+  MANUAL_ACH
+  CHECK
+  OTHER
+}
+
+enum VendorPayoutStatus {
+  PROCESSING
+  PAID
+  FAILED
+}
+
+model VendorPayout {
+  id                 String               @id @default(cuid())
+  companyId          String
+  periodStart        DateTime?
+  periodEnd          DateTime?
+  amountCents        Int
+  provider           VendorPayoutProvider
+  status             VendorPayoutStatus   @default(PROCESSING)
+  providerReference  String?
+  note               String?
+  errorMessage       String?
+  paidAt             DateTime?
+  createdByUserId    String
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  company     Company           @relation(fields: [companyId], references: [id])
+  createdBy   User              @relation(fields: [createdByUserId], references: [id])
+  workOrders  WorkOpportunity[]
+
+  @@index([companyId, createdAt])
+  @@index([status, createdAt])
 }
 
 model WorkOpportunityTarget {

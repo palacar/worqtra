@@ -18,7 +18,8 @@ export type NavIcon =
   | "support"
   | "vendors"
   | "opportunities"
-  | "revenue";
+  | "revenue"
+  | "payouts";
 
 export type NavItem = { href: string; label: string; icon: NavIcon; primary?: boolean; badge?: number };
 
@@ -30,6 +31,7 @@ export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN", lang
       { href: "/master/vendors", label: "Vendors", icon: "vendors", primary: true },
       { href: "/master/opportunities", label: "Work orders", icon: "opportunities" },
       { href: "/master/revenue", label: "Revenue", icon: "revenue", primary: true },
+      { href: "/master/payouts", label: "Payouts", icon: "payouts", primary: true },
       { href: "/master/team", label: "Team", icon: "team" },
       { href: "/master/support", label: "Support", icon: "support", primary: true },
     ];
