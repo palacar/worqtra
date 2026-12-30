@@ -150,10 +150,20 @@ export function SendDialog({
                     type="button"
                     className="mt-2 text-sm text-copper"
                     onClick={() => {
-                      void navigator.clipboard.writeText(result.link).then(() => {
+                      void (async () => {
+                        try {
+                          await navigator.clipboard.writeText(result.link);
+                        } catch {
+                          const area = document.createElement("textarea");
+                          area.value = result.link;
+                          document.body.appendChild(area);
+                          area.select();
+                          document.execCommand("copy");
+                          area.remove();
+                        }
                         setCopied(true);
                         window.setTimeout(() => setCopied(false), 2000);
-                      });
+                      })();
                     }}
                   >
                     {copied ? "Link copied" : "Copy link"}

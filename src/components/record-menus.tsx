@@ -109,7 +109,16 @@ export function EstimateMoreMenu({
               const response = await fetch(`/api/estimates/${estimateId}/link`, { method: "POST" });
               const body = (await response.json()) as { ok?: boolean; link?: string; error?: string };
               if (!body.ok || !body.link) return { ok: false as const, error: body.error ?? "The quote link could not be created." };
-              await navigator.clipboard.writeText(body.link);
+              try {
+                await navigator.clipboard.writeText(body.link);
+              } catch {
+                const area = document.createElement("textarea");
+                area.value = body.link;
+                document.body.appendChild(area);
+                area.select();
+                document.execCommand("copy");
+                area.remove();
+              }
               return { ok: true as const, message: "Link copied" };
             },
           },

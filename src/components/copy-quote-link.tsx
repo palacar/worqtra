@@ -13,7 +13,16 @@ export function CopyQuoteLink({ estimateId, label = "Copy link" }: { estimateId:
       setToast(body.error ?? "The quote link could not be created.");
       return;
     }
-    await navigator.clipboard.writeText(body.link);
+    try {
+      await navigator.clipboard.writeText(body.link);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = body.link;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
     setToast("Link copied");
     window.setTimeout(() => setToast(null), 2000);
   }

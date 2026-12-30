@@ -61,7 +61,14 @@ export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
     }
     if (!run) return;
     setPending(true);
-    const result = await run();
+    let result: { ok: true; id?: string; message?: string } | { ok: false; error: string };
+    try {
+      result = await run();
+    } catch {
+      setPending(false);
+      setError("That action could not be completed.");
+      return;
+    }
     setPending(false);
     if (!result.ok) {
       setError(result.error);
