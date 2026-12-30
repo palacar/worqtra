@@ -1,7 +1,16 @@
 import Link from "next/link";
 import { PortalLoginForm } from "@/components/portal-login-form";
 
-export const metadata = { title: { absolute: "Client Portal" } };
+export const metadata = {
+  title: { absolute: "Client Portal" },
+  applicationName: "Client Portal",
+  description: "Sign in to review quotes, invoices, and appointments.",
+  manifest: "/portal/manifest",
+  icons: {
+    icon: [{ url: "/portal/icon", sizes: "32x32", type: "image/png" }],
+    apple: [{ url: "/portal/icon", sizes: "32x32", type: "image/png" }],
+  },
+};
 
 export default async function PortalLoginPage({
   searchParams,

@@ -75,7 +75,6 @@ const manifest = {
 for (const dir of ["public", "marketing"]) {
   mkdirSync(path.join(root, dir), { recursive: true });
   for (const [name, buffer] of Object.entries(outputs)) {
-    if (dir === "public" && name === "favicon.ico") continue;
     writeFileSync(path.join(root, dir, name), buffer);
   }
   writeFileSync(path.join(root, dir, "favicon.svg"), svg);
@@ -85,6 +84,5 @@ for (const dir of ["public", "marketing"]) {
   }
 }
 
-writeFileSync(path.join(root, "src/app/favicon.ico"), outputs["favicon.ico"]);
 writeFileSync(path.join(root, "src/app/icon.svg"), svg);
 console.log("Generated Worqtra icons");

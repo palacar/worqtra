@@ -135,7 +135,9 @@ describe("home screen icons", () => {
     assert.match(portalHtml, new RegExp(`/api/p/icon/${logoCompanyId}/180`));
     assert.match(portalHtml, new RegExp(`/api/p/manifest/${logoCompanyId}`));
     assert.doesNotMatch(portalHtml, /apple-touch-icon\.png/);
-    assert.doesNotMatch(portalHtml, /worqtra-icon|\/icon\.svg/);
+    assert.doesNotMatch(portalHtml, /worqtra-icon|\/icon\.svg|\/manifest\.webmanifest/);
+    assert.doesNotMatch(portalHtml, /href="\/favicon\.ico"/);
+    assert.doesNotMatch(portalHtml, /apple-touch-icon\.png/);
 
     const estimate = await fetch(`http://127.0.0.1:43123/p/e/${estimateToken}`);
     const estimateHtml = await estimate.text();
