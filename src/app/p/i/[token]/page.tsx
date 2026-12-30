@@ -1,3 +1,4 @@
+import type { Viewport } from "next";
 import { notFound } from "next/navigation";
 import { CompanyBrandMark } from "@/components/company-brand-mark";
 import { DocumentPaper } from "@/components/document-paper";
@@ -6,13 +7,22 @@ import { invoiceDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { money, onBrandText, oneParam } from "@/lib/format";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import { companyIconMetadata } from "@/lib/company-icons";
 import { companyLogoSrc, readUploadDataUrl } from "@/lib/storage";
 import { confirmCheckout, getPublicInvoice, markInvoiceViewed } from "@/server/invoices";
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
   const invoice = await getPublicInvoice((await params).token);
   const company = invoice?.company.name;
-  return { title: { absolute: company ? `Invoice · ${company}` : "Invoice" } };
+  return {
+    title: { absolute: company ? `Invoice · ${company}` : "Invoice" },
+    ...(invoice ? companyIconMetadata(invoice.company) : {}),
+  };
+}
+
+export async function generateViewport({ params }: { params: Promise<{ token: string }> }): Promise<Viewport> {
+  const invoice = await getPublicInvoice((await params).token);
+  return { themeColor: invoice?.company.brandColor || "#334155" };
 }
 
 export default async function PublicInvoicePage({

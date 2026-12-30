@@ -1,3 +1,4 @@
+import type { Viewport } from "next";
 import { notFound } from "next/navigation";
 import { CompanyBrandMark } from "@/components/company-brand-mark";
 import { DocumentPaper } from "@/components/document-paper";
@@ -7,13 +8,22 @@ import { estimateDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { onBrandText } from "@/lib/format";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import { companyIconMetadata } from "@/lib/company-icons";
 import { companyLogoSrc, readUploadDataUrl } from "@/lib/storage";
 import { getPublicEstimate, markEstimateViewed } from "@/server/estimates";
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
   const estimate = await getPublicEstimate((await params).token);
   const company = estimate?.company.name;
-  return { title: { absolute: company ? `Estimate · ${company}` : "Estimate" } };
+  return {
+    title: { absolute: company ? `Estimate · ${company}` : "Estimate" },
+    ...(estimate ? companyIconMetadata(estimate.company) : {}),
+  };
+}
+
+export async function generateViewport({ params }: { params: Promise<{ token: string }> }): Promise<Viewport> {
+  const estimate = await getPublicEstimate((await params).token);
+  return { themeColor: estimate?.company.brandColor || "#334155" };
 }
 
 export default async function PublicEstimatePage({ params }: { params: Promise<{ token: string }> }) {

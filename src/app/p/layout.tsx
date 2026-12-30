@@ -1,5 +1,12 @@
 export const metadata = {
   title: { default: "Estimate", template: "%s", absolute: "Estimate" },
+  applicationName: "Estimate",
+  appleWebApp: { capable: true, title: "Estimate", statusBarStyle: "default" as const },
+  manifest: null,
+  icons: {
+    icon: [{ url: "/p/icon", sizes: "32x32", type: "image/png" }],
+    apple: [{ url: "/p/icon", sizes: "32x32", type: "image/png" }],
+  },
 };
 
 export default function PublicDocumentLayout({ children }: { children: React.ReactNode }) {

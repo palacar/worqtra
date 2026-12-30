@@ -10,13 +10,16 @@ export default function PortalIcon() {
         style={{
           width: 32,
           height: 32,
-          background: "#0f172a",
+          background: "#334155",
+          color: "#ffffff",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
+          fontSize: 14,
+          fontWeight: 700,
         }}
       >
-        <div style={{ width: 14, height: 18, background: "#ffffff", borderRadius: 2 }} />
+        CP
       </div>
     ),
     size,
