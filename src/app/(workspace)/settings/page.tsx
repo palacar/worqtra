@@ -4,6 +4,7 @@ import { stripeConfigured } from "@/lib/stripe";
 import { LogoForm } from "@/components/logo-form";
 import { VendorSettings } from "@/components/vendor-settings";
 import { PayoutAccountSettings } from "@/components/payout-account-settings";
+import { AppointmentSettings } from "@/components/appointment-settings";
 import { payoutAccountView } from "@/server/payout-accounts";
 import { vendorDisplayStatus } from "@/lib/vendor";
 import { SettingsForm } from "@/components/editors";
@@ -105,6 +106,19 @@ export default async function SettingsPage() {
                 acceptCash: company.acceptCash,
                 acceptCheck: company.acceptCheck,
                 checkPayableTo: company.checkPayableTo,
+              }}
+            />
+          </div>
+        ) : null}
+        {role === "ADMIN" || role === "MANAGER" ? (
+          <div className="rounded-2xl border border-line bg-paper p-5">
+            <AppointmentSettings
+              company={{
+                reminderOffsets: company.reminderOffsets ?? [24],
+                autoEmailScheduled: company.autoEmailScheduled,
+                autoEmailRescheduled: company.autoEmailRescheduled,
+                autoEmailCanceled: company.autoEmailCanceled,
+                clientReminderHours: company.clientReminderHours,
               }}
             />
           </div>

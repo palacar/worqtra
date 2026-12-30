@@ -93,6 +93,21 @@ export async function createVisit(
       assignedTechnicianId: job.assignedTechnicianId ?? technician?.id ?? null,
     },
   });
+  const full = await prisma.job.findUnique({ where: { id: job.id }, include: { property: true } });
+  const { notifyTechnicianAssignment, queueVisitReminders, maybeAutoSendClientNotice } = await import("@/server/appointment-notices");
+  if (technician?.id) {
+    await notifyTechnicianAssignment({
+      companyId,
+      technicianId: technician.id,
+      title: job.title,
+      address: full?.property ? `${full.property.line1}, ${full.property.city}` : "",
+      startsAt: visit.startsAt,
+      href: `/jobs/${job.id}`,
+      action: "assigned",
+    });
+  }
+  await queueVisitReminders(visit.id);
+  await maybeAutoSendClientNotice(visit.id, "scheduled");
   return visit;
 }
 
@@ -123,6 +138,20 @@ export async function scheduleRequest(
     where: { id: request.id },
     data: { preferredDate: startsAt },
   });
+  const { notifyTechnicianAssignment, queueVisitReminders, maybeAutoSendClientNotice } = await import("@/server/appointment-notices");
+  if (technician?.id) {
+    await notifyTechnicianAssignment({
+      companyId,
+      technicianId: technician.id,
+      title: request.title,
+      address: "",
+      startsAt: visit.startsAt,
+      href: "/schedule",
+      action: "assigned",
+    });
+  }
+  await queueVisitReminders(visit.id);
+  await maybeAutoSendClientNotice(visit.id, "scheduled");
   return visit;
 }
 
@@ -133,6 +162,20 @@ export async function removeFromCalendar(viewer: Viewer, visitId: string) {
   const visit = await prisma.visit.findFirst({ where: { id: visitId, companyId } });
   if (!visit) throw new AuthError("That calendar entry is not in your company.");
   const updated = await prisma.visit.update({ where: { id: visit.id }, data: { status: "CANCELED" } });
+  const { cancelVisitReminders, maybeAutoSendClientNotice, notifyTechnicianAssignment } = await import("@/server/appointment-notices");
+  await cancelVisitReminders(visit.id);
+  await maybeAutoSendClientNotice(visit.id, "canceled");
+  if (visit.technicianId) {
+    await notifyTechnicianAssignment({
+      companyId,
+      previousTechnicianId: visit.technicianId,
+      title: "Visit",
+      address: "",
+      startsAt: visit.startsAt,
+      href: "/schedule",
+      action: "unassigned",
+    });
+  }
   if (visit.jobId) {
     const remaining = await prisma.visit.count({
       where: { companyId, jobId: visit.jobId, status: "SCHEDULED" },
@@ -151,5 +194,71 @@ export async function setVisitStatus(viewer: Viewer, visitId: string, status: "C
   await requireActiveCompany(companyId, viewer);
   const visit = await prisma.visit.findFirst({ where: { id: visitId, companyId } });
   if (!visit) throw new AuthError("That visit is not in your company.");
-  return prisma.visit.update({ where: { id: visitId }, data: { status } });
+  const updated = await prisma.visit.update({ where: { id: visitId }, data: { status } });
+  if (status === "CANCELED") {
+    const { cancelVisitReminders, maybeAutoSendClientNotice, notifyTechnicianAssignment } = await import("@/server/appointment-notices");
+    await cancelVisitReminders(visit.id);
+    await maybeAutoSendClientNotice(visit.id, "canceled");
+    if (visit.technicianId) {
+      await notifyTechnicianAssignment({
+        companyId,
+        previousTechnicianId: visit.technicianId,
+        title: "Visit",
+        address: "",
+        startsAt: visit.startsAt,
+        href: "/schedule",
+        action: "unassigned",
+      });
+    }
+  }
+  return updated;
+}
+
+export async function rescheduleVisit(
+  viewer: Viewer,
+  visitId: string,
+  input: { date: string; start: string; end: string; technicianId?: string | null },
+) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "schedule.manage");
+  await requireActiveCompany(companyId, viewer);
+  const visit = await prisma.visit.findFirst({
+    where: { id: visitId, companyId, status: "SCHEDULED" },
+    include: { job: { include: { property: true } }, request: true },
+  });
+  if (!visit) throw new AuthError("That visit is not on the calendar.");
+  const technician = await resolveTechnician(companyId, input.technicianId === undefined ? visit.technicianId : input.technicianId);
+  const { startsAt, endsAt } = visitWindow(input.date, input.start, input.end);
+  const updated = await prisma.visit.update({
+    where: { id: visit.id },
+    data: { startsAt, endsAt, technicianId: technician?.id ?? null },
+  });
+  const { notifyTechnicianAssignment, queueVisitReminders, maybeAutoSendClientNotice } = await import("@/server/appointment-notices");
+  const title = visit.job?.title ?? visit.request?.title ?? "Visit";
+  const address = visit.job?.property ? `${visit.job.property.line1}, ${visit.job.property.city}` : "";
+  if (visit.technicianId && visit.technicianId !== updated.technicianId) {
+    await notifyTechnicianAssignment({
+      companyId,
+      previousTechnicianId: visit.technicianId,
+      title,
+      address,
+      startsAt: visit.startsAt,
+      href: visit.jobId ? `/jobs/${visit.jobId}` : "/schedule",
+      action: "unassigned",
+    });
+  }
+  if (updated.technicianId) {
+    await notifyTechnicianAssignment({
+      companyId,
+      technicianId: updated.technicianId,
+      title,
+      address,
+      startsAt: updated.startsAt,
+      href: visit.jobId ? `/jobs/${visit.jobId}` : "/schedule",
+      action: visit.technicianId === updated.technicianId ? "rescheduled" : "assigned",
+    });
+  }
+  await queueVisitReminders(updated.id);
+  await maybeAutoSendClientNotice(updated.id, "rescheduled");
+  return updated;
 }

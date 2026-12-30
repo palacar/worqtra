@@ -14,7 +14,7 @@ export type MoreMenuItem = {
   confirm?: string;
   dividerBefore?: boolean;
   children?: { label: string; onSelect: () => Promise<{ ok: true; id?: string } | { ok: false; error: string }> }[];
-  run?: () => Promise<{ ok: true; id?: string } | { ok: false; error: string }>;
+  run?: () => Promise<{ ok: true; id?: string; message?: string } | { ok: false; error: string }>;
   onPick?: () => void;
   hrefPrefix?: string;
 };
@@ -32,6 +32,7 @@ export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
   const [open, setOpen] = useState(false);
   const [submenu, setSubmenu] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
@@ -68,6 +69,10 @@ export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
     }
     setError(null);
     setOpen(false);
+    if (result.message) {
+      setNotice(result.message);
+      window.setTimeout(() => setNotice(null), 2000);
+    }
     if (result.id && item.hrefPrefix) router.push(`${item.hrefPrefix}${result.id}`);
     else router.refresh();
   }
@@ -136,6 +141,7 @@ export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
         </div>
       ) : null}
       {error ? <p className="mt-2 max-w-xs text-xs text-red-700">{error}</p> : null}
+      {notice ? <p className="mt-2 max-w-xs text-xs text-moss">{notice}</p> : null}
     </div>
   );
 }

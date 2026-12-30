@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CopyLink } from "@/components/copy-link";
+import { CopyQuoteLink } from "@/components/copy-quote-link";
 import { DocumentPaper } from "@/components/document-paper";
 import { RunButton } from "@/components/run-button";
 import { SendDialog } from "@/components/send-dialog";
@@ -36,7 +36,6 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
   const messages = await listMessages(estimate.companyId, estimate.id);
   const thread = await listQuoteMessages(viewer, estimate.id);
   const status = estimateDisplayStatus(estimate);
-  const link = `${await appBaseUrl()}/p/e/${estimate.publicToken}`;
   const portalLink = client ? `${await appBaseUrl()}/portal/${client.portalToken}` : "";
   const portalQuote = client ? `${portalLink}/quotes/${estimate.id}` : "";
   const discount = estimate.subtotalCents - (estimate.totalCents - estimate.taxCents);
@@ -109,14 +108,11 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
             <a className="text-sm text-copper" href={`/api/estimates/${estimate.id}/pdf`}>
               Download PDF
             </a>
-            {estimate.status !== "DRAFT" ? <CopyLink url={link} /> : null}
+            <CopyQuoteLink estimateId={estimate.id} />
             {portalLink ? (
-              <>
-                <a className="text-sm text-copper" href={portalLink}>
-                  Open client portal
-                </a>
-                <CopyLink url={portalLink} label="Copy client portal link" />
-              </>
+              <a className="text-sm text-copper" href={portalQuote || portalLink}>
+                Open client portal
+              </a>
             ) : null}
             {status === "SENT" || status === "VIEWED" || status === "CHANGES_REQUESTED" ? (
               <>

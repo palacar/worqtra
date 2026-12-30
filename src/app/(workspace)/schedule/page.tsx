@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/page-header";
 import { VisitForm } from "@/components/editors";
 import { ScheduleBoard, type CalendarItem } from "@/components/schedule-board";
 import { WorqtraJobBadge } from "@/components/worqtra-job-badge";
+import { SendAppointmentButton } from "@/components/send-appointment-button";
+import { RescheduleVisitForm } from "@/components/reschedule-visit-form";
 import { RunButton } from "@/components/run-button";
 import { removeFromCalendarAction, setVisitStatusAction } from "@/server/actions";
 import { addDateKey, formatWhen, mondayKey, todayKey, zonedParts } from "@/lib/dates";
@@ -179,7 +181,15 @@ export default async function SchedulePage({
                   {formatWhen(visit.startsAt, true)} · {visit.request && !visit.job ? "Request" : "Job"} · {title} · {visit.technician?.name ?? "Unassigned"}
                   {visit.job?.workOpportunity ? <WorqtraJobBadge className="ml-2" /> : null}
                 </span>
-                <span className="flex gap-2">
+                <span className="flex flex-wrap gap-2">
+                  <RescheduleVisitForm
+                    visitId={visit.id}
+                    date={zonedParts(visit.startsAt).dateKey}
+                    start={`${String(Math.floor(zonedParts(visit.startsAt).minutes / 60)).padStart(2, "0")}:${String(zonedParts(visit.startsAt).minutes % 60).padStart(2, "0")}`}
+                    end={`${String(Math.floor(zonedParts(visit.endsAt).minutes / 60)).padStart(2, "0")}:${String(zonedParts(visit.endsAt).minutes % 60).padStart(2, "0")}`}
+                    technicianId={visit.technicianId}
+                  />
+                  <SendAppointmentButton visitId={visit.id} />
                   <RunButton label="Done" run={setVisitStatusAction.bind(null, visit.id, "COMPLETED", visit.jobId ?? "")} />
                   <RunButton label="Remove from calendar" variant="ghost" run={removeFromCalendarAction.bind(null, visit.id)} />
                 </span>

@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { GlobalSearch } from "@/components/global-search";
+import { NotificationBell } from "@/components/notification-bell";
 import { LanguageToggle } from "@/components/language-toggle";
 import { WorqtraMark } from "@/components/worqtra-mark";
 import { logoutAction } from "@/server/actions";
@@ -200,6 +201,7 @@ export function Shell({
                 <p className="truncate text-xs text-stone-500">{subtitle}</p>
               </div>
               {showLanguage ? <LanguageToggle language={language} tone="light" /> : null}
+              <NotificationBell />
               <button type="button" aria-label="Search" onClick={() => setSearchOpen(true)} className="rounded-md p-2 hover:bg-white">
                 <Search className="h-5 w-5" />
               </button>
@@ -212,8 +214,11 @@ export function Shell({
           )}
         </header>
         <div className="no-print sticky top-0 z-30 hidden items-center justify-end border-b border-line bg-[#f8fafc]/95 px-8 py-3 backdrop-blur lg:flex">
-          <div className="w-full max-w-md">
-            <GlobalSearch placeholder={searchPlaceholder} />
+          <div className="flex w-full items-center justify-end gap-3">
+            <div className="w-full max-w-md">
+              <GlobalSearch placeholder={searchPlaceholder} />
+            </div>
+            <NotificationBell />
           </div>
         </div>
         {topBanner}

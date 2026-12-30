@@ -4,6 +4,7 @@ import { ClockPanel } from "@/components/clock-panel";
 import { FieldPanel } from "@/components/field-panel";
 import { JobStatusForm } from "@/components/editors";
 import { JobMoreMenu } from "@/components/record-menus";
+import { SendAppointmentButton } from "@/components/send-appointment-button";
 import { SignedApproval } from "@/components/signed-approval";
 import { RunButton } from "@/components/run-button";
 import { StatusBadge } from "@/components/status-badge";
@@ -112,7 +113,10 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                 <span>
                   {formatWhen(visit.startsAt, true, locale)} · {visit.technician?.name ?? (technician ? copy.unassigned : "Unassigned")}
                 </span>
-                <StatusBadge status={visit.status} lang={lang} />
+                <span className="flex items-center gap-2">
+                  {!technician && visit.status === "SCHEDULED" ? <SendAppointmentButton visitId={visit.id} /> : null}
+                  <StatusBadge status={visit.status} lang={lang} />
+                </span>
               </li>
             ))}
             {job.visits.length === 0 ? <li className="text-stone-500">{technician ? copy.nothingScheduled : "Nothing scheduled. Add a visit from the schedule."}</li> : null}

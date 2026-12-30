@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { QuotesMoreActions } from "@/components/quotes-more-actions";
+import { EstimateMoreMenu } from "@/components/record-menus";
+import { quoteEmailDraft } from "@/lib/email-templates";
 import { QuotesToolbar } from "@/components/quotes-toolbar";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -77,6 +79,7 @@ export default async function EstimatesPage() {
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Issued</th>
               <th className="px-4 py-3 text-right">Total</th>
+              <th className="px-4 py-3 text-right"> </th>
             </tr>
           </thead>
           <tbody>
@@ -107,18 +110,36 @@ export default async function EstimatesPage() {
                   </td>
                   <td className="px-4 py-3">{formatWhen(estimate.issueDate)}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{money(estimate.totalCents)}</td>
+                  <td className="px-4 py-3 text-right">
+                    <EstimateMoreMenu
+                      estimateId={estimate.id}
+                      portalHref={`/estimates/${estimate.id}`}
+                      createsBlocked={blocked}
+                      email={{
+                        number: estimate.number,
+                        clientName: estimate.client.name,
+                        defaultTo: estimate.client.email,
+                        ...quoteEmailDraft(estimate.company, {
+                          clientName: estimate.client.name,
+                          number: estimate.number,
+                          totalCents: estimate.totalCents,
+                          issueDate: estimate.issueDate,
+                        }),
+                      }}
+                    />
+                  </td>
                 </tr>
               );
             })}
             {estimates.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
+                <td colSpan={7} className="px-4 py-8 text-center text-stone-500">
                   No quotes yet.
                 </td>
               </tr>
             ) : (
               <tr data-search-empty hidden>
-                <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
+                <td colSpan={7} className="px-4 py-8 text-center text-stone-500">
                   No matches
                 </td>
               </tr>

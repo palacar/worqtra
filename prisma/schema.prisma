@@ -232,6 +232,12 @@ model Company {
   payoutBankEncrypted  String?
   mercuryRecipientId   String?
   stripePayoutRecipientId String?
+  timezone             String             @default("America/Chicago")
+  reminderOffsets      Int[]              @default([24])
+  autoEmailScheduled   Boolean            @default(false)
+  autoEmailRescheduled Boolean            @default(false)
+  autoEmailCanceled    Boolean            @default(false)
+  clientReminderHours  Int?
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -260,6 +266,8 @@ model Company {
   acceptedOpportunities WorkOpportunity[] @relation("AcceptedOpportunity")
   workOpportunityMessages WorkOpportunityMessage[]
   vendorPayouts VendorPayout[]
+  notifications Notification[]
+  scheduledNotices ScheduledNotice[]
 }
 
 model PromoCode {
@@ -304,6 +312,8 @@ model User {
   sessionEpoch    Int      @default(0)
   isMasterOwner   Boolean  @default(false)
   masterPermissions Json?
+  reminderOffsets Int[]    @default([])
+  notificationPrefs Json?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -327,6 +337,8 @@ model User {
   workOpportunitiesCreated WorkOpportunity[]
   workOpportunityMessages WorkOpportunityMessage[]
   vendorPayoutsCreated VendorPayout[]
+  notifications Notification[]
+  pushSubscriptions PushSubscription[]
 
   @@index([companyId])
 }
@@ -448,6 +460,8 @@ model Estimate {
   sentAt          DateTime?
   viewedAt        DateTime?
   portalViewedAt  DateTime?
+  viewCount       Int            @default(0)
+  lastViewedAt    DateTime?
   approvedAt      DateTime?
   declinedAt      DateTime?
   decisionName    String?
@@ -997,6 +1011,58 @@ model WorkOpportunityMessage {
   company     Company?        @relation(fields: [companyId], references: [id])
 
   @@index([opportunityId, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  companyId String
+  userId    String
+  event     String
+  title     String
+  body      String
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@index([companyId, createdAt])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model ScheduledNotice {
+  id          String    @id @default(cuid())
+  companyId   String
+  visitId     String
+  userId      String?
+  clientId    String?
+  kind        String
+  offsetHours Int
+  sendAt      DateTime
+  status      String    @default("PENDING")
+  sentAt      DateTime?
+  dedupeKey   String    @unique
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([status, sendAt])
+  @@index([visitId, status])
 }
 
 model PlatformSetting {

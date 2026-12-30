@@ -8,6 +8,7 @@ import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
 import { documentEmail, deliverEmail } from "@/lib/mail";
 import { publicToken } from "@/lib/token";
 import { lineData, nextNumber } from "@/server/numbers";
+import { notifyQuoteDecision, recordClientQuoteView } from "@/server/notifications";
 import { decimalToNumber, requireActiveCompany, requireClient, requireProperty } from "@/server/scope";
 
 const estimateInclude = {
@@ -45,6 +46,7 @@ export async function listEstimates(viewer: Viewer) {
     where: { companyId },
     include: {
       client: true,
+      company: true,
       quoteMessages: {
         where: { authorRole: "CLIENT", officeReadAt: null },
         select: { id: true },
@@ -288,8 +290,10 @@ export async function markEstimateViewed(token: string) {
       where: { id: estimate.id },
       data: { status: "VIEWED", viewedAt: new Date() },
     });
+    await recordClientQuoteView(estimate.id);
     return getPublicEstimate(token);
   }
+  await recordClientQuoteView(estimate.id);
   return estimate;
 }
 
@@ -310,6 +314,7 @@ export async function decideEstimateByToken(
   }
   if (!name.trim()) throw new AuthError("Add your name so the company knows who decided.");
   await setDecision(estimate.id, decision, name, note);
+  await notifyQuoteDecision(estimate.id, decision === "APPROVED" ? "quoteApproved" : "quoteDeclined");
   return { already: false as const, status: decision };
 }
 

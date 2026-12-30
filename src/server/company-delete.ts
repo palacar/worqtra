@@ -11,6 +11,7 @@ export async function deleteCompanyRecords(companyId: string, tx: Prisma.Transac
   await tx.fieldPhoto.deleteMany({ where: { companyId } });
   await tx.fieldNote.deleteMany({ where: { companyId } });
   await tx.fieldCheckIn.deleteMany({ where: { companyId } });
+  await tx.scheduledNotice.deleteMany({ where: { companyId } });
   await tx.visit.deleteMany({ where: { companyId } });
   await tx.timeEntry.deleteMany({ where: { companyId } });
   await tx.expense.deleteMany({ where: { companyId } });
@@ -33,6 +34,8 @@ export async function deleteCompanyRecords(companyId: string, tx: Prisma.Transac
   await tx.workOpportunityTarget.deleteMany({ where: { companyId } });
   await tx.workOpportunity.updateMany({ where: { acceptedCompanyId: companyId }, data: { acceptedCompanyId: null, linkedJobId: null, vendorPayoutId: null, paidOutAt: null } });
   await tx.vendorPayout.deleteMany({ where: { companyId } });
+  await tx.notification.deleteMany({ where: { companyId } });
+  await tx.pushSubscription.deleteMany({ where: { user: { companyId } } });
   await tx.user.deleteMany({ where: { companyId } });
   await tx.company.delete({ where: { id: companyId } });
 }

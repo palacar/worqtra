@@ -36,6 +36,7 @@ export async function deliverEmail(input: {
   text: string;
   fromName?: string;
   from?: string;
+  replyTo?: string;
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
 }) {
   const from = input.from || clientFromHeader(input.fromName || "Client Portal");
@@ -55,6 +56,7 @@ export async function deliverEmail(input: {
       from,
       to: input.to,
       cc: input.cc || undefined,
+      replyTo: input.replyTo || undefined,
       subject: input.subject,
       html: input.html,
       text: input.text,

@@ -37,7 +37,7 @@ import { appBaseUrl } from "@/server/url";
 import { setSupportTicketStatus, submitSupportTicket } from "@/server/support";
 import { clearSupportCookie, setSupportCookie } from "@/lib/session";
 import { movePipelineCard } from "@/server/pipeline-data";
-import { createVisit, removeFromCalendar, scheduleRequest, setVisitStatus } from "@/server/schedule";
+import { createVisit, removeFromCalendar, rescheduleVisit, scheduleRequest, setVisitStatus } from "@/server/schedule";
 import { resetEmailTemplate, saveCompanyLogo, updateEmailTemplates, updateSettings } from "@/server/settings";
 import { deleteQuoteTemplate, saveEstimateAsTemplate, saveQuoteTemplate } from "@/server/quote-templates";
 import { createMember, updateMember, updateOwnAccount } from "@/server/team";
@@ -428,6 +428,19 @@ export async function createVisitAction(input: {
     return {};
   });
   if (result.ok) refresh("/schedule", `/jobs/${input.jobId}`, "/pipeline");
+  return result;
+}
+
+export async function rescheduleVisitAction(
+  visitId: string,
+  input: { date: string; start: string; end: string; technicianId?: string | null },
+) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await rescheduleVisit(viewer, visitId, input);
+    return {};
+  });
+  if (result.ok) refresh("/schedule", "/jobs");
   return result;
 }
 

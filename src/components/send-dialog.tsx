@@ -45,6 +45,7 @@ export function SendDialog({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ link: string; delivery: string } | null>(null);
   const [pending, setPending] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!dialogOpen) return;
@@ -144,6 +145,20 @@ export function SendDialog({
                 <a className="mt-2 block break-all text-copper underline" href={result.link}>
                   {result.link}
                 </a>
+                {kind === "estimate" ? (
+                  <button
+                    type="button"
+                    className="mt-2 text-sm text-copper"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(result.link).then(() => {
+                        setCopied(true);
+                        window.setTimeout(() => setCopied(false), 2000);
+                      });
+                    }}
+                  >
+                    {copied ? "Link copied" : "Copy link"}
+                  </button>
+                ) : null}
               </div>
             ) : null}
             <div className="flex justify-end gap-2 md:col-span-2">

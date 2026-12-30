@@ -196,6 +196,8 @@ export async function getPortalQuote(token: string, estimateId: string) {
       },
     });
     estimate.portalViewedAt = viewedAt;
+    const { recordClientQuoteView } = await import("@/server/notifications");
+    await recordClientQuoteView(estimate.id);
     if (estimate.status === "SENT") {
       estimate.status = "VIEWED";
       estimate.viewedAt = estimate.viewedAt ?? viewedAt;
@@ -235,6 +237,8 @@ export async function signPortalQuote(
       declinedAt: null,
     },
   });
+  const { notifyQuoteDecision } = await import("@/server/notifications");
+  await notifyQuoteDecision(estimate.id, "quoteApproved");
   return { signedAt };
 }
 
@@ -252,6 +256,8 @@ export async function declinePortalQuote(token: string, estimateId: string, reas
       approvedAt: null,
     },
   });
+  const { notifyQuoteDecision } = await import("@/server/notifications");
+  await notifyQuoteDecision(estimate.id, "quoteDeclined");
 }
 
 export async function postPortalQuoteMessage(
@@ -278,6 +284,8 @@ export async function postPortalQuoteMessage(
       where: { id: estimate.id },
       data: { status: "CHANGES_REQUESTED" },
     });
+    const { notifyQuoteDecision } = await import("@/server/notifications");
+    await notifyQuoteDecision(estimate.id, "quoteChanges");
   }
 }
 

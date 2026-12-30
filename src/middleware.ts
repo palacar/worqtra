@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readSession, SESSION_COOKIE } from "@/lib/jwt";
 import { technicianForbiddenPath } from "@/lib/permissions";
 
-const PUBLIC_PATH = [/^\/login$/, /^\/signup(?:\/complete)?$/, /^\/forgot-password$/, /^\/reset-password$/, /^\/p\//, /^\/portal(?:\/.*)?$/, /^\/api\/p\//, /^\/api\/portal\//, /^\/api\/promo$/, /^\/api\/signup$/, /^\/api\/auth\//, /^\/api\/stripe\/webhook$/, /^\/api\/webhooks\/stripe-connect$/, /^\/api\/health$/, /^\/icon(?:\.svg)?$/, /^\/manifest\.webmanifest$/, /^\/portal\/manifest$/, /^\/p\/manifest$/];
+const PUBLIC_PATH = [/^\/login$/, /^\/signup(?:\/complete)?$/, /^\/forgot-password$/, /^\/reset-password$/, /^\/p\//, /^\/portal(?:\/.*)?$/, /^\/api\/p\//, /^\/api\/portal\//, /^\/api\/promo$/, /^\/api\/signup$/, /^\/api\/auth\//, /^\/api\/stripe\/webhook$/, /^\/api\/webhooks\/stripe-connect$/, /^\/api\/health$/, /^\/icon(?:\.svg)?$/, /^\/manifest\.webmanifest$/, /^\/portal\/manifest$/, /^\/p\/manifest$/, /^\/sw\.js$/, /^\/api\/cron\/reminders$/];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

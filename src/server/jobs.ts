@@ -142,7 +142,7 @@ export async function updateJob(
     });
     if (!tech) throw new AuthError("Choose a person in this company.");
   }
-  return prisma.job.update({
+  const updated = await prisma.job.update({
     where: { id },
     data: {
       ...(input.status ? { status: input.status } : {}),
@@ -150,7 +150,33 @@ export async function updateJob(
       ...(input.internalNote !== undefined ? { internalNote: input.internalNote } : {}),
       ...(input.description !== undefined ? { description: input.description } : {}),
     },
+    include: { property: true },
   });
+  if (input.assignedTechnicianId !== undefined && input.assignedTechnicianId !== job.assignedTechnicianId) {
+    const { notifyTechnicianAssignment } = await import("@/server/appointment-notices");
+    const address = updated.property ? `${updated.property.line1}, ${updated.property.city}` : "";
+    if (job.assignedTechnicianId) {
+      await notifyTechnicianAssignment({
+        companyId,
+        previousTechnicianId: job.assignedTechnicianId,
+        title: updated.title,
+        address,
+        href: `/jobs/${updated.id}`,
+        action: "unassigned",
+      });
+    }
+    if (input.assignedTechnicianId) {
+      await notifyTechnicianAssignment({
+        companyId,
+        technicianId: input.assignedTechnicianId,
+        title: updated.title,
+        address,
+        href: `/jobs/${updated.id}`,
+        action: "assigned",
+      });
+    }
+  }
+  return updated;
 }
 
 export async function jobFinancials(viewer: Viewer, jobId: string) {

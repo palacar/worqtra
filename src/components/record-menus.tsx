@@ -102,6 +102,17 @@ export function EstimateMoreMenu({
               { label: "Approved", onSelect: () => decideEstimateAction(estimateId, "APPROVED", "") },
             ],
           },
+          {
+            label: "Copy link",
+            icon: Copy,
+            run: async () => {
+              const response = await fetch(`/api/estimates/${estimateId}/link`, { method: "POST" });
+              const body = (await response.json()) as { ok?: boolean; link?: string; error?: string };
+              if (!body.ok || !body.link) return { ok: false as const, error: body.error ?? "The quote link could not be created." };
+              await navigator.clipboard.writeText(body.link);
+              return { ok: true as const, message: "Link copied" };
+            },
+          },
           { label: "Preview as Client", icon: Eye, href: portalHref, external: true, dividerBefore: true },
           { label: "Collect Signature", icon: PenLine, tone: "copper", run: async () => { setSigning(true); return { ok: true as const }; } },
           { label: "Print or Save PDF", icon: Printer, href: `/api/estimates/${estimateId}/pdf`, external: true },
