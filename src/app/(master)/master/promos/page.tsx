@@ -50,7 +50,22 @@ export default async function PromoCodesPage() {
                       {code.expiresAt ? <p className="text-xs text-stone-500">Expires {formatWhen(code.expiresAt)}</p> : null}
                     </td>
                     <td className="px-4 py-3">
-                      <PromoCodeActions id={code.id} revoked={Boolean(code.revokedAt)} />
+                      <PromoCodeActions
+                        promo={{
+                          id: code.id,
+                          code: code.code,
+                          discountType: code.discountType,
+                          percentOff: code.percentOff,
+                          amountOffCents: code.amountOffCents,
+                          appliesToPlan: code.appliesToPlan,
+                          durationType: code.durationType,
+                          durationMonths: code.durationMonths,
+                          maxRedemptions: code.maxRedemptions,
+                          expiresAt: code.expiresAt,
+                        }}
+                        revoked={Boolean(code.revokedAt)}
+                        editable={code.usage === 0}
+                      />
                     </td>
                   </tr>
                 ))

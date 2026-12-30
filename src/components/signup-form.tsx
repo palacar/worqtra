@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PLANS, type PlanId } from "@/lib/plans";
 import { money } from "@/lib/format";
 import { CARD_CHECKOUT_PENDING, signupQuote, type SignupQuote } from "@/lib/signup-quote";
@@ -16,13 +16,15 @@ const PLAN_COPY: Record<PlanId, string> = {
 
 export function SignupForm({
   initialPlan,
+  initialPromo = "",
   stripeReady,
 }: {
   initialPlan: PlanId;
+  initialPromo?: string;
   stripeReady: Record<PlanId, boolean>;
 }) {
   const [plan, setPlan] = useState<PlanId>(initialPlan);
-  const [promoInput, setPromoInput] = useState("");
+  const [promoInput, setPromoInput] = useState(initialPromo);
   const [quote, setQuote] = useState<SignupQuote>(signupQuote(initialPlan));
   const [promoError, setPromoError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -53,10 +55,18 @@ export function SignupForm({
       setPromoError(body.error ?? "That promo code is not valid.");
       return;
     }
+    if (body.appliesToPlan) setPlan(body.appliesToPlan);
     setQuote(body);
   }
 
+  useEffect(() => {
+    if (initialPromo.trim()) void applyPromo(initialPlan, initialPromo);
+    // Apply a promo link once when the signup page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPromo]);
+
   function choosePlan(next: PlanId) {
+    if (quote.appliesToPlan && quote.appliesToPlan !== next) return;
     setPlan(next);
     if (quote.promo) void applyPromo(next, quote.promo.code);
     else setQuote(signupQuote(next));
@@ -109,18 +119,23 @@ export function SignupForm({
           <div className="grid gap-3 sm:grid-cols-3">
             {(Object.keys(PLANS) as PlanId[]).map((id) => {
               const selected = plan === id;
+              const locked = Boolean(quote.appliesToPlan && quote.appliesToPlan !== id);
               return (
                 <button
                   key={id}
                   type="button"
                   data-plan={id}
                   aria-pressed={selected}
+                  disabled={locked}
                   onClick={() => choosePlan(id)}
-                  className={`rounded-xl border p-3 text-left ${selected ? "border-copper bg-copper-soft" : "border-line bg-white"}`}
+                  className={`rounded-xl border p-3 text-left ${selected ? "border-copper bg-copper-soft" : "border-line bg-white"} ${locked ? "cursor-not-allowed opacity-50" : ""}`}
                 >
                   <span className="block font-serif text-lg">{PLANS[id].name}</span>
                   <span className="mt-1 block text-sm font-medium">{money(PLANS[id].baseCents)}/mo</span>
                   <span className="mt-1 block text-xs text-stone-600">{PLAN_COPY[id]}</span>
+                  {locked && quote.appliesToPlan ? (
+                    <span className="mt-1 block text-xs text-stone-600">This code applies to {PLANS[quote.appliesToPlan].name}</span>
+                  ) : null}
                 </button>
               );
             })}
@@ -197,8 +212,9 @@ export function SignupForm({
           <p className="font-serif text-3xl">{money(dueToday)}</p>
           {dueToday === 0 ? <p className="mt-1 text-sm text-moss">No credit card required</p> : null}
           <p className="mt-2 text-sm text-stone-600">
-            Then {money(quote.recurringCents)}/mo
-            {quote.promo && quote.promo.durationType !== "FOREVER" ? " after the promo ends" : ""}
+            {quote.promo && quote.promoMonths
+              ? `${money(quote.dueTodayCents)}/mo for ${quote.promoMonths} month${quote.promoMonths === 1 ? "" : "s"}, then ${money(quote.afterPromoCents)}/mo`
+              : `Then ${money(quote.recurringCents)}/mo`}
           </p>
         </div>
         {dueToday > 0 && !checkoutReady && !error ? <p className="mt-4 text-sm text-stone-600">{CARD_CHECKOUT_PENDING}</p> : null}

@@ -30,6 +30,9 @@ function priceItems(plan: PlanId) {
 export async function ensureStripeCoupon(promo: {
   code: string;
   percentOff: number;
+  discountType?: "PERCENT" | "FIXED" | "FREE" | null;
+  amountOffCents?: number | null;
+  appliesToPlan?: PlanId | null;
   durationType: "FIRST_MONTH" | "REPEATING" | "FOREVER";
   durationMonths: number | null;
   stripeCouponId?: string | null;
@@ -37,12 +40,27 @@ export async function ensureStripeCoupon(promo: {
   const stripe = stripeClient();
   if (!stripe) return null;
   if (promo.stripeCouponId) return promo.stripeCouponId;
+  const discountType = promo.discountType ?? (promo.percentOff === 100 ? "FREE" : "PERCENT");
+  const repeating = promo.durationType === "REPEATING" || promo.durationType === "FIRST_MONTH";
+  const months = promo.durationType === "FIRST_MONTH" ? 1 : promo.durationMonths ?? undefined;
+  let appliesTo: { products: string[] } | undefined;
+  if (promo.appliesToPlan) {
+    const priceId = process.env[PLANS[promo.appliesToPlan].envPrice];
+    if (priceId) {
+      const price = await stripe.prices.retrieve(priceId);
+      const product = typeof price.product === "string" ? price.product : price.product.id;
+      appliesTo = { products: [product] };
+    }
+  }
   const coupon = await stripe.coupons.create({
     name: promo.code,
-    percent_off: promo.percentOff,
-    duration: promo.durationType === "FIRST_MONTH" ? "once" : promo.durationType === "REPEATING" ? "repeating" : "forever",
-    duration_in_months: promo.durationType === "REPEATING" ? promo.durationMonths ?? undefined : undefined,
-    metadata: { code: promo.code },
+    ...(discountType === "FIXED"
+      ? { amount_off: promo.amountOffCents ?? 0, currency: "usd" }
+      : { percent_off: discountType === "FREE" ? 100 : promo.percentOff }),
+    duration: promo.durationType === "FOREVER" ? "forever" : repeating && promo.durationType === "FIRST_MONTH" ? "once" : "repeating",
+    duration_in_months: promo.durationType === "REPEATING" ? months : undefined,
+    ...(appliesTo ? { applies_to: appliesTo } : {}),
+    metadata: { code: promo.code, plan: promo.appliesToPlan ?? "ANY" },
   });
   return coupon.id;
 }

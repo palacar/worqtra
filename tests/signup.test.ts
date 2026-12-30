@@ -87,6 +87,26 @@ describe("self-serve signup", () => {
 
     const invalid = await fetch("http://127.0.0.1:43123/api/signup?plan=STARTER&code=NOPE");
     assert.equal(invalid.status, 400);
+
+    const locked = await createPromoCode(master, {
+      code: `GROW${tag}`,
+      discountType: "PERCENT",
+      percentOff: 50,
+      appliesToPlan: "GROWTH",
+      durationType: "REPEATING",
+      durationMonths: 12,
+    });
+    promoIds.push(locked.id);
+    const switched = await fetch(`http://127.0.0.1:43123/api/signup?plan=STARTER&code=${locked.code}`);
+    const switchedBody = (await switched.json()) as { ok: boolean; plan: string; appliesToPlan: string; dueTodayCents: number; promoMonths: number; afterPromoCents: number };
+    assert.equal(switchedBody.ok, true);
+    assert.equal(switchedBody.plan, "GROWTH");
+    assert.equal(switchedBody.appliesToPlan, "GROWTH");
+    assert.equal(switchedBody.dueTodayCents, 4500);
+    assert.equal(switchedBody.promoMonths, 12);
+    assert.equal(switchedBody.afterPromoCents, 8999);
+    const link = await fetch(`http://127.0.0.1:43123/signup?promo=${locked.code}`);
+    assert.match(await link.text(), /Create a workspace/);
   });
 
   it("creates a $0 promo workspace without a card even when Stripe is unset", async () => {

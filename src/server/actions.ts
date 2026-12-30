@@ -31,7 +31,7 @@ import {
   voidInvoice,
 } from "@/server/invoices";
 import { createTenant, deleteTenant, openSupportWorkspace, setTenantAccess, setTenantComped, setTenantPlan, setTenantSubscription } from "@/server/master";
-import { createPromoCode, revokeCompanyDiscount, revokePromoCode, revokePromoDiscounts } from "@/server/promos";
+import { createPromoCode, revokeCompanyDiscount, revokePromoCode, revokePromoDiscounts, updatePromoCode } from "@/server/promos";
 import { startSignup } from "@/server/signup";
 import { appBaseUrl } from "@/server/url";
 import { setSupportTicketStatus, submitSupportTicket } from "@/server/support";
@@ -818,6 +818,16 @@ export async function createPromoCodeAction(input: unknown) {
   const viewer = await requireViewer();
   const result = await run(async () => {
     const promo = await createPromoCode(viewer, input);
+    return { id: promo.id };
+  });
+  if (result.ok) refresh("/master/promos");
+  return result;
+}
+
+export async function updatePromoCodeAction(id: string, input: unknown) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const promo = await updatePromoCode(viewer, id, input);
     return { id: promo.id };
   });
   if (result.ok) refresh("/master/promos");

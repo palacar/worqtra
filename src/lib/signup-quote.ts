@@ -1,4 +1,4 @@
-import { billedMonthlyCents, describePromo, promoEndsAt, type PromoDuration } from "@/lib/billing";
+import { billedMonthlyCents, describePromo, promoEndsAt, type PromoDiscount, type PromoDuration } from "@/lib/billing";
 import { monthlyCents, PLANS, type PlanId } from "@/lib/plans";
 
 export const SIGNUP_PLANS: PlanId[] = ["STARTER", "GROWTH", "BUSINESS"];
@@ -11,8 +11,11 @@ export function parseSignupPlan(value: string | null | undefined): PlanId {
 export type SignupPromo = {
   code: string;
   percentOff: number;
+  discountType?: PromoDiscount | null;
+  amountOffCents?: number | null;
   durationType: PromoDuration;
   durationMonths?: number | null;
+  appliesToPlan?: PlanId | null;
 };
 
 export type SignupQuote = {
@@ -22,6 +25,9 @@ export type SignupQuote = {
   dueTodayCents: number;
   recurringCents: number;
   discountCents: number;
+  promoMonths: number | null;
+  afterPromoCents: number;
+  appliesToPlan: PlanId | null;
   promo: (SignupPromo & { description: string; label: string }) | null;
 };
 
@@ -35,17 +41,24 @@ export function signupQuote(plan: PlanId, promo?: SignupPromo | null): SignupQuo
       dueTodayCents: standardCents,
       recurringCents: standardCents,
       discountCents: 0,
+      promoMonths: null,
+      afterPromoCents: standardCents,
+      appliesToPlan: null,
       promo: null,
     };
   }
   const dueTodayCents = billedMonthlyCents({
     plan,
     promoPercentOff: promo.percentOff,
+    promoDiscountType: promo.discountType,
+    promoAmountOffCents: promo.amountOffCents,
     promoDurationType: promo.durationType,
     promoDurationMonths: promo.durationMonths,
     promoEndsAt: promoEndsAt(promo.durationType, promo.durationMonths),
   });
-  const recurringCents = promo.durationType === "FOREVER" ? dueTodayCents : standardCents;
+  const forever = promo.durationType === "FOREVER";
+  const months = forever ? null : promo.durationType === "FIRST_MONTH" ? 1 : promo.durationMonths ?? 0;
+  const recurringCents = forever ? dueTodayCents : standardCents;
   const description = describePromo(promo);
   return {
     plan,
@@ -54,10 +67,13 @@ export function signupQuote(plan: PlanId, promo?: SignupPromo | null): SignupQuo
     dueTodayCents,
     recurringCents,
     discountCents: Math.max(0, standardCents - dueTodayCents),
+    promoMonths: months,
+    afterPromoCents: standardCents,
+    appliesToPlan: promo.appliesToPlan ?? null,
     promo: {
       ...promo,
       description,
-      label: `Promo ${promo.code} (-${promo.percentOff}% ${promo.durationType === "FOREVER" ? "forever" : promo.durationType === "FIRST_MONTH" ? "first month" : `for ${promo.durationMonths ?? 0} months`})`,
+      label: `Promo ${promo.code} (${description})`,
     },
   };
 }

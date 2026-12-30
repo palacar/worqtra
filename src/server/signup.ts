@@ -6,7 +6,7 @@ import { slugify } from "@/lib/utils";
 import { normalizePromoCode } from "@/lib/billing";
 import { CARD_CHECKOUT_PENDING, parseSignupPlan, signupQuote, stripeCheckoutReady } from "@/lib/signup-quote";
 import { createSubscriptionCheckout, ensureStripeCoupon, readSignupCheckout } from "@/lib/stripe";
-import { redeemPromoForCompany, validatePromoCode } from "@/server/promos";
+import { previewPromoCode, redeemPromoForCompany, validatePromoCode } from "@/server/promos";
 import { deleteCompanyRecords } from "@/server/company-delete";
 import type { PlanId } from "@/lib/plans";
 
@@ -28,10 +28,12 @@ export async function quoteSignup(planValue: string, promoCode = "") {
   if (!promoCode.trim()) {
     return { ...signupQuote(plan), stripeReady: stripeCheckoutReady(plan), cardCheckoutPending: CARD_CHECKOUT_PENDING };
   }
-  const promo = await validatePromoCode(promoCode, plan);
+  const preview = await previewPromoCode(promoCode);
+  const quotedPlan = preview.appliesToPlan ?? plan;
+  const promo = await validatePromoCode(promoCode, quotedPlan);
   return {
-    ...signupQuote(plan, promo),
-    stripeReady: stripeCheckoutReady(plan),
+    ...signupQuote(quotedPlan, promo),
+    stripeReady: stripeCheckoutReady(quotedPlan),
     cardCheckoutPending: CARD_CHECKOUT_PENDING,
   };
 }

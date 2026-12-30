@@ -5,7 +5,7 @@ import type { Plan, SubscriptionStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { addDateKey, dateKeyToNoonUtc, todayKey } from "@/lib/dates";
 import { AuthError, assertMasterAbility, type Viewer } from "@/lib/guards";
-import { billedMonthlyCents, skipsPayment } from "@/lib/billing";
+import { billedMonthlyCents, promoIsActive, skipsPayment } from "@/lib/billing";
 import { type PlanId } from "@/lib/plans";
 import { assertPlanFitsStaff } from "@/server/seats";
 import { redeemPromoForCompany, validatePromoCode } from "@/server/promos";
@@ -38,6 +38,7 @@ export async function listTenants(viewer: Viewer) {
     activeUsers: company.users.length,
     monthlyCents: billedMonthlyCents(company),
     comped: company.comped,
+    promoEndsAt: promoIsActive(company) ? company.promoEndsAt : null,
     billingLabel: company.comped ? "Comped · $0/mo" : null,
     latestEvent: company.billingEvents[0]?.message ?? "",
   }));

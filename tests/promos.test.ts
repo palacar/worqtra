@@ -141,4 +141,56 @@ describe("comped companies and promo codes", () => {
     );
     await assert.rejects(() => redeemPromoForCompany(first.company.id, limited.code, "STARTER"));
   });
+
+  it("locks a plan, prices fixed and free discounts, and rejects a plan mismatch", async () => {
+    const growth = await createPromoCode(master, {
+      code: `growth${tag}`,
+      discountType: "FIXED",
+      amountOffCents: 2000,
+      appliesToPlan: "GROWTH",
+      durationType: "REPEATING",
+      durationMonths: 12,
+    });
+    const free = await createPromoCode(master, {
+      code: `comp${tag}`,
+      discountType: "FREE",
+      durationType: "FOREVER",
+    });
+    promoIds.push(growth.id, free.id);
+
+    assert.equal(growth.appliesToPlan, "GROWTH");
+    assert.equal((await validatePromoCode(growth.code, "GROWTH")).monthlyCents, 6999);
+    await assert.rejects(() => validatePromoCode(growth.code, "STARTER"), (error: unknown) => error instanceof AuthError);
+    assert.equal((await validatePromoCode(free.code, "BUSINESS")).monthlyCents, 0);
+
+    const signed = await createTenant(master, {
+      name: `Growth ${tag}`,
+      email: `growth@${tag}.test`,
+      plan: "GROWTH",
+      adminName: "Gia",
+      adminEmail: `gia@${tag}.test`,
+      adminPassword: "promo-test-1",
+      promoCode: growth.code,
+    });
+    companyIds.push(signed.id);
+    const company = await prisma.company.findUnique({ where: { id: signed.id } });
+    assert.equal(company?.promoDiscountType, "FIXED");
+    assert.equal(company?.promoAmountOffCents, 2000);
+    assert.ok(company?.promoEndsAt);
+    assert.equal(billedMonthlyCents(company!), 6999);
+
+    await assert.rejects(
+      () =>
+        createTenant(master, {
+          name: `Mismatch ${tag}`,
+          email: `mismatch@${tag}.test`,
+          plan: "STARTER",
+          adminName: "Mia",
+          adminEmail: `mia@${tag}.test`,
+          adminPassword: "promo-test-1",
+          promoCode: growth.code,
+        }),
+      (error: unknown) => error instanceof AuthError,
+    );
+  });
 });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
+import { formatWhen } from "@/lib/dates";
 import { money } from "@/lib/format";
 import { listTenants } from "@/server/master";
 import { requireMasterViewer } from "@/server/viewer";
@@ -59,7 +60,10 @@ export default async function MasterPage() {
                   <StatusBadge status={tenant.subscriptionStatus} />
                   <p className="text-xs text-stone-500">{tenant.billingMode}</p>
                 </td>
-                <td className="px-4 py-3 text-right">{tenant.comped ? "Comped · $0/mo" : money(tenant.monthlyCents)}</td>
+                <td className="px-4 py-3 text-right">
+                  {tenant.comped ? "Comped · $0/mo" : money(tenant.monthlyCents)}
+                  {tenant.promoEndsAt ? <p className="text-xs text-stone-500">Promo ends {formatWhen(tenant.promoEndsAt)}</p> : null}
+                </td>
               </tr>
             ))}
           </tbody>

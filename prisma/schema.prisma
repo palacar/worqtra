@@ -44,6 +44,12 @@ enum PromoDurationType {
   FOREVER
 }
 
+enum PromoDiscountType {
+  PERCENT
+  FIXED
+  FREE
+}
+
 enum SupportTicketStatus {
   OPEN
   RESOLVED
@@ -190,6 +196,8 @@ model Company {
   comped               Boolean            @default(false)
   promoCodeId          String?
   promoPercentOff      Int?
+  promoDiscountType    PromoDiscountType?
+  promoAmountOffCents  Int?
   promoDurationType    PromoDurationType?
   promoDurationMonths  Int?
   promoEndsAt          DateTime?
@@ -274,6 +282,9 @@ model PromoCode {
   id               String             @id @default(cuid())
   code             String             @unique
   percentOff       Int
+  discountType     PromoDiscountType  @default(PERCENT)
+  amountOffCents   Int?
+  appliesToPlan    Plan?
   durationType     PromoDurationType
   durationMonths   Int?
   maxRedemptions   Int?

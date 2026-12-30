@@ -15,6 +15,7 @@ export default async function SignupPage({
   if (viewer) redirect(viewer.role === "MASTER" ? "/master" : "/dashboard");
   const params = await searchParams;
   const plan = parseSignupPlan(typeof params.plan === "string" ? params.plan : "");
+  const promo = typeof params.promo === "string" ? params.promo : "";
   const checkout = typeof params.checkout === "string" ? params.checkout : "";
   const error = typeof params.error === "string" ? params.error : "";
   return (
@@ -36,6 +37,7 @@ export default async function SignupPage({
         {checkout === "error" ? <p className="mb-4 text-center text-sm text-red-700">{error || "Checkout could not be completed."}</p> : null}
         <SignupForm
           initialPlan={plan}
+          initialPromo={promo}
           stripeReady={{
             STARTER: stripeCheckoutReady("STARTER"),
             GROWTH: stripeCheckoutReady("GROWTH"),
