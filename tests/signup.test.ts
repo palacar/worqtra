@@ -213,5 +213,8 @@ describe("self-serve signup", () => {
     assert.match(html, /signup\?plan=GROWTH/);
     assert.match(html, /signup\?plan=BUSINESS/);
     assert.doesNotMatch(html, /onrender|Render/);
+    const redirect = readFileSync("marketing/signup.html", "utf8");
+    assert.match(redirect, /app\.worqtra\.com\/signup/);
+    assert.match(redirect, /window\.location\.search/);
   });
 });

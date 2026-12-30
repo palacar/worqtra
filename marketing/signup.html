@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Create a workspace</title>
+    <link rel="canonical" href="https://app.worqtra.com/signup" />
+    <script>
+      const target = new URL("https://app.worqtra.com/signup");
+      target.search = window.location.search;
+      window.location.replace(target.toString());
+    </script>
+  </head>
+  <body>
+    <p>
+      Continue to
+      <a id="signup-link" href="https://app.worqtra.com/signup">Worqtra signup</a>.
+    </p>
+    <script>
+      const link = document.getElementById("signup-link");
+      if (link) link.href = "https://app.worqtra.com/signup" + window.location.search;
+    </script>
+  </body>
+</html>

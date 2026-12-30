@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createPromoCodeAction, revokePromoCodeAction, revokePromoDiscountsAction, updatePromoCodeAction } from "@/server/actions";
+import { promoShareUrl } from "@/lib/promo-share";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -149,6 +150,77 @@ export function PromoCodeForm({ promo }: { promo?: PromoDraft }) {
       {error ? <p className="text-sm text-red-700">{error}</p> : null}
       <Button disabled={pending}>{pending ? "Saving…" : promo ? "Save promo code" : "Create promo code"}</Button>
     </form>
+  );
+}
+
+async function copyText(value: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = value;
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand("copy");
+    area.remove();
+  }
+}
+
+export function PromoShareActions({ code, active }: { code: string; active: boolean }) {
+  const [toast, setToast] = useState<string | null>(null);
+  const link = promoShareUrl(code);
+
+  function flash(message: string) {
+    setToast(message);
+    window.setTimeout(() => setToast(null), 2000);
+  }
+
+  return (
+    <div className="mt-3 space-y-2">
+      <p className="break-all text-xs text-stone-600">{link}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={!active}
+          onClick={() => {
+            void copyText(link).then(() => flash("Link copied"));
+          }}
+        >
+          Copy link
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={!active}
+          onClick={() => {
+            if (typeof navigator.share === "function") {
+              void navigator.share({ title: `Worqtra promo ${code}`, url: link }).catch(() => {
+                void copyText(link).then(() => flash("Link copied"));
+              });
+              return;
+            }
+            void copyText(link).then(() => flash("Link copied"));
+          }}
+        >
+          Share
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={!active}
+          onClick={() => {
+            void copyText(code).then(() => flash("Code copied"));
+          }}
+        >
+          Copy code
+        </Button>
+      </div>
+      {toast ? <p className="text-xs text-moss">{toast}</p> : null}
+    </div>
   );
 }
 
