@@ -159,6 +159,7 @@ describe("technician assignment and reminders", () => {
     });
     const result = await processDueNotices();
     assert.ok(result.sent >= 1);
+    assert.equal(typeof result.smtpConfigured, "boolean");
     const reminders = await prisma.notification.findMany({ where: { userId: tech.userId, event: "visitReminder" } });
     assert.ok(reminders.length >= 1);
     assert.doesNotMatch(reminders[0]!.body, /\$/);

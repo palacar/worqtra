@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { escapeHtml, deliverEmail } from "@/lib/mail";
+import { escapeHtml, deliverEmail, smtpConfigured } from "@/lib/mail";
 import { companyLogoSrc } from "@/lib/storage";
 import { configuredAppUrl } from "@/server/url";
 import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
@@ -126,7 +126,7 @@ export async function sendClientAppointmentNotice(
   const text = `${visit.company.name}: your appointment is ${verb} for ${when.date}, ${when.window} at ${address}. ${tech} will meet you. Details: ${link}`;
   const logo = companyLogoSrc(visit.company);
   if (channels.email && client.email) {
-    await deliverEmail({
+    return deliverEmail({
       to: client.email,
       subject: `${visit.company.name} appointment ${verb}`,
       text,
@@ -135,6 +135,7 @@ export async function sendClientAppointmentNotice(
       replyTo: visit.company.email || undefined,
     });
   }
+  return { status: "SKIPPED" as const, error: null };
 }
 
 export async function sendAppointmentConfirmation(viewer: Viewer, visitId: string, channels: { email?: boolean }) {
@@ -161,6 +162,7 @@ export async function processDueNotices(now = new Date()) {
     orderBy: { sendAt: "asc" },
   });
   let sent = 0;
+  const emails: { status: string; error: string | null }[] = [];
   for (const notice of due) {
     const claimed = await prisma.scheduledNotice.updateMany({
       where: { id: notice.id, status: "PENDING" },
@@ -185,9 +187,13 @@ export async function processDueNotices(now = new Date()) {
       });
     }
     if (notice.kind === "CLIENT_REMINDER") {
-      await sendClientAppointmentNotice(visit.id, "reminder", { email: true }).catch(() => null);
+      const delivery = await sendClientAppointmentNotice(visit.id, "reminder", { email: true }).catch(() => ({
+        status: "FAILED" as const,
+        error: "The reminder email could not be sent.",
+      }));
+      emails.push({ status: delivery.status, error: delivery.error });
     }
     sent += 1;
   }
-  return { processed: due.length, sent };
+  return { processed: due.length, sent, smtpConfigured: smtpConfigured(), emails };
 }

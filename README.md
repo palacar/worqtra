@@ -154,7 +154,7 @@ On each deploy, `preDeployCommand` runs `prisma migrate deploy`. The start scrip
 
 Stripe and SMTP variables are optional and start unset. Leave them blank to keep billing and email in stub mode.
 
-Office staff get in-app, email, and phone alerts when a client opens, approves, declines, or requests changes on a quote. Technicians get assignment and reminder alerts without prices. Client appointment notices are email only. `worqtra-reminders` runs every 15 minutes and sends due technician and client reminders. Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` to enable phone notifications.
+Office staff get in-app, email, and phone alerts when a client opens, approves, declines, or requests changes on a quote. Technicians get assignment and reminder alerts without prices. Client appointment notices are email only. `worqtra-reminders` runs every 15 minutes and calls `POST /api/cron/reminders` with `CRON_SECRET`, so reminder email and phone alerts use the web service SMTP and VAPID settings. Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` on the web service to enable phone notifications.
 
 After the service is live, point Stripe webhooks at `https://<your host>/api/stripe/webhook` and Connect webhooks at `https://<your host>/api/webhooks/stripe-connect`. The health check is `GET /api/health`.
 
