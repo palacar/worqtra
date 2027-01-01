@@ -11,6 +11,8 @@ import { clientCommunications, getClient } from "@/server/clients";
 import { appBaseUrl } from "@/server/url";
 import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
+import { canDeleteClients } from "@/lib/guards";
+import { langOf } from "@/lib/i18n";
 
 export const metadata = { title: "Client" };
 
@@ -62,6 +64,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           companyId={client.companyId}
           blocked={blocked}
           portalHref={portalLink}
+          canDelete={canDeleteClients(viewer)}
+          spanish={langOf(viewer) === "es"}
         />
         <RecordList title="Estimates" rows={client.estimates.map((estimate) => ({ href: `/estimates/${estimate.id}`, label: `${estimate.number} · ${estimate.title}`, status: estimate.status, amount: money(estimate.totalCents) }))} />
         <RecordList title="Jobs" rows={client.jobs.map((job) => ({ href: `/jobs/${job.id}`, label: `${job.number} · ${job.title}`, status: job.status }))} />

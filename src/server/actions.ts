@@ -10,6 +10,7 @@ import { clearSessionCookie, setSessionCookie } from "@/lib/session";
 import type { PipelineColumnId } from "@/lib/pipeline";
 import { asActionError, type ActionResult } from "@/server/errors";
 import { addProperty, archiveClient, deleteClientContact, saveClient, saveClientContact } from "@/server/clients";
+import { deleteClient } from "@/server/client-delete";
 import { saveRequest } from "@/server/requests";
 import { createExpense, reviewExpense } from "@/server/expenses";
 import {
@@ -187,6 +188,16 @@ export async function deleteClientContactAction(clientId: string, contactId: str
     return { id: contactId };
   });
   if (result.ok) refresh("/clients", `/clients/${clientId}`);
+  return result;
+}
+
+export async function deleteClientAction(id: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const deleted = await deleteClient(viewer, id);
+    return { id: deleted.id, name: deleted.name };
+  });
+  if (result.ok) refresh("/clients");
   return result;
 }
 
@@ -708,7 +719,7 @@ export async function createMemberAction(input: {
 
 export async function updateMemberAction(
   userId: string,
-  input: { active?: boolean; role?: Role; hourlyCostCents?: number; canEditTimesheets?: boolean },
+  input: { active?: boolean; role?: Role; hourlyCostCents?: number; canEditTimesheets?: boolean; canDeleteClients?: boolean },
 ) {
   const viewer = await requireViewer();
   const result = await run(async () => {

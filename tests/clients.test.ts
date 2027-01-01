@@ -8,6 +8,12 @@ import { clientDisplayName, clientCommSettings } from "../src/lib/client-identit
 import { dueDateForTerms, resolvedPaymentTerms } from "../src/lib/payment-terms";
 import { clientLines, propertyLines } from "../src/lib/present";
 import { addProperty, clientRecipientOptions, deleteClientContact, getClient, saveClient, saveClientContact, snapshotRecipient } from "../src/server/clients";
+import { deleteClient } from "../src/server/client-delete";
+import { saveRequest } from "../src/server/requests";
+import { canDeleteClients } from "../src/lib/guards";
+import fs from "node:fs";
+import path from "node:path";
+import { uploadsRoot } from "../src/lib/storage";
 
 const tag = `clients-${Date.now()}`;
 const companyIds: string[] = [];
@@ -38,6 +44,7 @@ before(async () => {
 });
 
 after(async () => {
+  await prisma.clientDeletionLog.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.message.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.clientContact.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.property.deleteMany({ where: { companyId: { in: companyIds } } });
@@ -257,6 +264,65 @@ describe("client identity and documents", () => {
     assert.equal(contact.firstName, "Drew");
     await assert.rejects(() => saveClientContact(tech, { clientId: saved.id, firstName: "Nope", emails: [], phones: [] }), /role cannot|access|Forbidden|permission/i);
     await assert.rejects(() => deleteClientContact(tech, saved.id, contact.id), /role cannot|access|Forbidden|permission/i);
+  });
+
+  it("lets admins delete a client and cascade related records, and blocks technicians and default managers", async () => {
+    const passwordHash = await hash("clients-pass", 4);
+    const managerUser = await prisma.user.create({
+      data: { companyId: admin.companyId!, name: "Morgan", email: `morgan-del@${tag}.test`, passwordHash, role: "MANAGER" },
+    });
+    const techUser = await prisma.user.create({
+      data: { companyId: admin.companyId!, name: "Tess", email: `tess-del@${tag}.test`, passwordHash, role: "TECHNICIAN" },
+    });
+    const manager = { ...admin, userId: managerUser.id, role: "MANAGER" as const, name: "Morgan", email: managerUser.email, canDeleteClients: false };
+    const tech = { ...admin, userId: techUser.id, role: "TECHNICIAN" as const, name: "Tess", email: techUser.email };
+    assert.equal(canDeleteClients(admin), true);
+    assert.equal(canDeleteClients(manager), false);
+    assert.equal(canDeleteClients({ ...manager, canDeleteClients: true }), true);
+    assert.equal(canDeleteClients(tech), false);
+
+    const saved = await saveClient(admin, {
+      firstName: "Pat",
+      lastName: "Nguyen",
+      email: "pat@delete.test",
+      property: { label: "Home", line1: "10 Oak St", city: "Austin", state: "TX", postalCode: "78701" },
+    });
+    assert.ok(saved);
+    const property = await prisma.property.findFirstOrThrow({ where: { clientId: saved.id } });
+    const request = await saveRequest(admin, { clientId: saved.id, propertyId: property.id, title: "Leaky faucet" });
+    assert.ok(request);
+    const key = `${admin.companyId}/client-delete-${Date.now()}.txt`;
+    const full = path.join(uploadsRoot(), key);
+    await fs.promises.mkdir(path.dirname(full), { recursive: true });
+    await fs.promises.writeFile(full, "client file");
+    await prisma.clientFile.create({
+      data: {
+        companyId: admin.companyId!,
+        clientId: saved.id,
+        uploadedById: admin.userId,
+        originalName: "note.txt",
+        storageKey: key,
+        mimeType: "text/plain",
+      },
+    });
+
+    await assert.rejects(() => deleteClient(tech, saved.id), /Forbidden/);
+    await assert.rejects(() => deleteClient(manager, saved.id), /Forbidden/);
+    const deleted = await deleteClient(admin, saved.id);
+    assert.equal(deleted.name, "Pat Nguyen");
+    assert.equal(await prisma.client.findUnique({ where: { id: saved.id } }), null);
+    assert.equal(await prisma.property.count({ where: { clientId: saved.id } }), 0);
+    assert.equal(await prisma.request.count({ where: { clientId: saved.id } }), 0);
+    assert.equal(await prisma.clientContact.count({ where: { clientId: saved.id } }), 0);
+    assert.equal(fs.existsSync(full), false);
+    const log = await prisma.clientDeletionLog.findFirst({ where: { clientId: saved.id } });
+    assert.equal(log?.clientName, "Pat Nguyen");
+    assert.equal(log?.actorUserId, admin.userId);
+
+    const allowed = await saveClient(admin, { firstName: "Quinn", lastName: "Able", email: "quinn@delete.test" });
+    assert.ok(allowed);
+    await deleteClient({ ...manager, canDeleteClients: true }, allowed.id);
+    assert.equal(await prisma.client.findUnique({ where: { id: allowed.id } }), null);
   });
 
   it("computes invoice due dates from payment terms", () => {

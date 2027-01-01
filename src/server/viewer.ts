@@ -41,6 +41,7 @@ export async function getViewer(): Promise<Viewer | null> {
         isMasterOwner: user.isMasterOwner,
         masterPermissions,
         canEditTimesheets: true,
+        canDeleteClients: true,
       };
     }
   }
@@ -54,6 +55,7 @@ export async function getViewer(): Promise<Viewer | null> {
     isMasterOwner: user.isMasterOwner,
     masterPermissions,
     canEditTimesheets: user.role === "ADMIN" || user.canEditTimesheets,
+    canDeleteClients: user.role === "ADMIN" || user.canDeleteClients,
   };
 }
 

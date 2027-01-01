@@ -359,6 +359,7 @@ model User {
   reminderOffsets Int[]    @default([])
   notificationPrefs Json?
   canEditTimesheets Boolean  @default(false)
+  canDeleteClients  Boolean  @default(false)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -400,6 +401,18 @@ model PasswordResetToken {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model ClientDeletionLog {
+  id          String   @id @default(cuid())
+  companyId   String
+  clientId    String
+  clientName  String
+  actorUserId String
+  actorName   String
+  createdAt   DateTime @default(now())
+
+  @@index([companyId, createdAt])
 }
 
 model Client {

@@ -12,7 +12,15 @@ export type Viewer = {
   isMasterOwner?: boolean;
   masterPermissions?: MasterPermissions;
   canEditTimesheets?: boolean;
+  canDeleteClients?: boolean;
 };
+
+export function canDeleteClients(viewer: Viewer) {
+  const role = accessRole(viewer);
+  if (role === "ADMIN") return true;
+  if (role === "MANAGER") return Boolean(viewer.canDeleteClients);
+  return false;
+}
 
 export function canEditTimesheets(viewer: Viewer) {
   const role = accessRole(viewer);

@@ -45,6 +45,7 @@ export default async function SettingsTeamPage() {
                           active={member.active}
                           role={member.role === "ADMIN" || member.role === "MANAGER" ? member.role : "TECHNICIAN"}
                           canEditTimesheets={member.canEditTimesheets}
+                          canDeleteClients={member.canDeleteClients}
                         />
                       )}
                     </td>

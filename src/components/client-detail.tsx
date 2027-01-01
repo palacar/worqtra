@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/status-badge";
 import { ClientContacts } from "@/components/client-contacts";
+import { DeleteClientDialog } from "@/components/delete-client-dialog";
 
 type Contact = {
   id: string;
@@ -57,6 +58,8 @@ export function ClientDetail({
   companyId,
   blocked,
   portalHref,
+  canDelete = false,
+  spanish = false,
 }: {
   client: {
     id: string;
@@ -83,6 +86,8 @@ export function ClientDetail({
   companyId: string;
   blocked: boolean;
   portalHref: string;
+  canDelete?: boolean;
+  spanish?: boolean;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<"info" | "communication" | "files">("info");
@@ -92,6 +97,7 @@ export function ClientDetail({
   const [fileError, setFileError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const properties = client.properties.filter((property) => {
     const haystack = [property.label, property.line1, property.unit, property.city, property.state, property.postalCode].join(" ").toLowerCase();
@@ -200,8 +206,21 @@ export function ClientDetail({
                 >
                   {client.archived ? "Restore client" : "Archive client"}
                 </button>
+                {canDelete ? (
+                  <button
+                    type="button"
+                    className="block w-full rounded-lg px-2 py-1 text-left text-red-700 hover:bg-sand"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      setDeleteOpen(true);
+                    }}
+                  >
+                    Delete client
+                  </button>
+                ) : null}
               </div>
             ) : null}
+            {canDelete ? <DeleteClientDialog clientId={client.id} open={deleteOpen} onOpenChange={setDeleteOpen} spanish={spanish} /> : null}
           </div>
         </div>
       </div>

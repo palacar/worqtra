@@ -550,11 +550,13 @@ export function MemberToggle({
   active,
   role,
   canEditTimesheets = false,
+  canDeleteClients = false,
 }: {
   userId: string;
   active: boolean;
   role: "ADMIN" | "MANAGER" | "TECHNICIAN";
   canEditTimesheets?: boolean;
+  canDeleteClients?: boolean;
 }) {
   const { error, pending, submit } = useSubmit();
   return (
@@ -584,6 +586,16 @@ export function MemberToggle({
             onChange={(event) => void submit(() => updateMemberAction(userId, { canEditTimesheets: event.target.checked }))}
           />
           Edit & delete timesheets
+        </label>
+      ) : null}
+      {role === "MANAGER" ? (
+        <label className="flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={canDeleteClients}
+            onChange={(event) => void submit(() => updateMemberAction(userId, { canDeleteClients: event.target.checked }))}
+          />
+          Delete clients
         </label>
       ) : null}
       <ErrorLine error={error} />
