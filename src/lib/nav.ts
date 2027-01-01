@@ -4,6 +4,7 @@ export type NavIcon =
   | "schedule"
   | "clients"
   | "requests"
+  | "forms"
   | "estimates"
   | "jobs"
   | "invoices"
@@ -54,6 +55,7 @@ export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN", lang
     { href: "/invoices", label: "Invoices", icon: "invoices" },
     { href: "/clients", label: "Clients", icon: "clients" },
     { href: "/requests", label: "Requests", icon: "requests" },
+    { href: "/forms", label: "Forms", icon: "forms" },
     { href: "/jobs", label: "Jobs", icon: "jobs" },
     { href: "/opportunities", label: "Opportunities", icon: "opportunities" },
     { href: "/timesheets", label: "Timesheets", icon: "time" },

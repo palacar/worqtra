@@ -278,6 +278,7 @@ model Company {
   requests      Request[]
   estimates     Estimate[]
   quoteTemplates QuoteTemplate[]
+  customForms   CustomForm[]
   documentFieldDefs DocumentFieldDef[]
   jobs          Job[]
   visits        Visit[]
@@ -684,6 +685,57 @@ model EstimateLine {
   estimate Estimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
 
   @@index([estimateId])
+}
+
+model CustomForm {
+  id             String   @id @default(cuid())
+  companyId      String
+  name           String
+  successMessage String   @default("Thanks. We received your request and will follow up shortly.")
+  notifyEmails   String   @default("")
+  requestTag     String   @default("")
+  isDefault      Boolean  @default(false)
+  publicToken    String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  fields      FormField[]
+  submissions FormSubmission[]
+
+  @@index([companyId])
+}
+
+model FormField {
+  id         String  @id @default(cuid())
+  formId     String
+  section    String  @default("")
+  kind       String
+  contactKey String  @default("")
+  label      String
+  helpText   String  @default("")
+  required   Boolean @default(false)
+  options    String  @default("[]")
+  sortOrder  Int
+
+  form CustomForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  @@index([formId, sortOrder])
+}
+
+model FormSubmission {
+  id        String   @id @default(cuid())
+  formId    String
+  companyId String
+  clientId  String?
+  requestId String?
+  answers   String   @default("{}")
+  createdAt DateTime @default(now())
+
+  form CustomForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  @@index([formId, createdAt])
+  @@index([companyId])
 }
 
 model QuoteTemplate {

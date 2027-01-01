@@ -38,5 +38,6 @@ describe("role permissions", () => {
     assert.equal(technicianForbiddenPath("/api/opportunities/abc/accept"), true);
     assert.equal(technicianForbiddenPath("/api/vendor/compliance"), true);
     assert.equal(technicianForbiddenPath("/requests/abc"), false);
+    assert.equal(technicianForbiddenPath("/forms"), true);
   });
 });
