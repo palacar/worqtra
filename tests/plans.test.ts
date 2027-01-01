@@ -70,7 +70,7 @@ describe("staff seat limits", () => {
         name: `Tech ${index}`,
         email: `tech${index}@${tag}.test`,
         role: "TECHNICIAN",
-        password: "plan-seat-1",
+        password: "Plan-seat-1",
         hourlyCostCents: 0,
       });
     }
@@ -81,7 +81,7 @@ describe("staff seat limits", () => {
           name: "Sixth",
           email: `sixth@${tag}.test`,
           role: "MANAGER",
-          password: "plan-seat-1",
+          password: "Plan-seat-1",
           hourlyCostCents: 0,
         }),
       (error: unknown) => error instanceof AuthError,
@@ -94,7 +94,7 @@ describe("staff seat limits", () => {
       name: "Replacement",
       email: `replacement@${tag}.test`,
       role: "TECHNICIAN",
-      password: "plan-seat-1",
+      password: "Plan-seat-1",
       hourlyCostCents: 0,
     });
     assert.equal(await countStaffSeats(companyId), 5);
@@ -110,7 +110,7 @@ describe("staff seat limits", () => {
         name: `Growth ${index}`,
         email: `growth${index}@${tag}.test`,
         role: "TECHNICIAN",
-        password: "plan-seat-1",
+        password: "Plan-seat-1",
         hourlyCostCents: 0,
       });
     }

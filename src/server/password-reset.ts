@@ -93,8 +93,10 @@ export async function issuePasswordSetupToken(
 }
 
 export async function resetPasswordWithToken(token: string, password: string) {
-  if (password.length < 8) {
-    return { ok: false as const, error: "Use at least 8 characters." };
+  const { passwordProblem } = await import("@/lib/password-rules");
+  const problem = passwordProblem(password);
+  if (problem) {
+    return { ok: false as const, error: problem };
   }
   const tokenHash = hashResetToken(token.trim());
   const record = await prisma.passwordResetToken.findUnique({

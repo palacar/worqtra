@@ -60,12 +60,12 @@ describe("password reset", () => {
       new Request("http://127.0.0.1:43123/api/auth/reset-password", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token: requested.token, password: "new-password" }),
+        body: JSON.stringify({ token: requested.token, password: "New-password-1" }),
       }),
     );
     assert.equal(reset.status, 200);
     const updated = await prisma.user.findUnique({ where: { id: userId } });
-    assert.equal(await verifyPassword("new-password", updated!.passwordHash), true);
+    assert.equal(await verifyPassword("New-password-1", updated!.passwordHash), true);
     assert.equal(updated!.sessionEpoch, before!.sessionEpoch + 1);
     const session = await readSession(oldCookie);
     assert.notEqual(session?.sessionEpoch, updated!.sessionEpoch);
@@ -85,7 +85,7 @@ describe("password reset", () => {
       new Request("http://127.0.0.1:43123/api/auth/reset-password", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token: expiredToken, password: "new-password" }),
+        body: JSON.stringify({ token: expiredToken, password: "New-password-1" }),
       }),
     );
     assert.equal(expired.status, 400);

@@ -59,6 +59,8 @@ const ICONS: Record<NavIcon, typeof LayoutDashboard> = {
   opportunities: Inbox,
   revenue: DollarSign,
   metrics: BarChart3,
+  backups: BookOpen,
+  health: Clock3,
   payouts: Wallet,
 };
 

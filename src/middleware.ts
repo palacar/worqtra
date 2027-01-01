@@ -2,7 +2,30 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readSession, SESSION_COOKIE } from "@/lib/jwt";
 import { technicianForbiddenPath } from "@/lib/permissions";
 
-const PUBLIC_PATH = [/^\/login$/, /^\/signup(?:\/complete)?$/, /^\/forgot-password$/, /^\/reset-password$/, /^\/p\//, /^\/portal(?:\/.*)?$/, /^\/api\/p\//, /^\/api\/portal\//, /^\/api\/documents\/images\//, /^\/api\/promo$/, /^\/api\/signup$/, /^\/api\/auth\//, /^\/api\/stripe\/webhook$/, /^\/api\/webhooks\/stripe-connect$/, /^\/api\/health$/, /^\/icon(?:\.svg)?$/, /^\/manifest\.webmanifest$/, /^\/portal\/manifest$/, /^\/p\/manifest$/, /^\/sw\.js$/, /^\/api\/cron\/reminders$/];
+const PUBLIC_PATH = [/^\/login$/, /^\/signup(?:\/complete)?$/, /^\/forgot-password$/, /^\/reset-password$/, /^\/terms$/, /^\/privacy$/, /^\/data-processing$/, /^\/p\//, /^\/portal(?:\/.*)?$/, /^\/api\/p\//, /^\/api\/portal\//, /^\/api\/documents\/images\//, /^\/api\/promo$/, /^\/api\/signup$/, /^\/api\/auth\//, /^\/api\/errors$/, /^\/api\/stripe\/webhook$/, /^\/api\/webhooks\/stripe-connect$/, /^\/api\/health$/, /^\/icon(?:\.svg)?$/, /^\/manifest\.webmanifest$/, /^\/portal\/manifest$/, /^\/p\/manifest$/, /^\/sw\.js$/, /^\/api\/cron\/reminders$/];
+
+function withSecurityHeaders(response: NextResponse, pathname: string) {
+  const embeddable = pathname.startsWith("/p/forms");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set("Permissions-Policy", "geolocation=(self), camera=(self), microphone=()");
+  response.headers.set("X-Frame-Options", embeddable ? "SAMEORIGIN" : "DENY");
+  if (process.env.NODE_ENV === "production") response.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
+  response.headers.set(
+    "Content-Security-Policy",
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org",
+      "connect-src 'self'",
+      "font-src 'self' data:",
+      "worker-src 'self' blob:",
+      embeddable ? "frame-ancestors *" : "frame-ancestors 'none'",
+    ].join("; "),
+  );
+  return response;
+}
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -12,22 +35,22 @@ export async function middleware(request: NextRequest) {
 
   if (!session && !isPublic) {
     if (pathname.startsWith("/api/")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return withSecurityHeaders(NextResponse.json({ error: "Unauthorized" }, { status: 401 }), pathname);
     }
     const login = new URL("/login", request.url);
     login.searchParams.set("next", pathname);
     const response = NextResponse.redirect(login);
     if (token) response.cookies.delete(SESSION_COOKIE);
-    return response;
+    return withSecurityHeaders(response, pathname);
   }
 
   const role = session?.role;
   if (role === "TECHNICIAN" && technicianForbiddenPath(pathname)) {
-    if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    return new NextResponse("Forbidden", { status: 403 });
+    if (pathname.startsWith("/api/")) return withSecurityHeaders(NextResponse.json({ error: "Forbidden" }, { status: 403 }), pathname);
+    return withSecurityHeaders(new NextResponse("Forbidden", { status: 403 }), pathname);
   }
   if (role === "MANAGER" && (pathname.startsWith("/team") || pathname.startsWith("/settings/team"))) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    return withSecurityHeaders(NextResponse.redirect(new URL("/dashboard", request.url)), pathname);
   }
   const supportCompanyId = request.cookies.get("supportCompanyId")?.value;
   if (
@@ -38,15 +61,22 @@ export async function middleware(request: NextRequest) {
     !pathname.startsWith("/api") &&
     !isPublic
   ) {
-    return NextResponse.redirect(new URL("/master", request.url));
+    return withSecurityHeaders(NextResponse.redirect(new URL("/master", request.url)), pathname);
   }
   if (role && role !== "MASTER" && pathname.startsWith("/master")) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    return withSecurityHeaders(NextResponse.redirect(new URL("/dashboard", request.url)), pathname);
+  }
+
+  const method = request.method.toUpperCase();
+  const site = request.headers.get("sec-fetch-site");
+  const csrfExempt = pathname.startsWith("/api/stripe/") || pathname.startsWith("/api/webhooks/") || pathname.startsWith("/api/cron/");
+  if (!csrfExempt && method !== "GET" && method !== "HEAD" && method !== "OPTIONS" && site && site !== "same-origin" && site !== "none") {
+    return withSecurityHeaders(NextResponse.json({ error: "Forbidden" }, { status: 403 }), pathname);
   }
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-pathname", pathname);
-  return NextResponse.next({ request: { headers: requestHeaders } });
+  return withSecurityHeaders(NextResponse.next({ request: { headers: requestHeaders } }), pathname);
 }
 
 export const config = {

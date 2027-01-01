@@ -30,8 +30,8 @@ export function ResetPasswordForm({ token }: { token: string }) {
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (password.length < 8) {
-          setError("Use at least 8 characters.");
+        if (password.length < 10 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+          setError("Use at least 10 characters, with upper and lower case letters and a number.");
           return;
         }
         if (password !== confirm) {

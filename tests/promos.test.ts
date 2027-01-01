@@ -50,7 +50,7 @@ describe("comped companies and promo codes", () => {
       plan: "GROWTH",
       adminName: "Ada",
       adminEmail: `ada-comped@${tag}.test`,
-      adminPassword: "promo-test-1",
+      adminPassword: "Promo-test-1",
       comped: true,
     });
     companyIds.push(company.id);
@@ -83,7 +83,7 @@ describe("comped companies and promo codes", () => {
       plan: "STARTER",
       adminName: "Sam",
       adminEmail: `sam@${tag}.test`,
-      adminPassword: "promo-test-1",
+      adminPassword: "Promo-test-1",
       promoCode: forever.code.toLowerCase(),
     });
     companyIds.push(signed.company.id);
@@ -119,7 +119,7 @@ describe("comped companies and promo codes", () => {
       plan: "STARTER",
       adminName: "One",
       adminEmail: `one@${tag}.test`,
-      adminPassword: "promo-test-1",
+      adminPassword: "Promo-test-1",
       promoCode: limited.code,
     });
     companyIds.push(first.company.id);
@@ -134,7 +134,7 @@ describe("comped companies and promo codes", () => {
           plan: "STARTER",
           adminName: "Gone",
           adminEmail: `gone-admin@${tag}.test`,
-          adminPassword: "promo-test-1",
+          adminPassword: "Promo-test-1",
           promoCode: revoked.code,
         }),
       (error: unknown) => error instanceof AuthError,
@@ -169,7 +169,7 @@ describe("comped companies and promo codes", () => {
       plan: "GROWTH",
       adminName: "Gia",
       adminEmail: `gia@${tag}.test`,
-      adminPassword: "promo-test-1",
+      adminPassword: "Promo-test-1",
       promoCode: growth.code,
     });
     companyIds.push(signed.id);
@@ -187,7 +187,7 @@ describe("comped companies and promo codes", () => {
           plan: "STARTER",
           adminName: "Mia",
           adminEmail: `mia@${tag}.test`,
-          adminPassword: "promo-test-1",
+          adminPassword: "Promo-test-1",
           promoCode: growth.code,
         }),
       (error: unknown) => error instanceof AuthError,

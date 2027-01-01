@@ -155,7 +155,7 @@ export function SignupForm({
         </div>
         <div>
           <Label htmlFor="adminPassword">Password</Label>
-          <Input id="adminPassword" name="adminPassword" type="password" minLength={8} required />
+          <Input id="adminPassword" name="adminPassword" type="password" minLength={10} required />
         </div>
         <div>
           <Label htmlFor="promoCode">Coupon / promo code</Label>

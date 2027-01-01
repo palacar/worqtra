@@ -120,7 +120,7 @@ describe("self-serve signup", () => {
         plan: "STARTER",
         adminName: "Zed",
         adminEmail: `zed@${tag}.test`,
-        adminPassword: "signup-test-1",
+        adminPassword: "Signup-test-1",
         promoCode: promo.code,
       },
       "http://127.0.0.1:43123",
@@ -142,7 +142,7 @@ describe("self-serve signup", () => {
         plan: "GROWTH",
         adminName: "Api",
         adminEmail: `api@${tag}.test`,
-        adminPassword: "signup-test-1",
+        adminPassword: "Signup-test-1",
         promoCode: promo.code,
       }),
     });
@@ -170,7 +170,7 @@ describe("self-serve signup", () => {
         plan: "STARTER",
         adminName: "Pat",
         adminEmail: `pat@${tag}.test`,
-        adminPassword: "signup-test-1",
+        adminPassword: "Signup-test-1",
       }),
     });
     assert.notEqual(unpaid.status, 500);
@@ -189,7 +189,7 @@ describe("self-serve signup", () => {
         plan: "STARTER",
         adminName: "Sky",
         adminEmail: `sky@${tag}.test`,
-        adminPassword: "signup-test-1",
+        adminPassword: "Signup-test-1",
       }),
     });
     assert.notEqual(configured.status, 500);

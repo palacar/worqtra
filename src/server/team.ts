@@ -10,7 +10,7 @@ const memberSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(120),
   email: z.string().trim().email("Enter a valid email.").transform((value) => value.toLowerCase()),
   role: z.enum(["ADMIN", "MANAGER", "TECHNICIAN"]),
-  password: z.string().min(8, "Use at least 8 characters."),
+  password: z.string().min(10, "Use at least 10 characters.").regex(/[a-z]/, "Add a lowercase letter.").regex(/[A-Z]/, "Add an uppercase letter.").regex(/[0-9]/, "Add a number."),
   phone: z.string().max(40).optional().default(""),
   hourlyCostCents: z.number().int().min(0).max(100_000),
 });
@@ -90,7 +90,9 @@ export async function updateOwnAccount(viewer: Viewer, input: unknown) {
   if (!user) throw new AuthError("Account not found.");
   const patch: { name: string; phone: string; passwordHash?: string } = { name: data.name, phone: data.phone || "" };
   if (data.newPassword) {
-    if (data.newPassword.length < 8) throw new AuthError("Use at least 8 characters.");
+    const { passwordProblem } = await import("@/lib/password-rules");
+    const problem = passwordProblem(data.newPassword);
+    if (problem) throw new AuthError(problem);
     const matches = await verifyPassword(data.currentPassword || "", user.passwordHash);
     if (!matches) throw new AuthError("Current password is incorrect.");
     patch.passwordHash = await hashPassword(data.newPassword);

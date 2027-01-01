@@ -92,13 +92,34 @@ export async function signupAction(input: unknown): Promise<ActionResult<{ check
   redirect("/dashboard");
 }
 
-export async function loginAction(input: { email: string; password: string; next?: string }): Promise<ActionResult> {
+export async function loginAction(input: { email: string; password: string; next?: string; totp?: string }): Promise<ActionResult> {
   const email = input.email.trim().toLowerCase();
+  const { hitRateLimit, clearRateLimit } = await import("@/server/rate-limit");
+  const { recordSecurityEvent } = await import("@/server/security-log");
+  try {
+    await hitRateLimit(`login:${email}`, 8, 15 * 60 * 1000, 15 * 60 * 1000);
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Too many attempts. Try again later." };
+  }
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) return { ok: false, error: "Email or password is incorrect." };
+  if (!user) {
+    await recordSecurityEvent({ kind: "login_failed", email, detail: "unknown email" });
+    return { ok: false, error: "Email or password is incorrect." };
+  }
   if (!user.active) return { ok: false, error: "This account is disabled. Ask your admin." };
   const matches = await verifyPassword(input.password, user.passwordHash);
-  if (!matches) return { ok: false, error: "Email or password is incorrect." };
+  if (!matches) {
+    await recordSecurityEvent({ kind: "login_failed", email, userId: user.id, companyId: user.companyId });
+    return { ok: false, error: "Email or password is incorrect." };
+  }
+  if (user.totpEnabled) {
+    const { verifyTotp } = await import("@/lib/totp");
+    if (!input.totp || !user.totpSecret || !verifyTotp(user.totpSecret, input.totp)) {
+      return { ok: false, error: "Enter the 6-digit code from your authenticator app." };
+    }
+  }
+  await clearRateLimit(`login:${email}`);
+  await recordSecurityEvent({ kind: "login", email, userId: user.id, companyId: user.companyId });
   await setSessionCookie(user.id, user.role, user.sessionEpoch);
   const { safeNextPath } = await import("@/server/url");
   const next = safeNextPath(input.next);
@@ -112,6 +133,35 @@ export async function loginAction(input: { email: string; password: string; next
 export async function logoutAction() {
   await clearSessionCookie();
   redirect("/login");
+}
+
+export async function signOutAllDevicesAction() {
+  const viewer = await requireViewer();
+  await prisma.user.update({ where: { id: viewer.userId }, data: { sessionEpoch: { increment: 1 } } });
+  const { recordSecurityEvent } = await import("@/server/security-log");
+  await recordSecurityEvent({ kind: "sign_out_all", email: viewer.email, userId: viewer.userId, companyId: viewer.companyId });
+  await clearSessionCookie();
+  redirect("/login");
+}
+
+export async function beginTotpAction(): Promise<ActionResult<{ secret: string; uri: string }>> {
+  const viewer = await requireViewer();
+  if (viewer.role !== "MASTER" && viewer.role !== "ADMIN") return { ok: false, error: "Two-factor authentication is for master admins and company admins." };
+  const { newTotpSecret, totpUri } = await import("@/lib/totp");
+  const secret = newTotpSecret();
+  await prisma.user.update({ where: { id: viewer.userId }, data: { totpSecret: secret, totpEnabled: false } });
+  return { ok: true, secret, uri: totpUri(viewer.email, secret) };
+}
+
+export async function confirmTotpAction(code: string): Promise<ActionResult> {
+  const viewer = await requireViewer();
+  const user = await prisma.user.findUnique({ where: { id: viewer.userId } });
+  const { verifyTotp } = await import("@/lib/totp");
+  if (!user?.totpSecret || !verifyTotp(user.totpSecret, code)) return { ok: false, error: "That code did not match." };
+  await prisma.user.update({ where: { id: user.id }, data: { totpEnabled: true } });
+  const { recordSecurityEvent } = await import("@/server/security-log");
+  await recordSecurityEvent({ kind: "totp_enabled", email: viewer.email, userId: viewer.userId, companyId: viewer.companyId });
+  return { ok: true };
 }
 
 export async function openWorkspaceAction(companyId: string) {

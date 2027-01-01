@@ -8,6 +8,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const body = (await request.json().catch(() => null)) as { email?: string } | null;
+  const { hitRateLimit } = await import("@/server/rate-limit");
+  try {
+    await hitRateLimit(`reset:${String(body?.email ?? "").toLowerCase()}`, 5, 15 * 60 * 1000, 15 * 60 * 1000);
+  } catch {
+    return NextResponse.json({ ok: true, notice: FORGOT_PASSWORD_NOTICE });
+  }
   await requestPasswordReset(String(body?.email ?? ""), await appBaseUrl());
   return NextResponse.json({ ok: true, notice: FORGOT_PASSWORD_NOTICE });
 }

@@ -18,7 +18,7 @@ const signupSchema = z.object({
   plan: z.enum(["STARTER", "GROWTH", "BUSINESS"]),
   adminName: z.string().trim().min(1, "Your full name is required.").max(120),
   adminEmail: z.string().trim().email("Enter a work email."),
-  adminPassword: z.string().min(8, "Use at least 8 characters."),
+  adminPassword: z.string().min(10, "Use at least 10 characters.").regex(/[a-z]/, "Add a lowercase letter.").regex(/[A-Z]/, "Add an uppercase letter.").regex(/[0-9]/, "Add a number."),
   phone: z.string().max(40).optional().default(""),
   city: z.string().max(80).optional().default(""),
   state: z.string().max(40).optional().default(""),

@@ -23,6 +23,8 @@ export default async function MasterLayout({ children }: { children: React.React
       if (item.href === "/master/payouts") return permissions.revenue;
       if (item.href === "/master/team") return permissions.manageTeam;
       if (item.href === "/master/support") return permissions.companies;
+      if (item.href === "/master/backups") return Boolean(viewer.isMasterOwner);
+      if (item.href === "/master/system-health") return permissions.companies;
       return true;
     })
     .map((item) => (item.href === "/master/support" ? { ...item, badge: openTickets || undefined } : item));

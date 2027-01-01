@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { prisma } from "@/lib/db";
 import { langOf, messages } from "@/lib/i18n";
 import { requireViewer } from "@/server/viewer";
+import { AccountSecurity } from "@/components/account-security";
 
 export async function generateMetadata() {
   const viewer = await requireViewer();
@@ -57,6 +58,7 @@ export default async function AccountPage() {
           }
         />
       </div>
+      <AccountSecurity totpEnabled={user.totpEnabled} canUseTotp={viewer.role === "ADMIN" || viewer.role === "MASTER"} />
     </div>
   );
 }

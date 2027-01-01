@@ -22,6 +22,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (refuseCrossSite(request)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+  const { hitRateLimit } = await import("@/server/rate-limit");
+  try {
+    await hitRateLimit(`signup:${request.headers.get("x-forwarded-for") || "local"}`, 8, 60 * 60 * 1000, 60 * 60 * 1000);
+  } catch (error) {
+    return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "Too many attempts." }, { status: 429 });
+  }
   const body = await request.json().catch(() => null);
   try {
     const result = await startSignup(body, await appBaseUrl());

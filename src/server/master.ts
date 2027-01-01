@@ -65,7 +65,7 @@ const createSchema = z.object({
   plan: z.enum(["STARTER", "GROWTH", "BUSINESS"]),
   adminName: z.string().trim().min(1).max(120),
   adminEmail: z.string().trim().email(),
-  adminPassword: z.string().min(8),
+  adminPassword: z.string().min(10).regex(/[a-z]/).regex(/[A-Z]/).regex(/[0-9]/),
   phone: z.string().max(40).optional().default(""),
   city: z.string().max(80).optional().default(""),
   state: z.string().max(40).optional().default(""),

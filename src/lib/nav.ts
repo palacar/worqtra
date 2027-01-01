@@ -22,6 +22,8 @@ export type NavIcon =
   | "opportunities"
   | "revenue"
   | "metrics"
+  | "backups"
+  | "health"
   | "payouts";
 
 export type NavItem = { href: string; label: string; icon: NavIcon; primary?: boolean; badge?: number };
@@ -38,6 +40,8 @@ export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN", lang
       { href: "/master/payouts", label: "Payouts", icon: "payouts", primary: true },
       { href: "/master/team", label: "Team", icon: "team" },
       { href: "/master/support", label: "Support", icon: "support", primary: true },
+      { href: "/master/backups", label: "Backups", icon: "backups" },
+      { href: "/master/system-health", label: "System health", icon: "health" },
     ];
   }
   if (role === "TECHNICIAN") {

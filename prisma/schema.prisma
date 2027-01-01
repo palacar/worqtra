@@ -385,6 +385,8 @@ model User {
   notificationPrefs Json?
   canEditTimesheets Boolean  @default(false)
   canDeleteClients  Boolean  @default(false)
+  totpSecret      String?
+  totpEnabled     Boolean  @default(false)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -1534,6 +1536,71 @@ model ScheduledNotice {
 
   @@index([status, sendAt])
   @@index([visitId, status])
+}
+
+model RateLimitBucket {
+  key         String    @id
+  count       Int       @default(0)
+  windowStart DateTime  @default(now())
+  lockedUntil DateTime?
+}
+
+model ErrorEvent {
+  id            String    @id @default(cuid())
+  fingerprint   String    @unique
+  message       String
+  stack         String    @default("")
+  route         String    @default("")
+  companyId     String?
+  userId        String?
+  count         Int       @default(1)
+  firstSeen     DateTime  @default(now())
+  lastSeen      DateTime  @default(now())
+  resolvedAt    DateTime?
+  lastEmailedAt DateTime?
+
+  @@index([resolvedAt, lastSeen])
+  @@map("error_events")
+}
+
+model UptimeCheck {
+  id        String   @id @default(cuid())
+  target    String
+  ok        Boolean
+  status    Int      @default(0)
+  detail    String   @default("")
+  checkedAt DateTime @default(now())
+
+  @@index([target, checkedAt])
+  @@map("uptime_checks")
+}
+
+model SecurityEvent {
+  id        String   @id @default(cuid())
+  kind      String
+  email     String   @default("")
+  userId    String?
+  companyId String?
+  ip        String   @default("")
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("security_events")
+}
+
+model BackupRun {
+  id         String    @id @default(cuid())
+  filename   String
+  bytes      Int       @default(0)
+  ok         Boolean   @default(false)
+  kind       String    @default("daily")
+  error      String    @default("")
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([startedAt])
+  @@map("backup_runs")
 }
 
 model PlatformSetting {

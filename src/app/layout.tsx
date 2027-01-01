@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
+import { ErrorReporter } from "@/components/error-reporter";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 const serif = Source_Serif_4({ subsets: ["latin"], variable: "--font-source-serif" });
@@ -29,7 +30,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${sans.variable} ${serif.variable} antialiased`}>{children}</body>
+      <body className={`${sans.variable} ${serif.variable} antialiased`}>
+        <ErrorReporter />
+        {children}
+      </body>
     </html>
   );
 }

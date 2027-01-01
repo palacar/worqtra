@@ -534,7 +534,7 @@ export function TeamForm() {
       </div>
       <div>
         <Label htmlFor="member-password">Temporary password</Label>
-        <Input id="member-password" name="password" required minLength={8} />
+        <Input id="member-password" name="password" required minLength={10} />
       </div>
       <div className="sm:col-span-2">
         <ErrorLine error={error} />
