@@ -18,7 +18,7 @@ export async function GET(request: Request) {
         userName: entry.user.name,
         clockIn: entry.clockIn,
         clockOut: entry.clockOut,
-        jobLabel: entry.job ? `${entry.job.number} ${entry.job.title}` : "",
+        jobLabel: entry.job ? `${entry.job.number} ${entry.job.title}` : "General shift",
         status: entry.status,
         notes: entry.notes,
       })),

@@ -81,7 +81,7 @@ export default async function TimesheetsPage({
   const weekHours = weekEntries.reduce((sum, entry) => sum + (entry.clockOut ? hoursBetween(entry.clockIn, entry.clockOut) : 0), 0);
   const located = await Promise.all(
     entries.map(async (entry) => {
-      const address = addressOf(entry.job?.property);
+      const address = entry.job ? addressOf(entry.job.property) : "";
       const point = showLocation && address ? await geocodeAddress(address) : null;
       const inDistance =
         point && entry.clockInLat != null && entry.clockInLng != null
@@ -204,7 +204,7 @@ export default async function TimesheetsPage({
                   <p className="text-stone-600">
                     {technician ? copy.duration : "Duration"}: {entry.clockOut ? `${formatHours(hrs)} ${technician ? copy.hrs : "hrs"}` : technician ? copy.open : "Open"}
                   </p>
-                  {entry.job ? <Link href={`/jobs/${entry.job.id}`}>{entry.job.number} · {entry.job.title}</Link> : null}
+                  {entry.job ? <Link href={`/jobs/${entry.job.id}`}>{entry.job.number} · {entry.job.title}</Link> : <p>{technician ? copy.noJob : "General shift"}</p>}
                   {entry.notes ? <p className="text-xs text-stone-500">{entry.notes}</p> : null}
                 </div>
                 <StatusBadge status={entry.status} lang={lang} />

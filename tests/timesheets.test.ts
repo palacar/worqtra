@@ -7,7 +7,7 @@ import { ForbiddenError, type Viewer } from "../src/lib/guards";
 import { SESSION_COOKIE, signSession } from "../src/lib/jwt";
 import { clockIn, clockOut, deleteTimeEntry, updateTimeEntry } from "../src/server/time";
 import { sunSatRange, sundayKey } from "../src/lib/dates";
-import { summarizePeople } from "../src/lib/timesheet-hours";
+import { summarizePeople, timesheetCsv } from "../src/lib/timesheet-hours";
 import { saveClient } from "../src/server/clients";
 import { createJob } from "../src/server/jobs";
 
@@ -120,6 +120,31 @@ describe("timesheet permissions and GPS", () => {
     const stillThere = await prisma.timeEntry.findUnique({ where: { id: entryId } });
     assert.ok(stillThere);
     assert.notEqual(stillThere?.notes, "hack");
+  });
+
+  it("clocks a general shift with no job and counts those hours without a job distance", async () => {
+    const entry = await clockIn(tech, null, here);
+    assert.equal(entry.jobId, null);
+    const closed = await clockOut(tech, "General", here);
+    assert.equal(closed.jobId, null);
+    assert.ok(closed.clockOut);
+    const csv = timesheetCsv([
+      {
+        userName: "Ty",
+        clockIn: closed.clockIn,
+        clockOut: closed.clockOut,
+        jobLabel: "General shift",
+        status: closed.status,
+        notes: closed.notes,
+      },
+    ]);
+    assert.match(csv, /General shift/);
+    const summary = summarizePeople(
+      [{ userId: tech.userId, userName: "Ty", clockIn: closed.clockIn, clockOut: closed.clockOut }],
+      "America/Chicago",
+    );
+    assert.ok((summary[0]?.hours ?? 0) > 0);
+    await assert.rejects(() => updateTimeEntry(tech, closed.id, { jobId: null, notes: "nope" }), (error: unknown) => error instanceof ForbiddenError);
   });
 
   it("stores location unavailable when an admin turns the requirement off", async () => {

@@ -62,7 +62,7 @@ export function ClockPanel({
     ready: "Ready",
     clockIn: "Clock in",
     clockOut: "Clock out",
-    noJob: "No job",
+    noJob: "General shift",
     shiftNote: "Note for this shift",
     locationRequired: "Location is required to clock in or out.",
     locationHelp:
@@ -145,7 +145,7 @@ export function ClockPanel({
     <div className="rounded-2xl border border-line bg-ink p-5 text-sand">
       <p className="text-xs uppercase tracking-[0.16em] text-stone-400">{open ? labels.onTheClock : labels.notClockedIn}</p>
       <p className="mt-1 font-serif text-4xl text-white">{open ? `${hh}:${mm}:${ss}` : labels.ready}</p>
-      {open?.jobTitle ? <p className="mt-1 text-sm text-stone-300">{open.jobTitle}</p> : null}
+      {open ? <p className="mt-1 text-sm text-stone-300">{open.jobTitle || labels.noJob}</p> : null}
       {open ? (
         <div className="mt-4 space-y-2">
           <input
@@ -160,7 +160,7 @@ export function ClockPanel({
         </div>
       ) : (
         <div className="mt-4 space-y-2">
-          <select ref={jobRef} defaultValue={jobs[0]?.id ?? ""} className="h-10 w-full rounded-lg border border-white/10 bg-white/10 px-3 text-sm">
+          <select ref={jobRef} defaultValue="" className="h-10 w-full rounded-lg border border-white/10 bg-white/10 px-3 text-sm">
             <option value="">{labels.noJob}</option>
             {jobs.map((job) => (
               <option key={job.id} value={job.id}>
