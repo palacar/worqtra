@@ -279,6 +279,8 @@ model Company {
   estimates     Estimate[]
   quoteTemplates QuoteTemplate[]
   customForms   CustomForm[]
+  pricebookItems PricebookItem[]
+  servicePresets ServicePreset[]
   documentFieldDefs DocumentFieldDef[]
   jobs          Job[]
   visits        Visit[]
@@ -736,6 +738,64 @@ model FormSubmission {
 
   @@index([formId, createdAt])
   @@index([companyId])
+}
+
+enum PricebookKind {
+  SERVICE
+  MATERIAL
+  LABOR
+}
+
+model PricebookItem {
+  id               String        @id @default(cuid())
+  companyId        String
+  kind             PricebookKind
+  name             String
+  description      String        @default("")
+  unitCostCents    Int           @default(0)
+  markupPercent    Decimal       @default(0) @db.Decimal(8, 3)
+  unitPriceCents   Int           @default(0)
+  priceOverridden  Boolean       @default(false)
+  taxable          Boolean       @default(true)
+  archived         Boolean       @default(false)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  presetItems ServicePresetItem[]
+
+  @@index([companyId, kind, archived])
+}
+
+model ServicePreset {
+  id          String   @id @default(cuid())
+  companyId   String
+  name        String
+  title       String
+  description String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   ServicePresetItem[]
+
+  @@index([companyId])
+}
+
+model ServicePresetItem {
+  id               String  @id @default(cuid())
+  presetId         String
+  pricebookItemId  String?
+  name             String
+  description      String  @default("")
+  quantity         Decimal @db.Decimal(10, 2)
+  unitPriceCents   Int
+  sortOrder        Int
+
+  preset        ServicePreset  @relation(fields: [presetId], references: [id], onDelete: Cascade)
+  pricebookItem PricebookItem? @relation(fields: [pricebookItemId], references: [id], onDelete: SetNull)
+
+  @@index([presetId])
 }
 
 model QuoteTemplate {

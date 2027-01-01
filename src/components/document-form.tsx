@@ -8,6 +8,7 @@ import { saveEstimateAction, saveInvoiceAction } from "@/server/actions";
 import { dueDateForTerms, PAYMENT_TERMS, paymentTermsLabel } from "@/lib/payment-terms";
 import { ClientPicker, PropertyPicker } from "@/components/client-picker";
 import { LineItemEditor, type LineItemDraft } from "@/components/line-item-editor";
+import { PricebookPicker, type PricebookPick } from "@/components/pricebook-picker";
 import { toClientPickerOption, type ClientPickerOption } from "@/lib/client-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,8 @@ export function DocumentForm({
   team = [],
   fieldDefs = [],
   canCustomizeFields = false,
+  pricebookItems = [],
+  presets = [],
 }: {
   mode: "estimate" | "invoice";
   clients: ClientOption[];
@@ -59,6 +62,8 @@ export function DocumentForm({
   fieldDefs?: { id: string; label: string }[];
   canCustomizeFields?: boolean;
   templates?: QuoteTemplateOption[];
+  pricebookItems?: PricebookPick[];
+  presets?: { id: string; name: string; title: string; description: string; items: { name: string; description: string; quantity: number; unitPriceCents: number }[] }[];
   initial?: {
     id?: string;
     clientId: string;
@@ -449,19 +454,66 @@ export function DocumentForm({
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-serif text-xl">Line items</h2>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setLines((current) => [
-                  ...current,
-                  { key: `line-${Date.now()}`, name: "", details: "", quantity: "1", unitPrice: "", taxable: true },
-                ])
-              }
-            >
-              Add line
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <PricebookPicker
+                items={pricebookItems}
+                onPick={(item) =>
+                  setLines((current) => [
+                    ...current,
+                    {
+                      key: `pricebook-${item.id}-${Date.now()}`,
+                      name: item.name,
+                      details: item.description,
+                      quantity: "1",
+                      unitPrice: (item.unitPriceCents / 100).toFixed(2),
+                      taxable: item.taxable,
+                    },
+                  ])
+                }
+              />
+              {presets.length ? (
+                <select
+                  className="h-9 rounded-lg border border-line px-2 text-sm"
+                  defaultValue=""
+                  onChange={(event) => {
+                    const preset = presets.find((item) => item.id === event.target.value);
+                    if (!preset) return;
+                    setTitle(preset.title);
+                    setDescriptionOfWork(preset.description);
+                    setLines(
+                      preset.items.map((item, index) => ({
+                        key: `preset-${preset.id}-${index}`,
+                        name: item.name,
+                        details: item.description,
+                        quantity: String(item.quantity),
+                        unitPrice: (item.unitPriceCents / 100).toFixed(2),
+                        taxable: true,
+                      })),
+                    );
+                  }}
+                >
+                  <option value="">Use preset service</option>
+                  {presets.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.name}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setLines((current) => [
+                    ...current,
+                    { key: `line-${Date.now()}`, name: "", details: "", quantity: "1", unitPrice: "", taxable: true },
+                  ])
+                }
+              >
+                Add line
+              </Button>
+            </div>
           </div>
           {lines.map((line) => (
             <LineItemEditor

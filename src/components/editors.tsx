@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PricebookPicker } from "@/components/pricebook-picker";
 import { useRouter } from "next/navigation";
 import { EXPENSE_CATEGORIES } from "@/lib/labels";
 import {
@@ -249,11 +250,12 @@ export function RequestForm({
   );
 }
 
-export function JobForm({ clients, initialClientId = "" }: { clients: ClientPickerOption[]; initialClientId?: string }) {
+export function JobForm({ clients, initialClientId = "", pricebookItems = [] }: { clients: ClientPickerOption[]; initialClientId?: string; pricebookItems?: { id: string; name: string; description: string; unitPriceCents: number; taxable: boolean }[] }) {
   const { error, pending, submit } = useSubmit();
   const [clientChoices, setClientChoices] = useState(clients);
   const [clientId, setClientId] = useState(initialClientId);
   const [propertyId, setPropertyId] = useState(clients.find((client) => client.id === initialClientId)?.properties[0]?.id ?? "");
+  const [description, setDescription] = useState("");
   const client = clientChoices.find((item) => item.id === clientId);
   return (
     <form
@@ -298,8 +300,12 @@ export function JobForm({ clients, initialClientId = "" }: { clients: ClientPick
       </div>
       <div>
         <Label htmlFor="description">Details</Label>
-        <Textarea id="description" name="description" />
+        <Textarea id="description" name="description" value={description} onChange={(event) => setDescription(event.target.value)} />
       </div>
+      <PricebookPicker
+        items={pricebookItems}
+        onPick={(item) => setDescription((current) => [current, `${item.name}${item.description ? ` — ${item.description}` : ""}`].filter(Boolean).join("\n"))}
+      />
       <ErrorLine error={error} />
       <Button disabled={pending || !clientId}>Create job</Button>
     </form>

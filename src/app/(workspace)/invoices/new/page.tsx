@@ -1,4 +1,5 @@
 import { DocumentForm } from "@/components/document-form";
+import { listPricebook } from "@/server/pricebook";
 import { PageHeader } from "@/components/page-header";
 import { todayKey } from "@/lib/dates";
 import { prisma } from "@/lib/db";
@@ -28,6 +29,7 @@ export default async function NewInvoicePage({
   const selected = clients.find((client) => client.id === clientId);
   const paymentTerms = resolvedPaymentTerms(selected?.paymentTerms, company?.defaultPaymentTerms);
   const nextNumber = viewer.companyId ? await peekNextNumber(viewer.companyId, "invoice") : "";
+  const pricebookItems = await listPricebook(viewer);
   const today = todayKey();
   if (await createsBlocked(viewer)) {
     return (
@@ -43,6 +45,7 @@ export default async function NewInvoicePage({
       <DocumentForm
         mode="invoice"
         cancelHref="/invoices"
+        pricebookItems={pricebookItems.filter((item) => !item.archived).map((item) => ({ id: item.id, name: item.name, description: item.description, unitPriceCents: item.unitPriceCents, taxable: item.taxable }))}
         clients={clients.map((client) => ({
           id: client.id,
           name: client.name,

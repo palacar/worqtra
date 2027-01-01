@@ -5,6 +5,7 @@ import { dateKeyFromUtcNoon } from "@/lib/dates";
 import { clientOptions } from "@/server/clients";
 import { getEstimate } from "@/server/estimates";
 import { listQuoteTemplates, serializeQuoteTemplate } from "@/server/quote-templates";
+import { listPresets, listPricebook } from "@/server/pricebook";
 import { listCrew } from "@/server/schedule";
 import { prisma } from "@/lib/db";
 import { accessRole } from "@/lib/guards";
@@ -15,13 +16,15 @@ export const metadata = { title: "Edit estimate" };
 export default async function EditEstimatePage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireViewer();
   const { id } = await params;
-  const [estimate, clients, templates, team, fieldDefs, customFields] = await Promise.all([
+  const [estimate, clients, templates, team, fieldDefs, customFields, pricebookItems, presets] = await Promise.all([
     getEstimate(viewer, id),
     clientOptions(viewer),
     listQuoteTemplates(viewer),
     listCrew(viewer),
     prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "ESTIMATE" }, orderBy: { sortOrder: "asc" } }),
     prisma.documentFieldValue.findMany({ where: { documentId: id } }),
+    listPricebook(viewer),
+    listPresets(viewer),
   ]);
   if (!estimate) notFound();
   return (
@@ -31,6 +34,8 @@ export default async function EditEstimatePage({ params }: { params: Promise<{ i
         mode="estimate"
         cancelHref={`/estimates/${estimate.id}`}
         templates={templates.map(serializeQuoteTemplate)}
+        pricebookItems={pricebookItems.filter((item) => !item.archived).map((item) => ({ id: item.id, name: item.name, description: item.description, unitPriceCents: item.unitPriceCents, taxable: item.taxable }))}
+        presets={presets.map((preset) => ({ id: preset.id, name: preset.name, title: preset.title, description: preset.description, items: preset.items.map((item) => ({ name: item.name, description: item.description, quantity: Number(item.quantity), unitPriceCents: item.unitPriceCents })) }))}
         clients={clients.map((client) => ({
           id: client.id,
           name: client.name,

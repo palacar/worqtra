@@ -7,6 +7,7 @@ import { listCrew } from "@/server/schedule";
 import { prisma } from "@/lib/db";
 import { accessRole } from "@/lib/guards";
 import { getInvoice } from "@/server/invoices";
+import { listPricebook } from "@/server/pricebook";
 import { requireViewer } from "@/server/viewer";
 
 export const metadata = { title: "Edit invoice" };
@@ -14,12 +15,13 @@ export const metadata = { title: "Edit invoice" };
 export default async function EditInvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireViewer();
   const { id } = await params;
-  const [invoice, clients, team, fieldDefs, customFields] = await Promise.all([
+  const [invoice, clients, team, fieldDefs, customFields, pricebookItems] = await Promise.all([
     getInvoice(viewer, id),
     clientOptions(viewer),
     listCrew(viewer),
     prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "INVOICE" }, orderBy: { sortOrder: "asc" } }),
     prisma.documentFieldValue.findMany({ where: { documentId: id } }),
+    listPricebook(viewer),
   ]);
   if (!invoice) notFound();
   return (
@@ -28,6 +30,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
       <DocumentForm
         mode="invoice"
         cancelHref={`/invoices/${invoice.id}`}
+        pricebookItems={pricebookItems.filter((item) => !item.archived).map((item) => ({ id: item.id, name: item.name, description: item.description, unitPriceCents: item.unitPriceCents, taxable: item.taxable }))}
         clients={clients.map((client) => ({
           id: client.id,
           name: client.name,

@@ -42,6 +42,7 @@ const ICONS: Record<NavIcon, typeof LayoutDashboard> = {
   clients: Users,
   requests: Inbox,
   forms: FileText,
+  pricebook: BookOpen,
   estimates: FileText,
   jobs: Briefcase,
   invoices: Receipt,

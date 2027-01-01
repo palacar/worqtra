@@ -1,4 +1,5 @@
-import { DocumentForm } from "@/components/document-form";
+import { NewQuoteStart } from "@/components/new-quote-start";
+import { listPresets, listPricebook } from "@/server/pricebook";
 import { PageHeader } from "@/components/page-header";
 import { addDateKey, todayKey } from "@/lib/dates";
 import { oneParam } from "@/lib/format";
@@ -27,6 +28,7 @@ export default async function NewEstimatePage({
   const team = await listCrew(viewer);
   const fieldDefs = await prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "ESTIMATE" }, orderBy: { sortOrder: "asc" } });
   const nextNumber = viewer.companyId ? await peekNextNumber(viewer.companyId, "estimate") : "";
+  const [pricebookItems, presets] = await Promise.all([listPricebook(viewer), listPresets(viewer)]);
   const requestId = oneParam(params.request);
   const request = requestId
     ? await prisma.request.findFirst({ where: { id: requestId, companyId: viewer.companyId! } })
@@ -43,11 +45,27 @@ export default async function NewEstimatePage({
   return (
     <div>
       <PageHeader eyebrow="Quotes" title="New quote" description="Import a template or start from scratch. Client and property stay put when a template is imported." />
-      <DocumentForm
-        mode="estimate"
-        cancelHref="/estimates"
-        templates={templates.map(serializeQuoteTemplate)}
-        clients={clients.map((client) => ({
+      <NewQuoteStart
+        presets={presets.map((preset) => ({
+          id: preset.id,
+          name: preset.name,
+          title: preset.title,
+          description: preset.description,
+          items: preset.items.map((item) => ({ name: item.name, description: item.description, quantity: Number(item.quantity), unitPriceCents: item.unitPriceCents })),
+        }))}
+        formProps={{
+        mode: "estimate",
+        cancelHref: "/estimates",
+        templates: templates.map(serializeQuoteTemplate),
+        pricebookItems: pricebookItems.filter((item) => !item.archived).map((item) => ({ id: item.id, name: item.name, description: item.description, unitPriceCents: item.unitPriceCents, taxable: item.taxable })),
+        presets: presets.map((preset) => ({
+          id: preset.id,
+          name: preset.name,
+          title: preset.title,
+          description: preset.description,
+          items: preset.items.map((item) => ({ name: item.name, description: item.description, quantity: Number(item.quantity), unitPriceCents: item.unitPriceCents })),
+        })),
+        clients: clients.map((client) => ({
           id: client.id,
           name: client.name,
           companyName: client.companyName,
@@ -65,12 +83,12 @@ export default async function NewEstimatePage({
             state: property.state,
             postalCode: property.postalCode,
           })),
-        }))}
-        team={team.map((person) => ({ id: person.id, name: person.name }))}
-        fieldDefs={fieldDefs.map((field) => ({ id: field.id, label: field.label }))}
-        canCustomizeFields={accessRole(viewer) === "ADMIN"}
-        defaults={{ taxPercent: Number(company?.defaultTaxPercent ?? 0), terms: company?.estimateTerms ?? "", nextNumber }}
-        initial={{
+        })),
+        team: team.map((person) => ({ id: person.id, name: person.name })),
+        fieldDefs: fieldDefs.map((field) => ({ id: field.id, label: field.label })),
+        canCustomizeFields: accessRole(viewer) === "ADMIN",
+        defaults: { taxPercent: Number(company?.defaultTaxPercent ?? 0), terms: company?.estimateTerms ?? "", nextNumber },
+        initial: {
           clientId: request?.clientId ?? oneParam(params.client) ?? "",
           propertyId: request?.propertyId,
           title: request?.title ?? "",
@@ -86,6 +104,7 @@ export default async function NewEstimatePage({
           internalNote: "",
           lines: [{ description: request?.title || "Labor", quantity: 1, unitPriceCents: 0, taxable: true }],
           requestId: request?.id ?? null,
+        },
         }}
       />
     </div>

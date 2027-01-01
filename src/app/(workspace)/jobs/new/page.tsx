@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/page-header";
 import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
 import { oneParam } from "@/lib/format";
 import { clientOptions } from "@/server/clients";
+import { listPricebook } from "@/server/pricebook";
 import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 
@@ -16,6 +17,7 @@ export default async function NewJobPage({
   const viewer = await requireViewer();
   const clientId = oneParam((await searchParams).client) || "";
   const clients = await clientOptions(viewer);
+  const pricebookItems = await listPricebook(viewer);
   if (await createsBlocked(viewer)) {
     return (
       <div className="max-w-xl">
@@ -30,6 +32,7 @@ export default async function NewJobPage({
       <div className="rounded-2xl border border-line bg-paper p-5">
         <JobForm
           initialClientId={clientId}
+          pricebookItems={pricebookItems.filter((item) => !item.archived).map((item) => ({ id: item.id, name: item.name, description: item.description, unitPriceCents: item.unitPriceCents, taxable: item.taxable }))}
           clients={clients.map((client) => ({
             id: client.id,
             name: client.name,
