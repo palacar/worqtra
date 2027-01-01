@@ -12,6 +12,7 @@ import { accessRole } from "@/lib/guards";
 import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
+import { loadRequestPanel } from "@/server/request-panel";
 
 export const metadata = { title: "New estimate" };
 
@@ -33,6 +34,7 @@ export default async function NewEstimatePage({
   const request = requestId
     ? await prisma.request.findFirst({ where: { id: requestId, companyId: viewer.companyId! } })
     : null;
+  const requestPanel = await loadRequestPanel(viewer, request?.id);
   const today = todayKey();
   if (await createsBlocked(viewer)) {
     return (
@@ -46,6 +48,7 @@ export default async function NewEstimatePage({
     <div>
       <PageHeader eyebrow="Quotes" title="New quote" description="Import a template or start from scratch. Client and property stay put when a template is imported." />
       <NewQuoteStart
+        requestPanel={requestPanel}
         presets={presets.map((preset) => ({
           id: preset.id,
           name: preset.name,
@@ -91,18 +94,18 @@ export default async function NewEstimatePage({
         initial: {
           clientId: request?.clientId ?? oneParam(params.client) ?? "",
           propertyId: request?.propertyId,
-          title: request?.title ?? "",
+          title: "",
           issueDate: today,
           secondaryDate: addDateKey(today, 30),
           taxPercent: Number(company?.defaultTaxPercent ?? 0),
           discountType: "NONE",
           discountPercent: 0,
           discountCents: 0,
-          descriptionOfWork: request?.description ?? "",
-          notes: request?.description ?? "",
+          descriptionOfWork: "",
+          notes: "",
           terms: company?.estimateTerms ?? "",
           internalNote: "",
-          lines: [{ description: request?.title || "Labor", quantity: 1, unitPriceCents: 0, taxable: true }],
+          lines: [{ description: "", quantity: 1, unitPriceCents: 0, taxable: true }],
           requestId: request?.id ?? null,
         },
         }}

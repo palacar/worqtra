@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DocumentThumbs } from "@/components/document-thumbs";
+import { RequestPanel } from "@/components/request-panel";
+import type { RequestPanelData } from "@/server/request-panel";
 
 type Line = {
   key: string;
@@ -37,6 +39,7 @@ export function DocumentEditor({
   fieldDefs = [],
   pricebookItems = [],
   presets = [],
+  requestPanel = null,
 }: {
   mode: "estimate" | "invoice" | "job";
   clients: {
@@ -57,6 +60,7 @@ export function DocumentEditor({
   fieldDefs?: { id: string; label: string }[];
   pricebookItems?: PricebookPick[];
   presets?: { id: string; name: string; title: string; description: string; items: { name: string; description: string; quantity: number; unitPriceCents: number }[] }[];
+  requestPanel?: RequestPanelData | null;
   templates?: unknown;
   canCustomizeFields?: boolean;
   initial?: {
@@ -268,6 +272,9 @@ export function DocumentEditor({
 
   return (
     <div className="pb-40 lg:pb-28">
+      <div className={requestPanel ? "lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-4" : undefined}>
+      <div>
+      {requestPanel ? <div className="mb-4"><RequestPanel request={requestPanel} documentId={initial?.id} documentType={mode === "job" ? "JOB" : "ESTIMATE"} placement="phone" /></div> : null}
       <Input aria-label="Title" className="mb-4 h-12 text-lg" placeholder="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-2xl border border-line bg-paper p-4">
@@ -504,6 +511,9 @@ export function DocumentEditor({
         </div>
       ) : null}
       {error ? <p className="mt-3 text-sm text-red-700">{error}</p> : null}
+      </div>
+      {requestPanel ? <RequestPanel request={requestPanel} documentId={initial?.id} documentType={mode === "job" ? "JOB" : "ESTIMATE"} placement="desktop" /> : null}
+      </div>
       <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-white/95 px-4 py-3 lg:bottom-0">
         <div className="mx-auto flex max-w-5xl items-center justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => router.push(cancelHref)}>Cancel</Button>

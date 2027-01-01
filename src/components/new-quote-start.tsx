@@ -16,9 +16,11 @@ type Preset = {
 export function NewQuoteStart({
   presets,
   formProps,
+  requestPanel = null,
 }: {
   presets: Preset[];
   formProps: React.ComponentProps<typeof DocumentEditor>;
+  requestPanel?: React.ComponentProps<typeof DocumentEditor>["requestPanel"];
 }) {
   const [mode, setMode] = useState<"choose" | "blank" | "preset">("blank");
   const [query, setQuery] = useState("");
@@ -72,7 +74,7 @@ export function NewQuoteStart({
   return (
     <div>
       {chooser}
-      <DocumentEditor key={preset?.id ?? "blank"} {...formProps} initial={initial} presets={presets} />
+      <DocumentEditor key={preset?.id ?? "blank"} {...formProps} initial={initial} presets={presets} requestPanel={requestPanel} />
     </div>
   );
 }

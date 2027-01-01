@@ -69,7 +69,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
         docType="Estimate"
         number={`#${estimate.number}`}
         status={status}
-        title={estimate.title}
+        title={estimate.title || "Untitled quote"}
         descriptionOfWork={estimate.descriptionOfWork}
         billTo={clientLines(estimate.client)}
         site={propertyLines(estimate.property)}

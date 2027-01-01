@@ -109,9 +109,13 @@ describe("request to quote conversion", () => {
     assert.equal(kept?.title, "Leaking sill");
     assert.equal(quote.requestId, request.id);
     assert.equal(quote.clientId, clientAId);
-    assert.equal(quote.title, "Leaking sill");
-    assert.match(quote.notes, /kitchen sill/);
-    assert.match(quote.descriptionOfWork ?? "", /kitchen sill/);
+    assert.equal(quote.title, "");
+    assert.equal(quote.notes, "");
+    assert.equal(quote.descriptionOfWork ?? "", "");
+    const lines = await prisma.estimateLine.findMany({ where: { estimateId: quote.id } });
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0]?.description, "");
+    assert.equal(lines[0]?.details ?? "", "");
     await assert.rejects(() => ensureEstimateForRequest(tech, request.id), AuthError);
   });
 });

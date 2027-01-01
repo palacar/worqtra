@@ -185,18 +185,18 @@ export async function ensureEstimateForRequest(viewer: Viewer, requestId: string
     clientId: request.clientId,
     propertyId: request.propertyId,
     requestId: request.id,
-    title: request.title,
+    title: "",
     issueDate: todayKey(),
     expiryDate: addDateKey(todayKey(), 30),
     taxPercent: Number(company.defaultTaxPercent),
     discountType: "NONE",
     discountPercent: 0,
     discountCents: 0,
-    descriptionOfWork: request.description,
-    notes: request.description,
+    descriptionOfWork: "",
+    notes: "",
     terms: company.estimateTerms,
     internalNote: "",
-    lines: [{ description: request.title, quantity: 1, unitPriceCents: 0, taxable: true }],
+    lines: [{ description: "", quantity: 1, unitPriceCents: 0, taxable: true }],
   });
   if (!created) throw new AuthError("The estimate could not be created.");
   return created;

@@ -10,6 +10,7 @@ import { listCrew } from "@/server/schedule";
 import { prisma } from "@/lib/db";
 import { accessRole } from "@/lib/guards";
 import { requireViewer } from "@/server/viewer";
+import { loadRequestPanel } from "@/server/request-panel";
 
 export const metadata = { title: "Edit estimate" };
 
@@ -27,11 +28,13 @@ export default async function EditEstimatePage({ params }: { params: Promise<{ i
     listPresets(viewer),
   ]);
   if (!estimate) notFound();
+  const requestPanel = await loadRequestPanel(viewer, estimate.requestId);
   return (
     <div>
       <PageHeader eyebrow={estimate.number} title="Edit quote" />
       <DocumentEditor
         mode="estimate"
+        requestPanel={requestPanel}
         cancelHref={`/estimates/${estimate.id}`}
         templates={templates.map(serializeQuoteTemplate)}
         pricebookItems={pricebookItems.filter((item) => !item.archived).map((item) => ({ id: item.id, name: item.name, description: item.description, unitPriceCents: item.unitPriceCents, taxable: item.taxable }))}

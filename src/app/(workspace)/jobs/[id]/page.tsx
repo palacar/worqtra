@@ -25,6 +25,8 @@ import { listCrew } from "@/server/schedule";
 import { openTimeEntry } from "@/server/time";
 import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
+import { loadRequestPanel } from "@/server/request-panel";
+import { RequestPanel } from "@/components/request-panel";
 
 export async function generateMetadata() {
   const viewer = await requireViewer();
@@ -49,9 +51,11 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const copy = messages(lang);
   const locale = localeOf(lang);
   const descriptionEs = technician ? await translatedOrNull(job.description, lang) : null;
+  const requestPanel = viewer.role === "TECHNICIAN" ? null : await loadRequestPanel(viewer, job.requestId);
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-4">
+        {requestPanel ? <RequestPanel request={requestPanel} documentId={job.id} documentType="JOB" placement="phone" /> : null}
         <div className="flex items-start justify-between gap-3">
           <div>
           <p className="text-xs uppercase tracking-[0.16em] text-copper">Job #{job.number}</p>
@@ -171,6 +175,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         )}
       </div>
       <aside className="space-y-4">
+        {requestPanel ? <RequestPanel request={requestPanel} documentId={job.id} documentType="JOB" placement="desktop" /> : null}
         {viewer.role === "TECHNICIAN" ? (
           <ClockPanel
             open={open ? { clockIn: open.clockIn.toISOString(), jobTitle: open.job?.title ?? null } : null}

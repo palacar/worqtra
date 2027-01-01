@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const lineSchema = z.object({
   id: z.string().optional(),
-  description: z.string().trim().min(1, "Each line needs a name.").max(200),
+  description: z.string().trim().max(200),
   details: z.string().max(4000).optional().nullable().transform((value) => value?.trim() || null),
   quantity: z.number().min(0).max(100000),
   kind: z.enum(["ITEM", "TEXT"]).optional().default("ITEM"),
@@ -33,6 +33,7 @@ const baseDocument = {
 
 export const estimateInputSchema = z.object({
   ...baseDocument,
+  title: z.string().trim().max(160).optional().default(""),
   number: z.string().trim().max(40).optional(),
   salespersonId: z.string().nullable().optional().transform((value) => value || null),
   customFields: z.array(z.object({ fieldId: z.string(), value: z.string().max(200) })).optional().default([]),

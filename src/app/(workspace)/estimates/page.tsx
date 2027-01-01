@@ -112,7 +112,7 @@ export default async function EstimatesPage({
                 <ClickableRow key={estimate.id} href={`/estimates/${estimate.id}`}>
                   <td className="px-4 py-3 font-medium text-copper">{estimate.number}</td>
                   <td className="px-4 py-3 font-semibold">{estimate.client.name}</td>
-                  <td className="px-4 py-3">{estimate.title}</td>
+                  <td className="px-4 py-3">{estimate.title || "Untitled quote"}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={status} />
@@ -161,7 +161,7 @@ export default async function EstimatesPage({
                 <p className="font-semibold">{estimate.client.name}</p>
                 <StatusBadge status={estimateDisplayStatus(estimate)} />
               </div>
-              <p className="mt-1 text-sm">{estimate.number} · {estimate.title}</p>
+              <p className="mt-1 text-sm">{estimate.number} · {estimate.title || "Untitled quote"}</p>
               <p className="mt-2 text-sm">{formatWhen(estimate.issueDate)}</p>
               <p className="mt-1 text-sm tabular-nums">{money(estimate.totalCents)}</p>
             </Link>
