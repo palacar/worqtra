@@ -96,7 +96,8 @@ describe("technician pricing lockdown", () => {
     assert.match(i18n, /Search assigned jobs\.\.\./);
     assert.match(dashboard, /todaySubtitle/);
     assert.match(jobs, /jobsSubtitle/);
-    assert.match(timesheets, /timesheetsSubtitle/);
+    assert.match(timesheets, /myHoursSubtitle/);
+    assert.match(i18n, /Clock in against a job and track your hours\./);
     assert.match(settings, /supportSubtitle/);
     assert.match(settings, /settings\.technician/);
     assert.match(layout, /searchAssigned/);

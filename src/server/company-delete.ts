@@ -13,6 +13,7 @@ export async function deleteCompanyRecords(companyId: string, tx: Prisma.Transac
   await tx.fieldCheckIn.deleteMany({ where: { companyId } });
   await tx.scheduledNotice.deleteMany({ where: { companyId } });
   await tx.visit.deleteMany({ where: { companyId } });
+  await tx.timeEntryAudit.deleteMany({ where: { companyId } });
   await tx.timeEntry.deleteMany({ where: { companyId } });
   await tx.expense.deleteMany({ where: { companyId } });
   await tx.quoteMessage.deleteMany({ where: { companyId } });

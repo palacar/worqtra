@@ -46,6 +46,7 @@ export default async function DashboardPage() {
             open={data.openClock ? { clockIn: data.openClock.clockIn.toISOString(), jobTitle: data.openClock.job?.title ?? null } : null}
             jobs={jobs.map((job) => ({ id: job.id, label: `${job.number} · ${job.title}` }))}
             copy={copy}
+            requireLocation={data.company?.requireClockLocation !== false}
           />
           <section className="rounded-2xl border border-line bg-paper p-5">
             <h2 className="font-serif text-2xl">{copy.todaysVisits}</h2>

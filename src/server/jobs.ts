@@ -8,6 +8,7 @@ import { nextNumber } from "@/server/numbers";
 import { requireActiveCompany, technicianSeesJob } from "@/server/scope";
 
 const jobInclude = {
+  company: true,
   client: true,
   property: true,
   estimate: { include: { lines: true } },

@@ -47,6 +47,7 @@ after(async () => {
   await prisma.job.deleteMany({ where: { companyId: { in: ids } } });
   await prisma.estimateLine.deleteMany({ where: { estimate: { companyId: { in: ids } } } });
   await prisma.estimate.deleteMany({ where: { companyId: { in: ids } } });
+  await prisma.timeEntryAudit.deleteMany({ where: { companyId: { in: ids } } });
   await prisma.timeEntry.deleteMany({ where: { companyId: { in: ids } } });
   await prisma.property.deleteMany({ where: { companyId: { in: ids } } });
   await prisma.client.deleteMany({ where: { companyId: { in: ids } } });

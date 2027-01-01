@@ -97,6 +97,7 @@ after(async () => {
   await prisma.fieldPhoto.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.fieldNote.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.fieldCheckIn.deleteMany({ where: { companyId: { in: companyIds } } });
+  await prisma.timeEntryAudit.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.timeEntry.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.visit.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.invoice.deleteMany({ where: { companyId: { in: companyIds } } });
@@ -149,8 +150,8 @@ describe("technician lockdown", () => {
     assert.equal(await getRequest(tech, otherRequestId), null);
     assert.ok(await getRequest(tech, requestId));
 
-    await clockIn(tech, jobId);
-    await clockOut(tech, "Done");
+    await clockIn(tech, jobId, { lat: 30.2672, lng: -97.7431, accuracy: 12, capturedAt: new Date().toISOString() });
+    await clockOut(tech, "Done", { lat: 30.2672, lng: -97.7431, accuracy: 10, capturedAt: new Date().toISOString() });
     const entry = await prisma.timeEntry.findFirstOrThrow({ where: { userId: tech.userId }, orderBy: { clockIn: "desc" } });
     await assert.rejects(
       () => updateTimeEntry(tech, entry.id, { notes: "edited" }),

@@ -11,7 +11,15 @@ export type Viewer = {
   preferredLanguage?: "en" | "es";
   isMasterOwner?: boolean;
   masterPermissions?: MasterPermissions;
+  canEditTimesheets?: boolean;
 };
+
+export function canEditTimesheets(viewer: Viewer) {
+  const role = accessRole(viewer);
+  if (role === "ADMIN") return true;
+  if (role === "MANAGER") return Boolean(viewer.canEditTimesheets);
+  return false;
+}
 
 export class AuthError extends Error {
   constructor(message = "You do not have access to that.") {

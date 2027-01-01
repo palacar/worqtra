@@ -2,13 +2,40 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { clockInAction, clockOutAction } from "@/server/actions";
 import { Button } from "@/components/ui/button";
+
+type LocationPayload = {
+  lat?: number | null;
+  lng?: number | null;
+  accuracy?: number | null;
+  capturedAt?: string | null;
+  unavailableReason?: string | null;
+};
+
+const PENDING_KEY = "worqtra-pending-punch";
+
+async function readLocation(): Promise<LocationPayload> {
+  if (!navigator.geolocation) return { unavailableReason: "Geolocation is not available on this device." };
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (position) =>
+        resolve({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+          capturedAt: new Date(position.timestamp).toISOString(),
+        }),
+      (error) => resolve({ unavailableReason: error.message || "Location permission denied or unavailable." }),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 },
+    );
+  });
+}
 
 export function ClockPanel({
   open,
   jobs,
   copy,
+  requireLocation = true,
 }: {
   open: { clockIn: string; jobTitle: string | null } | null;
   jobs: { id: string; label: string }[];
@@ -20,9 +47,16 @@ export function ClockPanel({
     clockOut: string;
     noJob: string;
     shiftNote: string;
+    locationRequired?: string;
+    locationHelp?: string;
+    locationRetry?: string;
+    locationGetting?: string;
+    clockedIn?: string;
+    clockedOut?: string;
   };
+  requireLocation?: boolean;
 }) {
-  const labels = copy ?? {
+  const labels = {
     notClockedIn: "Not clocked in",
     onTheClock: "On the clock",
     ready: "Ready",
@@ -30,11 +64,21 @@ export function ClockPanel({
     clockOut: "Clock out",
     noJob: "No job",
     shiftNote: "Note for this shift",
+    locationRequired: "Location is required to clock in or out.",
+    locationHelp:
+      "Enable Location for this browser or home-screen app, then retry. On iPhone: Settings > Privacy & Security > Location Services, then allow Location for Safari or this app. On Android: Settings > Location, then allow Location for Chrome or this app.",
+    locationRetry: "Retry",
+    locationGetting: "Getting location…",
+    clockedIn: "Clocked in",
+    clockedOut: "Clocked out",
+    ...copy,
   };
   const router = useRouter();
   const jobRef = useRef<HTMLSelectElement>(null);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [help, setHelp] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [now, setNow] = useState<number | null>(null);
 
@@ -44,25 +88,57 @@ export function ClockPanel({
     return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const raw = window.localStorage.getItem(PENDING_KEY);
+    if (!raw) return;
+    void submitPunch(JSON.parse(raw) as { action: "in" | "out"; jobId?: string | null; notes?: string });
+    // Retry a punch that failed while offline.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const elapsed = open && now ? Math.max(0, Math.floor((now - new Date(open.clockIn).getTime()) / 1000)) : 0;
   const hh = String(Math.floor(elapsed / 3600)).padStart(2, "0");
   const mm = String(Math.floor((elapsed % 3600) / 60)).padStart(2, "0");
   const ss = String(elapsed % 60).padStart(2, "0");
 
-  async function clockIn() {
+  async function submitPunch(punch: { action: "in" | "out"; jobId?: string | null; notes?: string }) {
     setPending(true);
-    const result = await clockInAction(jobRef.current?.value || null);
-    setPending(false);
-    if (!result.ok) setError(result.error);
-    else router.refresh();
-  }
-
-  async function clockOut() {
-    setPending(true);
-    const result = await clockOutAction(notes);
-    setPending(false);
-    if (!result.ok) setError(result.error);
-    else router.refresh();
+    setError(null);
+    setHelp(false);
+    setToast(labels.locationGetting);
+    const location = await readLocation();
+    if (requireLocation && (location.lat == null || location.lng == null)) {
+      setPending(false);
+      setToast(null);
+      setError(labels.locationRequired);
+      setHelp(true);
+      return;
+    }
+    try {
+      const response = await fetch("/api/time/clock", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...punch, ...location }),
+      });
+      const body = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !body.ok) {
+        setError(body.error ?? labels.locationRequired);
+        setHelp(Boolean(body.error?.toLowerCase().includes("location")));
+        setToast(null);
+        setPending(false);
+        return;
+      }
+      window.localStorage.removeItem(PENDING_KEY);
+      setToast(punch.action === "in" ? labels.clockedIn : labels.clockedOut);
+      setPending(false);
+      router.refresh();
+    } catch {
+      window.localStorage.setItem(PENDING_KEY, JSON.stringify(punch));
+      setError("The punch could not be saved. Retrying when the connection returns.");
+      setToast(null);
+      setPending(false);
+      window.setTimeout(() => void submitPunch(punch), 4000);
+    }
   }
 
   return (
@@ -78,7 +154,7 @@ export function ClockPanel({
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
           />
-          <Button type="button" onClick={clockOut} disabled={pending}>
+          <Button type="button" onClick={() => void submitPunch({ action: "out", notes })} disabled={pending}>
             {labels.clockOut}
           </Button>
         </div>
@@ -92,12 +168,21 @@ export function ClockPanel({
               </option>
             ))}
           </select>
-          <Button type="button" onClick={clockIn} disabled={pending}>
+          <Button type="button" onClick={() => void submitPunch({ action: "in", jobId: jobRef.current?.value || null })} disabled={pending}>
             {labels.clockIn}
           </Button>
         </div>
       )}
+      {toast ? <p className="mt-2 text-sm text-emerald-200">{toast}</p> : null}
       {error ? <p className="mt-2 text-sm text-rose-200">{error}</p> : null}
+      {help ? (
+        <div className="mt-2 space-y-2">
+          <p className="text-sm text-stone-200">{labels.locationHelp}</p>
+          <Button type="button" variant="outline" onClick={() => void submitPunch(open ? { action: "out", notes } : { action: "in", jobId: jobRef.current?.value || null })}>
+            {labels.locationRetry}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

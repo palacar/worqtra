@@ -246,6 +246,7 @@ model Company {
   autoEmailRescheduled Boolean            @default(false)
   autoEmailCanceled    Boolean            @default(false)
   clientReminderHours  Int?
+  requireClockLocation Boolean            @default(true)
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -325,6 +326,7 @@ model User {
   masterPermissions Json?
   reminderOffsets Int[]    @default([])
   notificationPrefs Json?
+  canEditTimesheets Boolean  @default(false)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -334,6 +336,7 @@ model User {
   visits            Visit[]
   timeEntries       TimeEntry[] @relation("TimeUser")
   timeApprovals     TimeEntry[] @relation("TimeApprover")
+  timeEntryAudits   TimeEntryAudit[]
   expenses          Expense[]   @relation("ExpenseUser")
   expenseApprovals  Expense[]   @relation("ExpenseApprover")
   estimatesCreated  Estimate[]  @relation("EstimateAuthor")
@@ -788,9 +791,41 @@ model TimeEntry {
   user       User    @relation("TimeUser", fields: [userId], references: [id])
   job        Job?    @relation(fields: [jobId], references: [id])
   approvedBy User?   @relation("TimeApprover", fields: [approvedById], references: [id])
+  audits     TimeEntryAudit[]
+
+  clockInLat                 Float?
+  clockInLng                 Float?
+  clockInAccuracy            Float?
+  clockInCapturedAt          DateTime?
+  clockInLocationUnavailable Boolean   @default(false)
+  clockInLocationReason      String    @default("")
+  clockOutLat                Float?
+  clockOutLng                Float?
+  clockOutAccuracy           Float?
+  clockOutCapturedAt         DateTime?
+  clockOutLocationUnavailable Boolean  @default(false)
+  clockOutLocationReason     String    @default("")
 
   @@index([companyId, clockIn])
   @@index([userId, status])
+}
+
+model TimeEntryAudit {
+  id          String   @id @default(cuid())
+  companyId   String
+  timeEntryId String?
+  actorUserId String
+  action      String
+  before      Json
+  after       Json?
+  reason      String   @default("")
+  createdAt   DateTime @default(now())
+
+  timeEntry TimeEntry? @relation(fields: [timeEntryId], references: [id], onDelete: SetNull)
+  actor     User       @relation(fields: [actorUserId], references: [id], onDelete: Cascade)
+
+  @@index([timeEntryId, createdAt])
+  @@index([companyId, createdAt])
 }
 
 model Expense {

@@ -174,6 +174,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             open={open ? { clockIn: open.clockIn.toISOString(), jobTitle: open.job?.title ?? null } : null}
             jobs={[{ id: job.id, label: `${job.number} · ${job.title}` }]}
             copy={copy}
+            requireLocation={job.company?.requireClockLocation !== false}
           />
         ) : null}
         {can(accessRole(viewer), "jobs.write") ? (

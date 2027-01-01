@@ -28,7 +28,12 @@ export default async function TeamPage() {
                   <td className="px-4 py-3">{member.active ? "Active" : "Inactive"}</td>
                   <td className="px-4 py-3">
                     {member.role === "MASTER" ? null : (
-                      <MemberToggle userId={member.id} active={member.active} role={member.role === "ADMIN" || member.role === "MANAGER" ? member.role : "TECHNICIAN"} />
+                      <MemberToggle
+                        userId={member.id}
+                        active={member.active}
+                        role={member.role === "ADMIN" || member.role === "MANAGER" ? member.role : "TECHNICIAN"}
+                        canEditTimesheets={member.canEditTimesheets}
+                      />
                     )}
                   </td>
                 </tr>

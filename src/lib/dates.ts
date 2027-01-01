@@ -150,3 +150,38 @@ export function dateKeyStart(key: string) {
 export function dateKeyEndExclusive(key: string) {
   return zonedDateTime(addDateKey(key, 1), "00:00");
 }
+
+export function todayKeyIn(timeZone: string, now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+export function zonedDateTimeIn(dateKey: string, time: string, timeZone: string) {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const [hh, mm] = time.split(":").map(Number);
+  const utcClock = Date.UTC(y, m - 1, d, hh, mm, 0);
+  let instant = new Date(utcClock);
+  for (let i = 0; i < 2; i += 1) {
+    instant = new Date(utcClock - zoneOffsetMs(instant, timeZone));
+  }
+  return instant;
+}
+
+export function sundayKey(dateKey: string) {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return addDateKey(dateKey, -dow);
+}
+
+export function sunSatRange(today: string) {
+  const from = sundayKey(today);
+  return { from, to: addDateKey(from, 6) };
+}
+
+export function dateKeyInZone(date: Date, timeZone: string) {
+  return todayKeyIn(timeZone, date);
+}

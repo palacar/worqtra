@@ -57,7 +57,7 @@ export async function createMember(viewer: Viewer, input: unknown) {
 export async function updateMember(
   viewer: Viewer,
   userId: string,
-  input: { active?: boolean; role?: Role; hourlyCostCents?: number },
+  input: { active?: boolean; role?: Role; hourlyCostCents?: number; canEditTimesheets?: boolean },
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "team.manage");
@@ -71,6 +71,7 @@ export async function updateMember(
       ...(input.active !== undefined ? { active: input.active } : {}),
       ...(input.role ? { role: input.role } : {}),
       ...(input.hourlyCostCents !== undefined ? { hourlyCostCents: input.hourlyCostCents } : {}),
+      ...(input.canEditTimesheets !== undefined ? { canEditTimesheets: Boolean(input.canEditTimesheets) } : {}),
     },
   });
 }

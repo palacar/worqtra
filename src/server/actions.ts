@@ -553,10 +553,10 @@ export async function createScheduledJobAction(input: {
   return result;
 }
 
-export async function clockInAction(jobId?: string | null) {
+export async function clockInAction(jobId?: string | null, location?: { lat?: number | null; lng?: number | null; accuracy?: number | null; capturedAt?: string | null; unavailableReason?: string | null }) {
   const viewer = await requireViewer();
   const result = await run(async () => {
-    await clockIn(viewer, jobId);
+    await clockIn(viewer, jobId, location);
     return {};
   });
   if (result.ok) refresh("/timesheets", "/dashboard");
@@ -565,7 +565,7 @@ export async function clockInAction(jobId?: string | null) {
 
 export async function updateTimeEntryAction(
   id: string,
-  input: { clockIn: string; clockOut: string; notes: string },
+  input: { clockIn: string; clockOut: string; notes: string; reason?: string },
 ) {
   const viewer = await requireViewer();
   const result = await run(async () => {
@@ -573,6 +573,7 @@ export async function updateTimeEntryAction(
       clockIn: new Date(input.clockIn),
       clockOut: input.clockOut ? new Date(input.clockOut) : null,
       notes: input.notes,
+      reason: input.reason,
     });
     return {};
   });
@@ -580,20 +581,20 @@ export async function updateTimeEntryAction(
   return result;
 }
 
-export async function deleteTimeEntryAction(id: string) {
+export async function deleteTimeEntryAction(id: string, reason?: string) {
   const viewer = await requireViewer();
   const result = await run(async () => {
-    await deleteTimeEntry(viewer, id);
+    await deleteTimeEntry(viewer, id, reason);
     return {};
   });
   if (result.ok) refresh("/timesheets", "/bookkeeping", "/reports");
   return result;
 }
 
-export async function clockOutAction(notes?: string) {
+export async function clockOutAction(notes?: string, location?: { lat?: number | null; lng?: number | null; accuracy?: number | null; capturedAt?: string | null; unavailableReason?: string | null }) {
   const viewer = await requireViewer();
   const result = await run(async () => {
-    await clockOut(viewer, notes);
+    await clockOut(viewer, notes, location);
     return {};
   });
   if (result.ok) refresh("/timesheets", "/dashboard");
@@ -676,7 +677,7 @@ export async function createMemberAction(input: {
 
 export async function updateMemberAction(
   userId: string,
-  input: { active?: boolean; role?: Role; hourlyCostCents?: number },
+  input: { active?: boolean; role?: Role; hourlyCostCents?: number; canEditTimesheets?: boolean },
 ) {
   const viewer = await requireViewer();
   const result = await run(async () => {

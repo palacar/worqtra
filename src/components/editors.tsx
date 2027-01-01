@@ -529,7 +529,17 @@ export function TeamForm() {
   );
 }
 
-export function MemberToggle({ userId, active, role }: { userId: string; active: boolean; role: "ADMIN" | "MANAGER" | "TECHNICIAN" }) {
+export function MemberToggle({
+  userId,
+  active,
+  role,
+  canEditTimesheets = false,
+}: {
+  userId: string;
+  active: boolean;
+  role: "ADMIN" | "MANAGER" | "TECHNICIAN";
+  canEditTimesheets?: boolean;
+}) {
   const { error, pending, submit } = useSubmit();
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -550,6 +560,16 @@ export function MemberToggle({ userId, active, role }: { userId: string; active:
         <option value="MANAGER">Manager</option>
         <option value="ADMIN">Admin</option>
       </select>
+      {role === "MANAGER" ? (
+        <label className="flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={canEditTimesheets}
+            onChange={(event) => void submit(() => updateMemberAction(userId, { canEditTimesheets: event.target.checked }))}
+          />
+          Edit & delete timesheets
+        </label>
+      ) : null}
       <ErrorLine error={error} />
     </div>
   );

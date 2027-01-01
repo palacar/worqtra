@@ -40,6 +40,7 @@ export async function getViewer(): Promise<Viewer | null> {
         preferredLanguage: normalizeLang(user.preferredLanguage),
         isMasterOwner: user.isMasterOwner,
         masterPermissions,
+        canEditTimesheets: true,
       };
     }
   }
@@ -52,6 +53,7 @@ export async function getViewer(): Promise<Viewer | null> {
     preferredLanguage: normalizeLang(user.preferredLanguage),
     isMasterOwner: user.isMasterOwner,
     masterPermissions,
+    canEditTimesheets: user.role === "ADMIN" || user.canEditTimesheets,
   };
 }
 
