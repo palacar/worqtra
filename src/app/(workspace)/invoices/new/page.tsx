@@ -1,18 +1,33 @@
 import { DocumentForm } from "@/components/document-form";
 import { PageHeader } from "@/components/page-header";
-import { addDateKey, todayKey } from "@/lib/dates";
+import { todayKey } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { clientOptions } from "@/server/clients";
+import { listCrew } from "@/server/schedule";
+import { dueDateForTerms, resolvedPaymentTerms } from "@/lib/payment-terms";
+import { oneParam } from "@/lib/format";
+import { peekNextNumber } from "@/server/numbers";
+import { accessRole } from "@/lib/guards";
 import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
 
 export const metadata = { title: "New invoice" };
 
-export default async function NewInvoicePage() {
+export default async function NewInvoicePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const viewer = await requireViewer();
+  const clientId = oneParam((await searchParams).client) || "";
   const clients = await clientOptions(viewer);
   const company = await prisma.company.findUnique({ where: { id: viewer.companyId! } });
+  const team = await listCrew(viewer);
+  const fieldDefs = await prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "INVOICE" }, orderBy: { sortOrder: "asc" } });
+  const selected = clients.find((client) => client.id === clientId);
+  const paymentTerms = resolvedPaymentTerms(selected?.paymentTerms, company?.defaultPaymentTerms);
+  const nextNumber = viewer.companyId ? await peekNextNumber(viewer.companyId, "invoice") : "";
   const today = todayKey();
   if (await createsBlocked(viewer)) {
     return (
@@ -35,14 +50,24 @@ export default async function NewInvoicePage() {
           email: client.email,
           phone: client.phone,
           allowCardPayments: client.allowCardPayments,
+          paymentTerms: client.paymentTerms,
+          billingLine1: client.billingLine1,
+          billingCity: client.billingCity,
+          billingState: client.billingState,
+          billingPostalCode: client.billingPostalCode,
           properties: client.properties.map((property) => ({ id: property.id, label: property.label, line1: property.line1, city: property.city, state: property.state, postalCode: property.postalCode })),
         }))}
-        defaults={{ taxPercent: Number(company?.defaultTaxPercent ?? 0), terms: company?.invoiceTerms ?? "" }}
+        team={team.map((person) => ({ id: person.id, name: person.name }))}
+        fieldDefs={fieldDefs.map((field) => ({ id: field.id, label: field.label }))}
+        canCustomizeFields={accessRole(viewer) === "ADMIN"}
+        defaults={{ taxPercent: Number(company?.defaultTaxPercent ?? 0), terms: company?.invoiceTerms ?? "", paymentTerms, nextNumber }}
         initial={{
-          clientId: "",
+          clientId,
+          propertyId: selected?.properties[0]?.id,
           title: "",
           issueDate: today,
-          secondaryDate: addDateKey(today, 14),
+          secondaryDate: dueDateForTerms(today, paymentTerms),
+          paymentTerms,
           taxPercent: Number(company?.defaultTaxPercent ?? 0),
           discountType: "NONE",
           discountPercent: 0,

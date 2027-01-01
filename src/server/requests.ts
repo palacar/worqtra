@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { dateKeyToNoonUtc } from "@/lib/dates";
 import { assertCan, assertCompany, type Viewer } from "@/lib/guards";
 import { nextNumber } from "@/server/numbers";
-import { requireActiveCompany, requireClient, requireProperty } from "@/server/scope";
+import { requireActiveCompany, requireClient, resolvePropertyId } from "@/server/scope";
 
 const requestSchema = z.object({
   clientId: z.string().min(1),
@@ -17,6 +17,7 @@ const requestSchema = z.object({
     .optional()
     .transform((value) => value || null),
   status: z.enum(["NEW", "ASSESSED", "QUOTED", "CONVERTED", "CLOSED", "LOST"]).optional(),
+  number: z.string().trim().max(40).optional(),
 });
 
 export async function listRequests(viewer: Viewer) {
@@ -57,10 +58,10 @@ export async function saveRequest(viewer: Viewer, input: unknown, id?: string) {
   await requireActiveCompany(companyId, viewer);
   const data = requestSchema.parse(input);
   await requireClient(companyId, data.clientId);
-  await requireProperty(companyId, data.clientId, data.propertyId);
+  const propertyId = await resolvePropertyId(companyId, data.clientId, data.propertyId);
   const payload = {
     clientId: data.clientId,
-    propertyId: data.propertyId,
+    propertyId,
     title: data.title,
     description: data.description || "",
     preferredDate: data.preferredDate ? dateKeyToNoonUtc(data.preferredDate) : null,

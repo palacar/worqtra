@@ -1,7 +1,7 @@
 import type { InvoiceStatus, PaymentMethod } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { computeTotals, paymentStatus } from "@/lib/billing-math";
-import { addDateKey, dateKeyToNoonUtc, todayKey } from "@/lib/dates";
+import { dateKeyToNoonUtc, todayKey } from "@/lib/dates";
 import { invoiceInputSchema } from "@/lib/documents";
 import { money } from "@/lib/format";
 import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
@@ -11,8 +11,10 @@ import { emailBaseUrl } from "@/server/url";
 import { ensureClientPortalToken } from "@/server/clients";
 import { paymentMethodLines } from "@/lib/payment-methods";
 import { publicToken } from "@/lib/token";
-import { lineData, nextNumber } from "@/server/numbers";
-import { decimalToNumber, requireActiveCompany, requireClient, requireProperty } from "@/server/scope";
+import { assertUniqueNumber, bumpNumberCounter, lineData, nextNumber } from "@/server/numbers";
+import { saveDocumentFields } from "@/server/document-fields";
+import { dueDateForTerms, resolvedPaymentTerms } from "@/lib/payment-terms";
+import { decimalToNumber, requireActiveCompany, requireClient, resolvePropertyId } from "@/server/scope";
 
 const invoiceInclude = {
   lines: { orderBy: { sortOrder: "asc" as const } },
@@ -69,7 +71,7 @@ export async function saveInvoice(viewer: Viewer, input: unknown, id?: string) {
   const company = await requireActiveCompany(companyId, viewer);
   const data = invoiceInputSchema.parse(input);
   const client = await requireClient(companyId, data.clientId);
-  await requireProperty(companyId, data.clientId, data.propertyId);
+  const propertyId = await resolvePropertyId(companyId, data.clientId, data.propertyId);
   if (data.jobId) {
     const job = await prisma.job.findFirst({ where: { id: data.jobId, companyId, clientId: data.clientId } });
     if (!job) throw new AuthError("That job is not in your company.");
@@ -83,12 +85,14 @@ export async function saveInvoice(viewer: Viewer, input: unknown, id?: string) {
   const totals = computeTotals(data);
   const shared = {
     clientId: data.clientId,
-    propertyId: data.propertyId,
+    propertyId,
     jobId: data.jobId,
     estimateId: data.estimateId,
     title: data.title,
     issueDate: dateKeyToNoonUtc(data.issueDate),
     dueDate: dateKeyToNoonUtc(data.dueDate),
+    paymentTerms: data.paymentTerms || "NET_30",
+    salespersonId: data.salespersonId,
     taxPercent: data.taxPercent,
     discountType: data.discountType,
     discountPercent: data.discountType === "PERCENT" ? data.discountPercent ?? 0 : 0,
@@ -101,6 +105,7 @@ export async function saveInvoice(viewer: Viewer, input: unknown, id?: string) {
     taxCents: totals.taxCents,
     totalCents: totals.totalCents,
   };
+  if (data.number) await assertUniqueNumber(companyId, "invoice", data.number, id);
   if (id) {
     const existing = await prisma.invoice.findFirst({ where: { id, companyId } });
     if (!existing) return null;
@@ -113,19 +118,22 @@ export async function saveInvoice(viewer: Viewer, input: unknown, id?: string) {
         where: { id },
         data: {
           ...shared,
+          ...(data.number ? { number: data.number } : {}),
           allowCardPayments: data.allowCardPayments ?? existing.allowCardPayments,
           balanceCents: totals.totalCents - existing.amountPaidCents,
           lines: { create: lineData(data.lines) },
         },
       }),
     ]);
+    if (data.number) await bumpNumberCounter(companyId, "invoice", data.number);
+    await saveDocumentFields(companyId, "INVOICE", id, data.customFields);
     return refreshInvoice(id);
   }
-  return prisma.invoice.create({
+  const created = await prisma.invoice.create({
     data: {
       ...shared,
       companyId,
-      number: await nextNumber(companyId, "invoice"),
+      number: data.number ? await assertUniqueNumber(companyId, "invoice", data.number) : await nextNumber(companyId, "invoice"),
       publicToken: publicToken(),
       amountPaidCents: 0,
       allowCardPayments: data.allowCardPayments ?? client.allowCardPayments,
@@ -134,6 +142,9 @@ export async function saveInvoice(viewer: Viewer, input: unknown, id?: string) {
       lines: { create: lineData(data.lines) },
     },
   });
+  if (data.number) await bumpNumberCounter(companyId, "invoice", data.number);
+  await saveDocumentFields(companyId, "INVOICE", created.id, data.customFields);
+  return created;
 }
 
 async function copyFinancials(source: {
@@ -179,10 +190,13 @@ export async function createInvoiceFromEstimate(viewer: Viewer, estimateId: stri
     throw new AuthError("Approve the estimate before invoicing it.");
   }
   const financials = await copyFinancials(estimate);
+  const client = await prisma.client.findFirst({ where: { id: estimate.clientId, companyId } });
+  const paymentTerms = resolvedPaymentTerms(client?.paymentTerms, company.defaultPaymentTerms);
   return saveInvoice(viewer, {
     ...financials,
     issueDate: todayKey(),
-    dueDate: addDateKey(todayKey(), 14),
+    dueDate: dueDateForTerms(todayKey(), paymentTerms),
+    paymentTerms,
     terms: company.invoiceTerms,
     internalNote: `Created from ${estimate.number}`,
     jobId: estimate.job?.id ?? null,
@@ -199,12 +213,15 @@ export async function createInvoiceFromJob(viewer: Viewer, jobId: string) {
     include: { estimate: { include: { lines: { orderBy: { sortOrder: "asc" } } } } },
   });
   if (!job) throw new AuthError("That job is not in your company.");
+  const client = await prisma.client.findFirst({ where: { id: job.clientId, companyId } });
+  const paymentTerms = resolvedPaymentTerms(client?.paymentTerms, company.defaultPaymentTerms);
   if (job.estimate && job.estimate.status !== "DECLINED") {
     const financials = await copyFinancials(job.estimate);
     return saveInvoice(viewer, {
       ...financials,
       issueDate: todayKey(),
-      dueDate: addDateKey(todayKey(), 14),
+      dueDate: dueDateForTerms(todayKey(), paymentTerms),
+      paymentTerms,
       terms: company.invoiceTerms,
       internalNote: `Created from ${job.number}`,
       jobId: job.id,
@@ -218,7 +235,8 @@ export async function createInvoiceFromJob(viewer: Viewer, jobId: string) {
     estimateId: null,
     title: job.title,
     issueDate: todayKey(),
-    dueDate: addDateKey(todayKey(), 14),
+    dueDate: dueDateForTerms(todayKey(), paymentTerms),
+    paymentTerms,
     taxPercent: Number(company.defaultTaxPercent),
     discountType: "NONE",
     discountPercent: 0,

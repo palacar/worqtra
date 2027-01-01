@@ -34,7 +34,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-          <p className="text-xs uppercase tracking-[0.16em] text-copper">{request.number}</p>
+          <p className="text-xs uppercase tracking-[0.16em] text-copper">Request</p>
           <h1 className="font-serif text-4xl">{request.title}</h1>
           <p className="mt-2 text-sm text-stone-600">
             {request.client.name} · {office ? "opened" : copy.opened} {formatWhen(request.createdAt, false, locale)}

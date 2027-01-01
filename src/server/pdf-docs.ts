@@ -8,6 +8,7 @@ import { clientLines, companyLines, propertyLines } from "@/lib/present";
 import type { Viewer } from "@/lib/guards";
 import { getEstimate, getPublicEstimate } from "@/server/estimates";
 import { getInvoice, getPublicInvoice } from "@/server/invoices";
+import { documentCustomFields } from "@/server/document-fields";
 
 type Line = { description: string; details?: string | null; quantity: unknown; unitPriceCents: number; taxable: boolean };
 
@@ -59,31 +60,31 @@ function basePayload(input: {
 export async function estimatePdfForViewer(viewer: Viewer, id: string) {
   const estimate = await getEstimate(viewer, id);
   if (!estimate) return null;
-  return renderPdf(estimatePayload(estimate as EstimateDoc));
+  return renderPdf(await estimatePayload(estimate as EstimateDoc));
 }
 
 export async function estimatePdfForToken(token: string) {
   const estimate = await getPublicEstimate(token);
   if (!estimate) return null;
-  return renderPdf(estimatePayload(estimate));
+  return renderPdf(await estimatePayload(estimate));
 }
 
 export async function invoicePdfForViewer(viewer: Viewer, id: string) {
   const invoice = await getInvoice(viewer, id);
   if (!invoice) return null;
-  return renderPdf(invoicePayload(invoice));
+  return renderPdf(await invoicePayload(invoice));
 }
 
 export async function invoicePdfForToken(token: string) {
   const invoice = await getPublicInvoice(token);
   if (!invoice) return null;
-  return renderPdf(invoicePayload(invoice));
+  return renderPdf(await invoicePayload(invoice));
 }
 
 type EstimateDoc = NonNullable<Awaited<ReturnType<typeof getPublicEstimate>>>;
 type InvoiceDoc = NonNullable<Awaited<ReturnType<typeof getPublicInvoice>>>;
 
-function estimatePayload(estimate: EstimateDoc) {
+async function estimatePayload(estimate: EstimateDoc) {
   const status = estimateDisplayStatus(estimate);
   const payload = basePayload({
     company: estimate.company,
@@ -108,6 +109,7 @@ function estimatePayload(estimate: EstimateDoc) {
     notes: estimate.notes,
     terms: estimate.terms,
   });
+  payload.customFields = await documentCustomFields(estimate.id);
   if (estimate.signedAt) {
     payload.signature = {
       name: estimate.signedByName || estimate.decisionName || "Client",
@@ -118,7 +120,7 @@ function estimatePayload(estimate: EstimateDoc) {
   return payload;
 }
 
-function invoicePayload(invoice: InvoiceDoc) {
+async function invoicePayload(invoice: InvoiceDoc) {
   const status = invoiceDisplayStatus(invoice);
   const payload = basePayload({
     company: invoice.company,
@@ -144,6 +146,7 @@ function invoicePayload(invoice: InvoiceDoc) {
     notes: invoice.notes,
     terms: invoice.terms,
   });
+  payload.customFields = await documentCustomFields(invoice.id);
   payload.paymentLines = paymentMethodLines(invoice.company, undefined, invoice.allowCardPayments);
   return payload;
 }

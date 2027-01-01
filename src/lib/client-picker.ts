@@ -13,6 +13,10 @@ export type ClientPickerOption = {
   companyName?: string;
   email: string;
   phone: string;
+  billingLine1?: string;
+  billingCity?: string;
+  billingState?: string;
+  billingPostalCode?: string;
   properties: ClientPickerProperty[];
 };
 
@@ -44,6 +48,10 @@ export function toClientPickerOption(client: {
   companyName?: string | null;
   email: string;
   phone: string;
+  billingLine1?: string;
+  billingCity?: string;
+  billingState?: string;
+  billingPostalCode?: string;
   properties: { id: string; label: string; line1: string; city: string; state?: string; postalCode?: string }[];
 }): ClientPickerOption {
   return {
@@ -52,6 +60,10 @@ export function toClientPickerOption(client: {
     companyName: client.companyName ?? "",
     email: client.email,
     phone: client.phone,
+    billingLine1: client.billingLine1,
+    billingCity: client.billingCity,
+    billingState: client.billingState,
+    billingPostalCode: client.billingPostalCode,
     properties: client.properties.map((property) => ({
       id: property.id,
       label: property.label,

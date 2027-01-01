@@ -8,6 +8,7 @@ import { formatWhen } from "@/lib/dates";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
 import { companyLogoSrc } from "@/lib/storage";
 import { getPortalQuote, portalQuoteLabel } from "@/server/portal";
+import { documentCustomFields } from "@/server/document-fields";
 
 export const metadata = { title: "Quote" };
 
@@ -18,6 +19,7 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
   const status = estimateDisplayStatus(estimate);
   const open = status === "SENT" || status === "VIEWED" || status === "CHANGES_REQUESTED";
   const discount = Math.max(0, estimate.subtotalCents - (estimate.totalCents - estimate.taxCents));
+  const customFields = await documentCustomFields(estimate.id);
   return (
     <div className="mx-auto max-w-3xl">
       <Link href={`/portal/${token}/quotes`} className="text-sm text-copper">
@@ -55,6 +57,7 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
           totalCents={estimate.totalCents}
           notes={estimate.notes}
           terms={estimate.terms}
+          customFields={customFields}
           signature={
             estimate.signedAt
               ? { name: estimate.signedByName, signedAt: estimate.signedAt, dataUrl: estimate.signatureData }

@@ -145,6 +145,26 @@ async function seedLine(passwordHash: string) {
   const ortiz = await client(company.id, "Camille Ortiz", "camille.ortiz@email.test", "(512) 555-2190", "Invoice is overdue. Maria left a voicemail.");
   const ortizHome = await property(company.id, ortiz.id, "Home", "22 E Cesar Chavez St", "Austin", "TX", "78701");
   const westlake = await client(company.id, "Westlake Dental", "office@westlakedental.test", "(512) 555-2400", "Commercial. Pay from the office manager.");
+  await prisma.client.update({
+    where: { id: westlake.id },
+    data: {
+      companyName: "Westlake Dental",
+      useCompanyNameAsPrimary: true,
+      firstName: "Morgan",
+      lastName: "Ellis",
+      leadSource: "Referral",
+      tags: ["Commercial", "Net 30"],
+      billingSameAsProperty: false,
+      billingLine1: "100 Congress Ave",
+      billingCity: "Austin",
+      billingState: "TX",
+      billingPostalCode: "78701",
+    },
+  });
+  await prisma.clientContact.updateMany({
+    where: { clientId: westlake.id, isPrimary: true },
+    data: { firstName: "Morgan", lastName: "Ellis", roleTitle: "Office manager" },
+  });
   const westlakeOffice = await property(company.id, westlake.id, "Office", "800 W 6th St", "Austin", "TX", "78703");
   const helen = await client(company.id, "Helen Cho", "helen.cho@email.test", "(512) 555-2333", "");
   const helenHome = await property(company.id, helen.id, "Home", "14 Enfield Rd", "Austin", "TX", "78703");
@@ -716,12 +736,37 @@ function user(
   });
 }
 
-function client(companyId: string, name: string, email: string, phone: string, notes: string) {
-  return prisma.client.create({ data: { companyId, name, email, phone, notes, portalToken: publicToken() } });
+async function client(companyId: string, name: string, email: string, phone: string, notes: string) {
+  const parts = name.trim().split(/\s+/);
+  const firstName = parts[0] ?? "";
+  const lastName = parts.slice(1).join(" ");
+  const created = await prisma.client.create({
+    data: { companyId, name, firstName, lastName, email, phone, notes, portalToken: publicToken() },
+  });
+  await prisma.clientContact.create({
+    data: {
+      companyId,
+      clientId: created.id,
+      firstName,
+      lastName,
+      isPrimary: true,
+      emails: email ? { create: [{ email, label: "" }] } : undefined,
+      phones: phone ? { create: [{ phone, type: "MOBILE" }] } : undefined,
+    },
+  });
+  return created;
 }
 
-function property(companyId: string, clientId: string, label: string, line1: string, city: string, state: string, postalCode: string) {
-  return prisma.property.create({ data: { companyId, clientId, label, line1, city, state, postalCode } });
+async function property(companyId: string, clientId: string, label: string, line1: string, city: string, state: string, postalCode: string) {
+  const created = await prisma.property.create({ data: { companyId, clientId, label, line1, city, state, postalCode } });
+  const owner = await prisma.client.findUnique({ where: { id: clientId } });
+  if (owner?.billingSameAsProperty !== false) {
+    await prisma.client.update({
+      where: { id: clientId },
+      data: { billingLine1: line1, billingCity: city, billingState: state, billingPostalCode: postalCode },
+    });
+  }
+  return created;
 }
 
 function entry(

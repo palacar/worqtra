@@ -5,6 +5,9 @@ import { oneParam } from "@/lib/format";
 import { prisma } from "@/lib/db";
 import { clientOptions } from "@/server/clients";
 import { listQuoteTemplates, serializeQuoteTemplate } from "@/server/quote-templates";
+import { listCrew } from "@/server/schedule";
+import { peekNextNumber } from "@/server/numbers";
+import { accessRole } from "@/lib/guards";
 import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
@@ -21,6 +24,9 @@ export default async function NewEstimatePage({
   const clients = await clientOptions(viewer);
   const templates = await listQuoteTemplates(viewer);
   const company = await prisma.company.findUnique({ where: { id: viewer.companyId! } });
+  const team = await listCrew(viewer);
+  const fieldDefs = await prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "ESTIMATE" }, orderBy: { sortOrder: "asc" } });
+  const nextNumber = viewer.companyId ? await peekNextNumber(viewer.companyId, "estimate") : "";
   const requestId = oneParam(params.request);
   const request = requestId
     ? await prisma.request.findFirst({ where: { id: requestId, companyId: viewer.companyId! } })
@@ -47,6 +53,10 @@ export default async function NewEstimatePage({
           companyName: client.companyName,
           email: client.email,
           phone: client.phone,
+          billingLine1: client.billingLine1,
+          billingCity: client.billingCity,
+          billingState: client.billingState,
+          billingPostalCode: client.billingPostalCode,
           properties: client.properties.map((property) => ({
             id: property.id,
             label: property.label,
@@ -56,9 +66,12 @@ export default async function NewEstimatePage({
             postalCode: property.postalCode,
           })),
         }))}
-        defaults={{ taxPercent: Number(company?.defaultTaxPercent ?? 0), terms: company?.estimateTerms ?? "" }}
+        team={team.map((person) => ({ id: person.id, name: person.name }))}
+        fieldDefs={fieldDefs.map((field) => ({ id: field.id, label: field.label }))}
+        canCustomizeFields={accessRole(viewer) === "ADMIN"}
+        defaults={{ taxPercent: Number(company?.defaultTaxPercent ?? 0), terms: company?.estimateTerms ?? "", nextNumber }}
         initial={{
-          clientId: request?.clientId ?? "",
+          clientId: request?.clientId ?? oneParam(params.client) ?? "",
           propertyId: request?.propertyId,
           title: request?.title ?? "",
           issueDate: today,

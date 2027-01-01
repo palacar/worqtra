@@ -64,6 +64,9 @@ export async function queueVisitReminders(visitId: string) {
     data: { status: "CANCELED" },
   });
   const offsets = visit.technician?.reminderOffsets?.length ? visit.technician.reminderOffsets : visit.company.reminderOffsets;
+  const client = visit.job?.client ?? visit.request?.client;
+  const { clientCommSettings } = await import("@/lib/client-identity");
+  const clientRemindersOn = client ? clientCommSettings(visit.company, client).visitReminderEnabled : visit.company.visitReminderEnabled !== false;
   for (const offset of offsets) {
     const sendAt = new Date(visit.startsAt.getTime() - offset * 60 * 60 * 1000);
     if (sendAt.getTime() <= Date.now()) continue;
@@ -83,8 +86,7 @@ export async function queueVisitReminders(visitId: string) {
       });
     }
   }
-  if (visit.company.clientReminderHours && visit.company.clientReminderHours > 0) {
-    const client = visit.job?.client ?? visit.request?.client;
+  if (clientRemindersOn && visit.company.clientReminderHours && visit.company.clientReminderHours > 0) {
     const sendAt = new Date(visit.startsAt.getTime() - visit.company.clientReminderHours * 60 * 60 * 1000);
     if (client && sendAt.getTime() > Date.now()) {
       await prisma.scheduledNotice.upsert({
@@ -132,6 +134,11 @@ export async function sendClientAppointmentNotice(
     link,
     logoUrl: logo ? `${baseUrl}${logo}` : null,
   });
+  const { clientCommSettings } = await import("@/lib/client-identity");
+  const settings = clientCommSettings(visit.company, client);
+  if (event === "reminder" && !settings.visitReminderEnabled) {
+    return { status: "SKIPPED" as const, error: null };
+  }
   if (channels.email && client.email) {
     return deliverEmail({
       to: client.email,

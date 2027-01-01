@@ -176,7 +176,7 @@ function toCard(thread: Thread, now: Date): PipelineCard | null {
       column,
       title: request.title,
       clientName,
-      meta: request.number,
+      meta: "Request",
       amountCents: null,
       status: request.status,
       href: `/requests/${request.id}`,

@@ -14,6 +14,7 @@ export function SendDialog({
   number,
   clientName,
   defaultTo,
+  recipients = [],
   defaultSubject,
   defaultMessage,
   open,
@@ -25,6 +26,7 @@ export function SendDialog({
   number: string;
   clientName: string;
   defaultTo: string;
+  recipients?: { email: string; label: string; primary: boolean }[];
   defaultSubject: string;
   defaultMessage: string;
   open?: boolean;
@@ -36,7 +38,11 @@ export function SendDialog({
   const [internalOpen, setInternalOpen] = useState(false);
   const dialogOpen = open ?? internalOpen;
   const setDialogOpen = onOpenChange ?? setInternalOpen;
-  const [to, setTo] = useState(defaultTo);
+  const [to, setTo] = useState("");
+  const [selected, setSelected] = useState<string[]>(() => {
+    const primary = recipients.filter((item) => item.primary).map((item) => item.email);
+    return primary.length ? primary : defaultTo ? [defaultTo] : [];
+  });
   const [subject, setSubject] = useState(defaultSubject);
   const [message, setMessage] = useState(defaultMessage);
   const [sendCopy, setSendCopy] = useState(false);
@@ -49,10 +55,12 @@ export function SendDialog({
 
   useEffect(() => {
     if (!dialogOpen) return;
-    setTo(defaultTo);
+    setTo("");
+    const primary = recipients.filter((item) => item.primary).map((item) => item.email);
+    setSelected(primary.length ? primary : defaultTo ? [defaultTo] : []);
     setSubject(defaultSubject);
     setMessage(defaultMessage);
-  }, [defaultMessage, defaultSubject, defaultTo, dialogOpen]);
+  }, [defaultMessage, defaultSubject, defaultTo, dialogOpen, recipients]);
   const pdfName = `${noun}_${number}.pdf`;
 
   async function onSubmit(event: React.FormEvent) {
@@ -60,7 +68,13 @@ export function SendDialog({
     setPending(true);
     setError(null);
     const body = new FormData();
-    body.set("to", to);
+    const chosen = [...new Set([...selected, ...to.split(/[,\s]+/).map((item) => item.trim()).filter(Boolean)])];
+    if (chosen.length === 0) {
+      setPending(false);
+      setError("Choose at least one recipient.");
+      return;
+    }
+    body.set("to", chosen.join(", "));
     body.set("subject", subject);
     body.set("message", message);
     body.set("sendCopy", sendCopy ? "true" : "false");
@@ -97,8 +111,29 @@ export function SendDialog({
           <form onSubmit={onSubmit} className="grid gap-5 md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
             <div className="space-y-3">
               <div>
-                <Label htmlFor={`${id}-to`}>To</Label>
-                <Input id={`${id}-to`} value={to} onChange={(event) => setTo(event.target.value)} required />
+                <Label>Recipients</Label>
+                <div className="mt-1 space-y-2 rounded-lg border border-line p-3">
+                  {(recipients.length ? recipients : defaultTo ? [{ email: defaultTo, label: clientName, primary: true }] : []).map((item) => (
+                    <label key={item.email} className="flex items-start gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={selected.includes(item.email)}
+                        onChange={(event) =>
+                          setSelected((current) =>
+                            event.target.checked ? [...current, item.email] : current.filter((email) => email !== item.email),
+                          )
+                        }
+                      />
+                      <span>
+                        {item.label}
+                        <span className="block text-xs text-stone-500">{item.email}{item.primary ? " · Primary" : ""}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <Label htmlFor={`${id}-to`} className="mt-2 block">Additional emails</Label>
+                <Input id={`${id}-to`} value={to} onChange={(event) => setTo(event.target.value)} placeholder="Optional extra emails" />
               </div>
               <div>
                 <Label htmlFor={`${id}-subject`}>Subject</Label>

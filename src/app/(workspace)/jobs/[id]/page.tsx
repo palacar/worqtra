@@ -54,7 +54,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-          <p className="text-xs uppercase tracking-[0.16em] text-copper">{job.number}</p>
+          <p className="text-xs uppercase tracking-[0.16em] text-copper">Job #{job.number}</p>
           <h1 className="font-serif text-4xl">{job.title}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge status={job.status} lang={lang} />
@@ -198,7 +198,12 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             </div>
             {job.estimate ? (
               <Link className="mt-3 block text-sm text-copper" href={`/estimates/${job.estimate.id}`}>
-                Estimate {job.estimate.number}
+                Quote #{job.estimate.number}
+              </Link>
+            ) : null}
+            {job.request ? (
+              <Link className="mt-2 block text-sm text-copper" href={`/requests/${job.request.id}`}>
+                Converted from request
               </Link>
             ) : null}
             <Link className="mt-2 block text-sm text-copper" href="/schedule">

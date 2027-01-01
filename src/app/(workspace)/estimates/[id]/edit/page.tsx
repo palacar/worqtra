@@ -5,6 +5,9 @@ import { dateKeyFromUtcNoon } from "@/lib/dates";
 import { clientOptions } from "@/server/clients";
 import { getEstimate } from "@/server/estimates";
 import { listQuoteTemplates, serializeQuoteTemplate } from "@/server/quote-templates";
+import { listCrew } from "@/server/schedule";
+import { prisma } from "@/lib/db";
+import { accessRole } from "@/lib/guards";
 import { requireViewer } from "@/server/viewer";
 
 export const metadata = { title: "Edit estimate" };
@@ -12,7 +15,14 @@ export const metadata = { title: "Edit estimate" };
 export default async function EditEstimatePage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireViewer();
   const { id } = await params;
-  const [estimate, clients, templates] = await Promise.all([getEstimate(viewer, id), clientOptions(viewer), listQuoteTemplates(viewer)]);
+  const [estimate, clients, templates, team, fieldDefs, customFields] = await Promise.all([
+    getEstimate(viewer, id),
+    clientOptions(viewer),
+    listQuoteTemplates(viewer),
+    listCrew(viewer),
+    prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "ESTIMATE" }, orderBy: { sortOrder: "asc" } }),
+    prisma.documentFieldValue.findMany({ where: { documentId: id } }),
+  ]);
   if (!estimate) notFound();
   return (
     <div>
@@ -27,11 +37,21 @@ export default async function EditEstimatePage({ params }: { params: Promise<{ i
           companyName: client.companyName,
           email: client.email,
           phone: client.phone,
+          billingLine1: client.billingLine1,
+          billingCity: client.billingCity,
+          billingState: client.billingState,
+          billingPostalCode: client.billingPostalCode,
           properties: client.properties.map((property) => ({ id: property.id, label: property.label, line1: property.line1, city: property.city, state: property.state, postalCode: property.postalCode })),
         }))}
+        team={team.map((person) => ({ id: person.id, name: person.name }))}
+        fieldDefs={fieldDefs.map((field) => ({ id: field.id, label: field.label }))}
+        canCustomizeFields={accessRole(viewer) === "ADMIN"}
         defaults={{ taxPercent: Number(estimate.taxPercent), terms: estimate.terms }}
         initial={{
           id: estimate.id,
+          number: estimate.number,
+          salespersonId: estimate.salespersonId,
+          customFields: customFields.map((field) => ({ fieldId: field.fieldId, value: field.value })),
           clientId: estimate.clientId,
           propertyId: estimate.propertyId,
           title: estimate.title,

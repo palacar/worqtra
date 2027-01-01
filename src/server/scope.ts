@@ -28,10 +28,17 @@ export async function requireClient(companyId: string, clientId: string) {
 }
 
 export async function requireProperty(companyId: string, clientId: string, propertyId: string | null) {
-  if (!propertyId) return null;
-  const property = await prisma.property.findFirst({ where: { id: propertyId, companyId, clientId } });
-  if (!property) throw new AuthError("That property does not belong to this client.");
-  return property;
+  if (propertyId) {
+    const property = await prisma.property.findFirst({ where: { id: propertyId, companyId, clientId } });
+    if (!property) throw new AuthError("Choose one of your properties.");
+    return property;
+  }
+  return prisma.property.findFirst({ where: { companyId, clientId }, orderBy: { createdAt: "asc" } });
+}
+
+export async function resolvePropertyId(companyId: string, clientId: string, propertyId?: string | null) {
+  const property = await requireProperty(companyId, clientId, propertyId || null);
+  return property?.id ?? null;
 }
 
 export function technicianSeesJob(

@@ -118,7 +118,9 @@ export function PropertyForm({ clientId }: { clientId: string }) {
           addPropertyAction(clientId, {
             label: String(data.get("label") ?? ""),
             line1: String(data.get("line1") ?? ""),
+            unit: String(data.get("unit") ?? ""),
             line2: String(data.get("line2") ?? ""),
+            accessNotes: String(data.get("accessNotes") ?? ""),
             city: String(data.get("city") ?? ""),
             state: String(data.get("state") ?? ""),
             postalCode: String(data.get("postalCode") ?? ""),
@@ -134,6 +136,14 @@ export function PropertyForm({ clientId }: { clientId: string }) {
       <div>
         <Label htmlFor="line1">Street</Label>
         <Input id="line1" name="line1" required />
+      </div>
+      <div>
+        <Label htmlFor="unit">Unit</Label>
+        <Input id="unit" name="unit" />
+      </div>
+      <div className="sm:col-span-2">
+        <Label htmlFor="accessNotes">Gate code or access notes</Label>
+        <Input id="accessNotes" name="accessNotes" />
       </div>
       <div>
         <Label htmlFor="city">City</Label>
@@ -239,11 +249,11 @@ export function RequestForm({
   );
 }
 
-export function JobForm({ clients }: { clients: ClientPickerOption[] }) {
+export function JobForm({ clients, initialClientId = "" }: { clients: ClientPickerOption[]; initialClientId?: string }) {
   const { error, pending, submit } = useSubmit();
   const [clientChoices, setClientChoices] = useState(clients);
-  const [clientId, setClientId] = useState("");
-  const [propertyId, setPropertyId] = useState("");
+  const [clientId, setClientId] = useState(initialClientId);
+  const [propertyId, setPropertyId] = useState(clients.find((client) => client.id === initialClientId)?.properties[0]?.id ?? "");
   const client = clientChoices.find((item) => item.id === clientId);
   return (
     <form

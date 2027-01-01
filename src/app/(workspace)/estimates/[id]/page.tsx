@@ -14,7 +14,8 @@ import { EstimateMoreMenu } from "@/components/record-menus";
 import { QuoteThread } from "@/components/quote-thread";
 import { SignedApproval } from "@/components/signed-approval";
 import { decideEstimateAction, invoiceFromEstimateAction, jobFromEstimateAction } from "@/server/actions";
-import { ensureClientPortalToken } from "@/server/clients";
+import { clientRecipientOptions, ensureClientPortalToken } from "@/server/clients";
+import { documentCustomFields } from "@/server/document-fields";
 import { getEstimate, listMessages } from "@/server/estimates";
 import { listQuoteMessages } from "@/server/portal";
 import { appBaseUrl } from "@/server/url";
@@ -49,8 +50,10 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
     number: estimate.number,
     clientName: estimate.client.name,
     defaultTo: estimate.client.email,
+    recipients: await clientRecipientOptions(estimate.clientId, estimate.companyId),
     ...emailDraft,
   };
+  const customFields = await documentCustomFields(estimate.id);
   return (
     <div>
       <div className="mb-4 flex items-center justify-end gap-2">
@@ -64,7 +67,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
         companyName={estimate.company.name}
         companyLines={companyLines(estimate.company)}
         docType="Estimate"
-        number={estimate.number}
+        number={`#${estimate.number}`}
         status={status}
         title={estimate.title}
         descriptionOfWork={estimate.descriptionOfWork}
@@ -89,6 +92,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
         totalCents={estimate.totalCents}
         notes={estimate.notes}
         terms={estimate.terms}
+        customFields={customFields}
         signature={
           estimate.signedAt
             ? { name: estimate.signedByName, signedAt: estimate.signedAt, dataUrl: estimate.signatureData }
@@ -164,12 +168,12 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
           </ul>
           {estimate.job ? (
             <Link className="mt-3 block text-sm text-copper" href={`/jobs/${estimate.job.id}`}>
-              Job {estimate.job.number}
+              Job #{estimate.job.number}
             </Link>
           ) : null}
           {estimate.request ? (
             <Link className="mt-3 block text-sm text-copper" href={`/requests/${estimate.request.id}`}>
-              Request {estimate.request.number}
+              Converted from request
             </Link>
           ) : null}
         </div>

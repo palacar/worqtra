@@ -19,6 +19,7 @@ export type PdfPayload = {
   totals: { label: string; value: string; emphasis?: boolean }[];
   notes: string;
   terms: string;
+  customFields?: { label: string; value: string }[];
   paymentLines?: string[];
   signature?: { name: string; signedAt: string; dataUrl: string | null } | null;
 };
@@ -162,6 +163,7 @@ export function renderPdf(payload: PdfPayload) {
       y += pdf.heightOfString(body.trim(), { width }) + 6;
     };
     writeBlock("DESCRIPTION OF WORK", payload.descriptionOfWork ?? "");
+    for (const field of payload.customFields ?? []) writeBlock(field.label.toUpperCase(), field.value);
     writeBlock("NOTES", payload.notes);
     writeBlock("TERMS", payload.terms);
     writeBlock("PAYMENT OPTIONS", (payload.paymentLines ?? []).join("\n"));

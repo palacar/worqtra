@@ -13,7 +13,7 @@ export default async function RequestPrintPage({ params }: { params: Promise<{ i
   if (!request) notFound();
   return (
     <main className="mx-auto max-w-2xl bg-white p-8 text-[#0f172a]">
-      <p className="text-xs uppercase tracking-[0.16em] text-copper">{request.number}</p>
+      <p className="text-xs uppercase tracking-[0.16em] text-copper">Request</p>
       <h1 className="font-serif text-4xl">{request.title}</h1>
       <p className="mt-2 text-sm text-[#64748b]">
         {request.client.name} · {formatWhen(request.createdAt)}

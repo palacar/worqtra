@@ -17,7 +17,8 @@ import { clientLines, companyLines, propertyLines } from "@/lib/present";
 import { readUploadDataUrl } from "@/lib/storage";
 import { voidInvoiceAction } from "@/server/actions";
 import { listMessages } from "@/server/estimates";
-import { ensureClientPortalToken } from "@/server/clients";
+import { clientRecipientOptions, ensureClientPortalToken } from "@/server/clients";
+import { documentCustomFields } from "@/server/document-fields";
 import { getInvoice } from "@/server/invoices";
 import { appBaseUrl } from "@/server/url";
 import { createsBlocked } from "@/server/scope";
@@ -48,8 +49,10 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     number: invoice.number,
     clientName: invoice.client.name,
     defaultTo: invoice.client.email,
+    recipients: await clientRecipientOptions(invoice.clientId, invoice.companyId),
     ...emailDraft,
   };
+  const customFields = await documentCustomFields(invoice.id);
   return (
     <div>
       <div className="mb-4 flex items-center justify-end gap-2">
@@ -66,7 +69,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         companyName={invoice.company.name}
         companyLines={companyLines(invoice.company)}
         docType="Invoice"
-        number={invoice.number}
+        number={`#${invoice.number}`}
         status={status}
         title={invoice.title}
         billTo={clientLines(invoice.client)}
@@ -74,6 +77,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         meta={[
           { label: "Issued", value: formatWhen(invoice.issueDate) },
           { label: "Due", value: formatWhen(invoice.dueDate) },
+          ...(invoice.job ? [{ label: "Invoice for", value: `Job #${invoice.job.number}` }] : []),
         ]}
         lines={invoice.lines.map((line) => ({
           description: line.description,
@@ -91,6 +95,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         balanceCents={invoice.balanceCents}
         notes={invoice.notes}
         terms={invoice.terms}
+        customFields={customFields}
       />
       <aside className="no-print space-y-4">
         <div className="rounded-2xl border border-line bg-paper p-4">

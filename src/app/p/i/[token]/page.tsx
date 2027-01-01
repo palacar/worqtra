@@ -10,6 +10,7 @@ import { clientLines, companyLines, propertyLines } from "@/lib/present";
 import { companyIconMetadata } from "@/lib/company-icons";
 import { companyLogoSrc, readUploadDataUrl } from "@/lib/storage";
 import { confirmCheckout, getPublicInvoice, markInvoiceViewed } from "@/server/invoices";
+import { documentCustomFields } from "@/server/document-fields";
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
   const invoice = await getPublicInvoice((await params).token);
@@ -39,6 +40,7 @@ export default async function PublicInvoicePage({
   if (!invoice) notFound();
   const status = invoiceDisplayStatus(invoice);
   const logoUrl = companyLogoSrc(invoice.company);
+  const customFields = await documentCustomFields(invoice.id);
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-4 py-8">
       <header className="mb-6 rounded-2xl px-5 py-4" style={{ background: invoice.company.brandColor, color: onBrandText(invoice.company.brandColor) }}>
@@ -78,6 +80,7 @@ export default async function PublicInvoicePage({
         balanceCents={invoice.balanceCents}
         notes={invoice.notes}
         terms={invoice.terms}
+        customFields={customFields}
       />
       <div className="no-print mt-6">
         <InvoicePaymentOptions

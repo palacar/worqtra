@@ -72,7 +72,7 @@ export function technicianForbiddenPath(pathname: string) {
   if (/^\/requests\/(?!new$)[^/]+$/.test(pathname)) return false;
   if (pathname === "/jobs/new" || pathname.startsWith("/jobs/new/")) return true;
   const blocked = ["/pipeline", "/clients", "/estimates", "/invoices", "/requests", "/bookkeeping", "/reports", "/team", "/expenses", "/opportunities"];
-  const blockedApi = ["/api/estimates", "/api/invoices", "/api/reports", "/api/expenses", "/api/opportunities", "/api/vendor", "/api/settings"];
+  const blockedApi = ["/api/estimates", "/api/invoices", "/api/reports", "/api/expenses", "/api/opportunities", "/api/vendor", "/api/settings", "/api/clients"];
   return blocked.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)) || blockedApi.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 

@@ -165,7 +165,7 @@ export default async function SchedulePage({
         jobs={openJobs.map((job) => ({ id: job.id, label: `${job.number} · ${job.title} · ${job.client.name}` }))}
         requests={requests
           .filter((request) => request.status !== "LOST" && request.status !== "CLOSED")
-          .map((request) => ({ id: request.id, label: `${request.number} · ${request.title} · ${request.client.name}` }))}
+          .map((request) => ({ id: request.id, label: `${request.title} · ${request.client.name}` }))}
         people={crew.map((person) => ({ id: person.id, name: person.name }))}
         locale={locale}
         labels={technician ? { openDay: copy.openDay, request: copy.request, job: copy.job } : undefined}

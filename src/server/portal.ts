@@ -118,13 +118,8 @@ export async function submitPortalRequest(
   if (title.length > 160) throw new AuthError("Keep the title under 160 characters.");
   const description = input.description.trim();
   if (description.length > 4000) throw new AuthError("Keep the details under 4,000 characters.");
-  const propertyId = input.propertyId || null;
-  if (propertyId) {
-    const property = await prisma.property.findFirst({
-      where: { id: propertyId, clientId: client.id, companyId: client.companyId },
-    });
-    if (!property) throw new AuthError("Choose one of your properties.");
-  }
+  const { resolvePropertyId } = await import("@/server/scope");
+  const propertyId = await resolvePropertyId(client.companyId, client.id, input.propertyId);
   const author = await prisma.user.findFirst({
     where: { companyId: client.companyId, active: true, role: { in: ["ADMIN", "MANAGER"] } },
     orderBy: { createdAt: "asc" },

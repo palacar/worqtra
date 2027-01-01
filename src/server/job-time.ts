@@ -23,7 +23,7 @@ export async function listJobTime(viewer: Viewer, fromKey: string, toKey: string
     userId: entry.userId,
     userName: entry.user.name,
     jobId: entry.jobId,
-    jobLabel: entry.job ? `${entry.job.number} · ${entry.job.title}` : entry.request ? `${entry.request.number} · ${entry.request.title}` : "Visit",
+    jobLabel: entry.job ? `${entry.job.number} · ${entry.job.title}` : entry.request ? entry.request.title : "Visit",
     checkInAt: entry.checkInAt,
     checkOutAt: entry.checkOutAt,
     outcome: entry.outcome,

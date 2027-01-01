@@ -9,7 +9,7 @@ import { AuthError } from "@/lib/guards";
 import { clearSessionCookie, setSessionCookie } from "@/lib/session";
 import type { PipelineColumnId } from "@/lib/pipeline";
 import { asActionError, type ActionResult } from "@/server/errors";
-import { addProperty, saveClient } from "@/server/clients";
+import { addProperty, archiveClient, saveClient } from "@/server/clients";
 import { saveRequest } from "@/server/requests";
 import { createExpense, reviewExpense } from "@/server/expenses";
 import {
@@ -167,6 +167,17 @@ export async function saveClientAction(input: unknown, id?: string) {
     return { id: client.id };
   });
   if (result.ok) refresh("/clients", `/clients/${result.id}`);
+  return result;
+}
+
+export async function archiveClientAction(id: string, archived: boolean) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const client = await archiveClient(viewer, id, archived);
+    if (!client) throw new Error("Missing client");
+    return { id: client.id };
+  });
+  if (result.ok) refresh("/clients", `/clients/${id}`);
   return result;
 }
 

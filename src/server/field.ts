@@ -66,7 +66,7 @@ export async function requireFieldTarget(viewer: Viewer, target: FieldTarget) {
   } else if (!can(accessRole(viewer), "pipeline.view")) {
     throw new AuthError("Your role cannot do that.");
   }
-  return { companyId, jobId: null as string | null, requestId: request.id, label: request.number };
+  return { companyId, jobId: null as string | null, requestId: request.id, label: request.title };
 }
 
 export async function listFieldWork(viewer: Viewer, target: FieldTarget) {
@@ -186,6 +186,8 @@ async function completeCurrentVisit(companyId: string, target: FieldTarget, user
       where: { id: target.jobId },
       data: { status: "COMPLETED", returnTripNeeded: false },
     });
+    const { sendJobClosureFollowUp } = await import("@/server/client-followups");
+    await sendJobClosureFollowUp(target.jobId).catch(() => null);
   }
 }
 
@@ -216,7 +218,7 @@ async function notifyOfficeOutcome(input: {
     where: { companyId: input.companyId, checkInId: input.checkInId },
     orderBy: { createdAt: "asc" },
   });
-  const recordLabel = job ? `${job.number} · ${job.title}` : request ? `${request.number} · ${request.title}` : "Visit";
+  const recordLabel = job ? `${job.number} · ${job.title}` : request ? request.title : "Visit";
   const clientName = job?.client.name ?? request?.client.name ?? "";
   const property = job?.property ?? request?.property ?? null;
   const address = property ? formatAddress(property).replaceAll("\n", ", ") : "No property on file";

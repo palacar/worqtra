@@ -11,6 +11,7 @@ import { clientLines, companyLines, propertyLines } from "@/lib/present";
 import { companyIconMetadata } from "@/lib/company-icons";
 import { companyLogoSrc, readUploadDataUrl } from "@/lib/storage";
 import { getPublicEstimate, markEstimateViewed } from "@/server/estimates";
+import { documentCustomFields } from "@/server/document-fields";
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
   const estimate = await getPublicEstimate((await params).token);
@@ -33,6 +34,7 @@ export default async function PublicEstimatePage({ params }: { params: Promise<{
   const discount = Math.max(0, estimate.subtotalCents - (estimate.totalCents - estimate.taxCents));
   const decided = estimate.status === "APPROVED" || estimate.status === "DECLINED" || estimate.status === "CONVERTED";
   const logoUrl = companyLogoSrc(estimate.company);
+  const customFields = await documentCustomFields(estimate.id);
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-4 py-8">
       <header className="mb-6 rounded-2xl px-5 py-4" style={{ background: estimate.company.brandColor, color: onBrandText(estimate.company.brandColor) }}>
@@ -70,6 +72,7 @@ export default async function PublicEstimatePage({ params }: { params: Promise<{
         totalCents={estimate.totalCents}
         notes={estimate.notes}
         terms={estimate.terms}
+        customFields={customFields}
         signature={
           estimate.signedAt
             ? { name: estimate.signedByName, signedAt: estimate.signedAt, dataUrl: estimate.signatureData }

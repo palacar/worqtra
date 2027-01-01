@@ -21,19 +21,18 @@ export default async function PortalRequestsPage({ params }: { params: Promise<{
         </div>
         <PortalRequestForm token={token} properties={data.properties.map((property) => ({ id: property.id, label: property.label }))} />
       </div>
-      <PortalSearch placeholder="Search address, request number, or title" />
+        <PortalSearch placeholder="Search address or title" />
       <ul className="space-y-3">
         {data.requests.map((request) => (
           <li
             key={request.id}
             data-portal-card
-            data-search={`${request.number} ${request.title} ${request.description} ${portalAddress(request.property)}`}
+            data-search={`${request.title} ${request.description} ${portalAddress(request.property)}`}
             className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="font-medium">{request.number}</p>
-                <p className="text-sm text-[#0f172a]">{request.title}</p>
+                <p className="font-medium">{request.title}</p>
                 <p className="mt-1 text-sm text-[#64748b]">{portalAddress(request.property)}</p>
               </div>
               <span className="text-sm text-[#64748b]">{statusLabel(request.status)}</span>

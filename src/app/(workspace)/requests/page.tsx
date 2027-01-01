@@ -19,7 +19,7 @@ export default async function RequestsPage() {
     <div>
       <PageHeader eyebrow="Work" title="Requests" description="Inbound work before it becomes an estimate." action={blocked ? undefined : { href: "/requests/new", label: "New request" }} />
       {blocked ? <div className="mb-4"><SuspendedCreateNotice /></div> : null}
-      <ListSearch targetId="requests-list" placeholder="Search number, title, client, address, or description" />
+      <ListSearch targetId="requests-list" placeholder="Search title, client, address, or description" />
       <div id="requests-list" className="overflow-x-auto rounded-2xl border border-line bg-paper">
         <table className="w-full min-w-[640px] text-sm">
           <tbody>
@@ -27,13 +27,12 @@ export default async function RequestsPage() {
               <tr
                 key={request.id}
                 className="border-t border-line"
-                data-search={`${request.number} ${request.title} ${request.client.name} ${request.property ? formatAddress(request.property) : ""} ${request.description}`}
+                data-search={`${request.title} ${request.client.name} ${request.property ? formatAddress(request.property) : ""} ${request.description}`}
               >
                 <td className="px-4 py-3">
                   <Link className="font-medium text-copper" href={`/requests/${request.id}`}>
-                    {request.number}
+                    {request.title}
                   </Link>
-                  <p>{request.title}</p>
                 </td>
                 <td className="px-4 py-3">{request.client.name}</td>
                 <td className="px-4 py-3">

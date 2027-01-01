@@ -3,6 +3,9 @@ import { DocumentForm } from "@/components/document-form";
 import { PageHeader } from "@/components/page-header";
 import { dateKeyFromUtcNoon } from "@/lib/dates";
 import { clientOptions } from "@/server/clients";
+import { listCrew } from "@/server/schedule";
+import { prisma } from "@/lib/db";
+import { accessRole } from "@/lib/guards";
 import { getInvoice } from "@/server/invoices";
 import { requireViewer } from "@/server/viewer";
 
@@ -11,7 +14,13 @@ export const metadata = { title: "Edit invoice" };
 export default async function EditInvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireViewer();
   const { id } = await params;
-  const [invoice, clients] = await Promise.all([getInvoice(viewer, id), clientOptions(viewer)]);
+  const [invoice, clients, team, fieldDefs, customFields] = await Promise.all([
+    getInvoice(viewer, id),
+    clientOptions(viewer),
+    listCrew(viewer),
+    prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "INVOICE" }, orderBy: { sortOrder: "asc" } }),
+    prisma.documentFieldValue.findMany({ where: { documentId: id } }),
+  ]);
   if (!invoice) notFound();
   return (
     <div>
@@ -26,11 +35,24 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
           email: client.email,
           phone: client.phone,
           allowCardPayments: client.allowCardPayments,
+          paymentTerms: client.paymentTerms,
+          billingLine1: client.billingLine1,
+          billingCity: client.billingCity,
+          billingState: client.billingState,
+          billingPostalCode: client.billingPostalCode,
           properties: client.properties.map((property) => ({ id: property.id, label: property.label, line1: property.line1, city: property.city, state: property.state, postalCode: property.postalCode })),
         }))}
-        defaults={{ taxPercent: Number(invoice.taxPercent), terms: invoice.terms }}
+        team={team.map((person) => ({ id: person.id, name: person.name }))}
+        fieldDefs={fieldDefs.map((field) => ({ id: field.id, label: field.label }))}
+        canCustomizeFields={accessRole(viewer) === "ADMIN"}
+        defaults={{ taxPercent: Number(invoice.taxPercent), terms: invoice.terms, paymentTerms: invoice.company.defaultPaymentTerms }}
         initial={{
           id: invoice.id,
+          number: invoice.number,
+          paymentTerms: invoice.paymentTerms,
+          salespersonId: invoice.salespersonId,
+          jobNumber: invoice.job ? `Job #${invoice.job.number}` : null,
+          customFields: customFields.map((field) => ({ fieldId: field.fieldId, value: field.value })),
           clientId: invoice.clientId,
           propertyId: invoice.propertyId,
           title: invoice.title,

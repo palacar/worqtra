@@ -72,6 +72,7 @@ export function EstimateMoreMenu({
     number: string;
     clientName: string;
     defaultTo: string;
+    recipients?: { email: string; label: string; primary: boolean }[];
     defaultSubject: string;
     defaultMessage: string;
   };
@@ -180,6 +181,7 @@ export function InvoiceMoreMenu({
     number: string;
     clientName: string;
     defaultTo: string;
+    recipients?: { email: string; label: string; primary: boolean }[];
     defaultSubject: string;
     defaultMessage: string;
   };

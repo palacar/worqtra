@@ -10,9 +10,10 @@ import { companyLogoSrc } from "@/lib/storage";
 import { emailBaseUrl } from "@/server/url";
 import { ensureClientPortalToken } from "@/server/clients";
 import { publicToken } from "@/lib/token";
-import { lineData, nextNumber } from "@/server/numbers";
+import { assertUniqueNumber, bumpNumberCounter, lineData, nextNumber } from "@/server/numbers";
+import { saveDocumentFields } from "@/server/document-fields";
 import { notifyQuoteDecision, recordClientQuoteView } from "@/server/notifications";
-import { decimalToNumber, requireActiveCompany, requireClient, requireProperty } from "@/server/scope";
+import { decimalToNumber, requireActiveCompany, requireClient, resolvePropertyId } from "@/server/scope";
 
 const estimateInclude = {
   lines: { orderBy: { sortOrder: "asc" as const } },
@@ -78,7 +79,7 @@ export async function saveEstimate(viewer: Viewer, input: unknown, id?: string) 
   await requireActiveCompany(companyId, viewer);
   const data = estimateInputSchema.parse(input);
   await requireClient(companyId, data.clientId);
-  await requireProperty(companyId, data.clientId, data.propertyId);
+  const propertyId = await resolvePropertyId(companyId, data.clientId, data.propertyId);
   if (data.requestId) {
     const request = await prisma.request.findFirst({
       where: { id: data.requestId, companyId, clientId: data.clientId },
@@ -88,7 +89,7 @@ export async function saveEstimate(viewer: Viewer, input: unknown, id?: string) 
   const totals = totalsFor(data);
   const shared = {
     clientId: data.clientId,
-    propertyId: data.propertyId,
+    propertyId,
     requestId: data.requestId,
     title: data.title,
     issueDate: dateKeyToNoonUtc(data.issueDate),
@@ -101,10 +102,12 @@ export async function saveEstimate(viewer: Viewer, input: unknown, id?: string) 
     notes: data.notes ?? "",
     terms: data.terms ?? "",
     internalNote: data.internalNote ?? "",
+    salespersonId: data.salespersonId,
     subtotalCents: totals.subtotalCents,
     taxCents: totals.taxCents,
     totalCents: totals.totalCents,
   };
+  if (data.number) await assertUniqueNumber(companyId, "estimate", data.number, id);
   if (id) {
     const existing = await prisma.estimate.findFirst({ where: { id, companyId } });
     if (!existing) return null;
@@ -115,7 +118,7 @@ export async function saveEstimate(viewer: Viewer, input: unknown, id?: string) 
       prisma.estimateLine.deleteMany({ where: { estimateId: id } }),
       prisma.estimate.update({
         where: { id },
-        data: { ...shared, lines: { create: lineData(data.lines) } },
+        data: { ...shared, ...(data.number ? { number: data.number } : {}), lines: { create: lineData(data.lines) } },
       }),
     ]);
     if (data.requestId) {
@@ -124,13 +127,15 @@ export async function saveEstimate(viewer: Viewer, input: unknown, id?: string) 
         data: { status: "CONVERTED" },
       });
     }
+    if (data.number) await bumpNumberCounter(companyId, "estimate", data.number);
+    await saveDocumentFields(companyId, "ESTIMATE", id, data.customFields);
     return prisma.estimate.findFirst({ where: { id, companyId } });
   }
   const created = await prisma.estimate.create({
     data: {
       ...shared,
       companyId,
-      number: await nextNumber(companyId, "estimate"),
+      number: data.number ? await assertUniqueNumber(companyId, "estimate", data.number) : await nextNumber(companyId, "estimate"),
       publicToken: publicToken(),
       createdById: viewer.userId,
       lines: { create: lineData(data.lines) },
@@ -142,6 +147,8 @@ export async function saveEstimate(viewer: Viewer, input: unknown, id?: string) 
       data: { status: "CONVERTED" },
     });
   }
+  if (data.number) await bumpNumberCounter(companyId, "estimate", data.number);
+  await saveDocumentFields(companyId, "ESTIMATE", created.id, data.customFields);
   return created;
 }
 
@@ -233,9 +240,6 @@ export async function sendEstimate(
     where: { id: estimate.id },
     data: { status: nextStatus, sentAt: new Date() },
   });
-  if (estimate.client.email !== to) {
-    await prisma.client.update({ where: { id: estimate.clientId }, data: { email: to } });
-  }
   return { link, delivery: delivered.status, error: delivered.error };
 }
 

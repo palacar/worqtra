@@ -186,8 +186,9 @@ describe("workspace search", () => {
     assert.match(titles(byAddress.groups), /Rosa Delgado/);
     assert.match(titles(byAddress.groups), /418 Barton Springs/);
 
-    const byRequest = await searchWorkspace(adminA, requestNumber);
+    const byRequest = await searchWorkspace(adminA, "Front porch");
     assert.equal(byRequest.groups.some((group) => group.key === "requests"), true);
+    assert.equal(byRequest.groups.some((group) => group.items.some((item) => /Request #/.test(item.title))), false);
 
     const byEstimate = await searchWorkspace(adminA, estimateNumber);
     assert.equal(byEstimate.groups.some((group) => group.key === "estimates"), true);

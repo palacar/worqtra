@@ -7,6 +7,7 @@ import { formatWhen } from "@/lib/dates";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
 import { companyLogoSrc } from "@/lib/storage";
 import { getPortalInvoice } from "@/server/portal";
+import { documentCustomFields } from "@/server/document-fields";
 
 export const metadata = { title: "Invoice" };
 
@@ -15,6 +16,7 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
   const invoice = await getPortalInvoice(token, id);
   if (!invoice) notFound();
   const status = invoiceDisplayStatus(invoice);
+  const customFields = await documentCustomFields(invoice.id);
   return (
     <div className="mx-auto max-w-3xl">
       <Link href={`/portal/${token}/invoices`} className="text-sm text-copper">
@@ -52,6 +54,7 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
           balanceCents={invoice.balanceCents}
           notes={invoice.notes}
           terms={invoice.terms}
+          customFields={customFields}
         />
       </div>
       {invoice.balanceCents > 0 ? (

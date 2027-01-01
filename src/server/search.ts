@@ -31,7 +31,7 @@ function contains(query: string) {
 
 export async function searchWorkspace(viewer: Viewer, rawQuery: string): Promise<{ groups: SearchGroup[] }> {
   const query = normalizeQuery(rawQuery);
-  if (query.length < 2) return { groups: [] };
+  if (query.length < 2 && !/^\d+$/.test(query)) return { groups: [] };
   if (viewer.role === "MASTER" || !viewer.companyId) return { groups: await searchCompanies(viewer, query) };
 
   const companyId = assertCompany(viewer);
@@ -184,7 +184,7 @@ async function searchRequests(companyId: string, query: string, viewer: Viewer):
   return visible.slice(0, LIMIT).map((request) => ({
     id: request.id,
     href: `/requests/${request.id}`,
-    title: `${request.number} · ${request.title}`,
+    title: request.title,
     subtitle: [request.client.name, addressOf(request.property)].filter(Boolean).join(" · "),
   }));
 }

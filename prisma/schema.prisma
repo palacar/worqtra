@@ -208,10 +208,14 @@ model Company {
   promoDurationMonths  Int?
   promoEndsAt          DateTime?
   promoRevokedAt       DateTime?
-  estimateSeq          Int                @default(1000)
-  invoiceSeq           Int                @default(1000)
-  jobSeq               Int                @default(1000)
-  requestSeq           Int                @default(1000)
+  estimateSeq          Int                @default(0)
+  invoiceSeq           Int                @default(0)
+  jobSeq               Int                @default(0)
+  requestSeq           Int                @default(0)
+  estimatePrefix       String             @default("")
+  invoicePrefix        String             @default("")
+  jobPrefix            String             @default("")
+  requestPrefix        String             @default("")
   workNetworkOptIn     Boolean            @default(false)
   vendorStatus         VendorStatus       @default(NOT_ENROLLED)
   vendorReviewNote     String?
@@ -254,6 +258,13 @@ model Company {
   clientReminderHours  Int?
   requireClockLocation Boolean            @default(true)
   requireClockInBeforeJobCheckIn Boolean  @default(false)
+  quoteFollowUpEnabled Boolean            @default(false)
+  invoiceFollowUpEnabled Boolean          @default(false)
+  visitReminderEnabled Boolean            @default(true)
+  jobClosureFollowUpEnabled Boolean       @default(false)
+  quoteFollowUpDays    Int[]              @default([3, 7, 14])
+  invoiceFollowUpDays  Int[]              @default([3, 7, 14])
+  defaultPaymentTerms  String             @default("NET_30")
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -263,6 +274,7 @@ model Company {
   requests      Request[]
   estimates     Estimate[]
   quoteTemplates QuoteTemplate[]
+  documentFieldDefs DocumentFieldDef[]
   jobs          Job[]
   visits        Visit[]
   invoices      Invoice[]
@@ -273,6 +285,7 @@ model Company {
   billingEvents BillingEvent[]
   fieldCheckIns FieldCheckIn[]
   fieldCheckInAudits FieldCheckInAudit[]
+  clientFollowUpSends ClientFollowUpSend[]
   fieldNotes    FieldNote[]
   fieldPhotos   FieldPhoto[]
   quoteMessages QuoteMessage[]
@@ -382,10 +395,30 @@ model Client {
   id        String   @id @default(cuid())
   companyId String
   name      String
+  firstName String   @default("")
+  lastName  String   @default("")
   companyName String @default("")
+  useCompanyNameAsPrimary Boolean @default(false)
   email     String   @default("")
   phone     String   @default("")
+  phoneType String   @default("MOBILE")
   notes       String   @default("")
+  leadSource  String   @default("")
+  tags        String[] @default([])
+  archived    Boolean  @default(false)
+  paymentTerms String?
+  billingSameAsProperty Boolean @default(true)
+  billingLine1 String @default("")
+  billingLine2 String @default("")
+  billingCity  String @default("")
+  billingState String @default("")
+  billingPostalCode String @default("")
+  quoteFollowUpEnabled Boolean?
+  invoiceFollowUpEnabled Boolean?
+  visitReminderEnabled Boolean?
+  jobClosureFollowUpEnabled Boolean?
+  quoteFollowUpDays    Int[]    @default([])
+  invoiceFollowUpDays  Int[]    @default([])
   portalToken String   @unique @default(cuid())
   allowCardPayments Boolean @default(true)
   createdAt   DateTime @default(now())
@@ -393,6 +426,10 @@ model Client {
 
   company   Company    @relation(fields: [companyId], references: [id])
   properties Property[]
+  contacts  ClientContact[]
+  customFields ClientCustomField[]
+  followUpSends ClientFollowUpSend[]
+  files     ClientFile[]
   requests  Request[]
   estimates Estimate[]
   jobs      Job[]
@@ -404,6 +441,116 @@ model Client {
   @@index([companyId])
 }
 
+model ClientContact {
+  id        String   @id @default(cuid())
+  companyId String
+  clientId  String
+  firstName String   @default("")
+  lastName  String   @default("")
+  roleTitle String   @default("")
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  emails ClientContactEmail[]
+  phones ClientContactPhone[]
+
+  @@index([clientId, isPrimary])
+  @@index([companyId])
+}
+
+model ClientContactEmail {
+  id        String @id @default(cuid())
+  contactId String
+  email     String
+  label     String @default("")
+
+  contact ClientContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([contactId])
+}
+
+model ClientContactPhone {
+  id        String @id @default(cuid())
+  contactId String
+  phone     String
+  type      String @default("MOBILE")
+
+  contact ClientContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([contactId])
+}
+
+model ClientCustomField {
+  id       String @id @default(cuid())
+  clientId String
+  key      String
+  value    String @default("")
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+}
+
+model ClientFollowUpSend {
+  id         String   @id @default(cuid())
+  companyId  String
+  clientId   String
+  kind       String
+  documentId String
+  dayOffset  Int      @default(0)
+  toEmail    String
+  createdAt  DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  client  Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([kind, documentId, dayOffset, toEmail])
+  @@index([companyId, createdAt])
+}
+
+model ClientFile {
+  id           String   @id @default(cuid())
+  companyId    String
+  clientId     String
+  uploadedById String
+  originalName String
+  storageKey   String
+  mimeType     String
+  createdAt    DateTime @default(now())
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, createdAt])
+}
+
+model DocumentFieldDef {
+  id        String   @id @default(cuid())
+  companyId String
+  appliesTo String
+  label     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  values  DocumentFieldValue[]
+
+  @@index([companyId, appliesTo])
+}
+
+model DocumentFieldValue {
+  id         String @id @default(cuid())
+  fieldId    String
+  documentId String
+  value      String @default("")
+
+  field DocumentFieldDef @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@unique([fieldId, documentId])
+  @@index([documentId])
+}
+
 model Property {
   id         String   @id @default(cuid())
   companyId  String
@@ -411,10 +558,12 @@ model Property {
   label      String   @default("Service address")
   line1      String
   line2      String   @default("")
+  unit       String   @default("")
   city       String
   state      String
   postalCode String
   notes      String   @default("")
+  accessNotes String  @default("")
   createdAt  DateTime @default(now())
 
   company   Company    @relation(fields: [companyId], references: [id])
@@ -468,6 +617,7 @@ model Estimate {
   title           String
   status          EstimateStatus @default(DRAFT)
   issueDate       DateTime
+  salespersonId   String?
   expiryDate      DateTime?
   taxPercent      Decimal        @default(0) @db.Decimal(6, 3)
   discountType    DiscountType   @default(NONE)
@@ -737,6 +887,8 @@ model Invoice {
   status          InvoiceStatus @default(DRAFT)
   issueDate       DateTime
   dueDate         DateTime
+  paymentTerms    String        @default("NET_30")
+  salespersonId   String?
   taxPercent      Decimal       @default(0) @db.Decimal(6, 3)
   discountType    DiscountType  @default(NONE)
   discountPercent Decimal       @default(0) @db.Decimal(6, 3)

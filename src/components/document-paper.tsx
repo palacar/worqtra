@@ -33,6 +33,7 @@ export function DocumentPaper({
   descriptionOfWork,
   notes,
   terms,
+  customFields = [],
   signature,
 }: {
   brandColor: string;
@@ -57,6 +58,7 @@ export function DocumentPaper({
   descriptionOfWork?: string | null;
   notes?: string;
   terms?: string;
+  customFields?: { label: string; value: string }[];
   signature?: { name: string | null; signedAt: Date; dataUrl: string | null } | null;
 }) {
   return (
@@ -108,6 +110,16 @@ export function DocumentPaper({
             ))}
           </div>
         </div>
+        {customFields.length ? (
+          <dl className="grid gap-2 text-sm sm:grid-cols-2">
+            {customFields.map((row) => (
+              <div key={row.label} className="flex justify-between gap-4 border-b border-line/70 py-1">
+                <dt className="text-stone-500">{row.label}</dt>
+                <dd>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
           {meta.map((row) => (
             <div key={row.label} className="flex justify-between gap-4 border-b border-line/70 py-1">

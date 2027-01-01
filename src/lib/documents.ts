@@ -31,6 +31,9 @@ const baseDocument = {
 
 export const estimateInputSchema = z.object({
   ...baseDocument,
+  number: z.string().trim().max(40).optional(),
+  salespersonId: z.string().nullable().optional().transform((value) => value || null),
+  customFields: z.array(z.object({ fieldId: z.string(), value: z.string().max(200) })).optional().default([]),
   descriptionOfWork: z.string().max(4000).optional().default(""),
   expiryDate: dateKey.nullable().optional().transform((value) => value || null),
   requestId: z
@@ -43,6 +46,10 @@ export const estimateInputSchema = z.object({
 export const invoiceInputSchema = z.object({
   ...baseDocument,
   dueDate: dateKey,
+  paymentTerms: z.string().optional().default("NET_30"),
+  number: z.string().trim().max(40).optional(),
+  salespersonId: z.string().nullable().optional().transform((value) => value || null),
+  customFields: z.array(z.object({ fieldId: z.string(), value: z.string().max(200) })).optional().default([]),
   jobId: z
     .string()
     .nullable()

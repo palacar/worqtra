@@ -74,11 +74,8 @@ export async function createJob(
   if (!title) throw new AuthError("Add a job title.");
   const client = await prisma.client.findFirst({ where: { id: input.clientId, companyId } });
   if (!client) throw new AuthError("That client is not in your company.");
-  const propertyId = input.propertyId || null;
-  if (propertyId) {
-    const property = await prisma.property.findFirst({ where: { id: propertyId, companyId, clientId: client.id } });
-    if (!property) throw new AuthError("That property does not belong to this client.");
-  }
+  const { resolvePropertyId } = await import("@/server/scope");
+  const propertyId = await resolvePropertyId(companyId, client.id, input.propertyId);
   return prisma.job.create({
     data: {
       companyId,
@@ -130,7 +127,7 @@ export async function createJobFromEstimate(viewer: Viewer, estimateId: string) 
 export async function updateJob(
   viewer: Viewer,
   id: string,
-  input: { status?: JobStatus; assignedTechnicianId?: string | null; internalNote?: string; description?: string },
+  input: { status?: JobStatus; assignedTechnicianId?: string | null; internalNote?: string; description?: string; number?: string },
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "jobs.write");
@@ -143,9 +140,15 @@ export async function updateJob(
     });
     if (!tech) throw new AuthError("Choose a person in this company.");
   }
+  const nextNumberValue = input.number?.trim();
+  if (nextNumberValue) {
+    const { assertUniqueNumber } = await import("@/server/numbers");
+    await assertUniqueNumber(companyId, "job", nextNumberValue, id);
+  }
   const updated = await prisma.job.update({
     where: { id },
     data: {
+      ...(nextNumberValue ? { number: nextNumberValue } : {}),
       ...(input.status ? { status: input.status } : {}),
       ...(input.assignedTechnicianId !== undefined ? { assignedTechnicianId: input.assignedTechnicianId } : {}),
       ...(input.internalNote !== undefined ? { internalNote: input.internalNote } : {}),
@@ -176,6 +179,14 @@ export async function updateJob(
         action: "assigned",
       });
     }
+  }
+  if (nextNumberValue) {
+    const { bumpNumberCounter } = await import("@/server/numbers");
+    await bumpNumberCounter(companyId, "job", nextNumberValue);
+  }
+  if (input.status === "COMPLETED" && job.status !== "COMPLETED") {
+    const { sendJobClosureFollowUp } = await import("@/server/client-followups");
+    await sendJobClosureFollowUp(updated.id).catch(() => null);
   }
   return updated;
 }
