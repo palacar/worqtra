@@ -114,7 +114,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
             </a>
             <CopyQuoteLink estimateId={estimate.id} />
             {portalLink ? (
-              <a className="text-sm text-copper" href={portalQuote || portalLink}>
+              <a className="text-sm text-copper" href={portalQuote || portalLink} target="_blank" rel="noreferrer">
                 Open client portal
               </a>
             ) : null}

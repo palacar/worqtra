@@ -13,6 +13,7 @@ import { quoteFilterStatus, quoteOverview } from "@/lib/quote-overview";
 import { moneySearchText } from "@/lib/search-match";
 import { listEstimates } from "@/server/estimates";
 import { createsBlocked } from "@/server/scope";
+import { appBaseUrl } from "@/server/url";
 import { requireViewer } from "@/server/viewer";
 import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
 
@@ -23,6 +24,7 @@ export default async function EstimatesPage() {
   const estimates = await listEstimates(viewer);
   const stats = quoteOverview(estimates);
   const blocked = await createsBlocked(viewer);
+  const baseUrl = await appBaseUrl();
   return (
     <div>
       <PageHeader
@@ -113,7 +115,7 @@ export default async function EstimatesPage() {
                   <td className="px-4 py-3 text-right">
                     <EstimateMoreMenu
                       estimateId={estimate.id}
-                      portalHref={`/estimates/${estimate.id}`}
+                      portalHref={`${baseUrl}/portal/${estimate.client.portalToken}/quotes/${estimate.id}`}
                       createsBlocked={blocked}
                       email={{
                         number: estimate.number,

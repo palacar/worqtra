@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CopyLink } from "@/components/copy-link";
 import { ClientDetail, ClientSidebar } from "@/components/client-detail";
 import { ClientForm } from "@/components/client-form";
 import { PropertyForm } from "@/components/editors";
@@ -62,6 +61,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           }))}
           companyId={client.companyId}
           blocked={blocked}
+          portalHref={portalLink}
         />
         <RecordList title="Estimates" rows={client.estimates.map((estimate) => ({ href: `/estimates/${estimate.id}`, label: `${estimate.number} · ${estimate.title}`, status: estimate.status, amount: money(estimate.totalCents) }))} />
         <RecordList title="Jobs" rows={client.jobs.map((job) => ({ href: `/jobs/${job.id}`, label: `${job.number} · ${job.title}`, status: job.status }))} />
@@ -74,12 +74,6 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         <div id="edit-client" className="rounded-2xl border border-line bg-paper p-4">
           <h2 className="mb-3 font-serif text-2xl">Edit client</h2>
           <ClientForm client={client} defaults={companyCommDefaults(client.company)} />
-        </div>
-        <div className="flex flex-wrap gap-2 text-sm">
-          <a className="rounded-lg border border-line bg-paper px-3 py-2" href={portalLink}>
-            Open client portal
-          </a>
-          <CopyLink url={portalLink} label="Copy client portal link" />
         </div>
       </div>
       <ClientSidebar client={detail} />

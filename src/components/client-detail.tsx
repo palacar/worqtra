@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Eye } from "lucide-react";
 import { archiveClientAction } from "@/server/actions";
 import { phoneTypeLabel } from "@/lib/client-identity";
 import { formatAddress, mapsHref, money } from "@/lib/format";
@@ -54,6 +55,7 @@ export function ClientDetail({
   files,
   companyId,
   blocked,
+  portalHref,
 }: {
   client: {
     id: string;
@@ -79,6 +81,7 @@ export function ClientDetail({
   files: FileRow[];
   companyId: string;
   blocked: boolean;
+  portalHref: string;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<"info" | "communication" | "files">("info");
@@ -88,6 +91,7 @@ export function ClientDetail({
   const [moreOpen, setMoreOpen] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const contactRows = useMemo(() => {
     const rows: { key: string; label: string; value: string; href?: string; primary: boolean }[] = [];
@@ -151,12 +155,21 @@ export function ClientDetail({
           <StatusBadge status={client.archived ? "ARCHIVED" : "ACTIVE"} />
           <h1 className="mt-2 break-words font-serif text-4xl">{client.name}</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex max-w-full flex-wrap gap-2">
           {client.email ? (
             <a className="rounded-lg border border-line bg-paper px-3 py-2 text-sm" href={`mailto:${client.email}`}>
               Email
             </a>
           ) : null}
+          <a
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-paper px-3 text-sm"
+            href={portalHref}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Eye className="h-4 w-4" />
+            View as client
+          </a>
           {blocked ? null : (
             <div className="relative">
               <Button type="button" onClick={() => setCreateOpen((open) => !open)}>
@@ -185,7 +198,27 @@ export function ClientDetail({
               ···
             </Button>
             {moreOpen ? (
-              <div className="absolute right-0 z-10 mt-1 w-44 rounded-xl border border-line bg-paper p-2 text-sm shadow-sm">
+              <div className="absolute right-0 z-10 mt-1 w-56 rounded-xl border border-line bg-paper p-2 text-sm shadow-sm">
+                <a
+                  className="block rounded-lg px-2 py-1 hover:bg-sand"
+                  href={portalHref}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View as client
+                </a>
+                <button
+                  type="button"
+                  className="block w-full rounded-lg px-2 py-1 text-left hover:bg-sand"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(portalHref).then(() => {
+                      setCopied(true);
+                      window.setTimeout(() => setCopied(false), 2000);
+                    });
+                  }}
+                >
+                  {copied ? "Copied" : "Copy client portal link"}
+                </button>
                 <button
                   type="button"
                   className="block w-full rounded-lg px-2 py-1 text-left hover:bg-sand"
