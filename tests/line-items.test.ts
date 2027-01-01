@@ -127,6 +127,7 @@ describe("line item name and description", () => {
 
     await decideEstimate(admin, quote!.id, "APPROVED", "");
     const invoice = await createInvoiceFromEstimate(admin, quote!.id);
+    assert.ok(invoice);
     const loadedInvoice = await getInvoice(admin, invoice.id);
     assert.equal(loadedInvoice?.lines[0]?.description, "Full Interior Painting");
     assert.equal(loadedInvoice?.lines[0]?.details, details);

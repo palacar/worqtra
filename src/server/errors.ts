@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
 import { AuthError, ForbiddenError } from "@/lib/guards";
 
-export type ActionResult<T extends object = Record<string, never>> =
+export type ActionResult<T extends object = object> =
   | ({ ok: true } & T)
   | { ok: false; error: string };
 

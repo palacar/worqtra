@@ -24,7 +24,7 @@ const companyIds: string[] = [];
 const opportunityIds: string[] = [];
 const userIds: string[] = [];
 
-function viewer(user: { id: string; name: string; email: string; role: Viewer["role"]; companyId: string | null; isMasterOwner?: boolean; masterPermissions?: Viewer["masterPermissions"] }): Viewer {
+function viewer(user: { id: string; name: string; email: string; role: Viewer["role"]; companyId: string | null; isMasterOwner?: boolean; masterPermissions?: unknown }): Viewer {
   return {
     userId: user.id,
     role: user.role,
@@ -32,7 +32,7 @@ function viewer(user: { id: string; name: string; email: string; role: Viewer["r
     name: user.name,
     email: user.email,
     isMasterOwner: user.isMasterOwner,
-    masterPermissions: user.masterPermissions,
+    masterPermissions: user.masterPermissions && typeof user.masterPermissions === "object" ? (user.masterPermissions as Viewer["masterPermissions"]) : undefined,
   };
 }
 

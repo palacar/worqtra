@@ -177,6 +177,7 @@ describe("quote client picker", () => {
         },
       ],
     });
+    assert.ok(invoice);
     const loadedInvoice = await getInvoice(admin, invoice.id);
     assert.equal(loadedInvoice?.clientId, client.id);
     assert.equal(loadedInvoice?.propertyId, property.id);

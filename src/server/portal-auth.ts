@@ -14,7 +14,7 @@ function normalizeEmail(email: string) {
 export async function requestPortalMagicLink(email: string, baseUrl: string) {
   const normalized = normalizeEmail(email);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
-    return { notice: PORTAL_LOGIN_NOTICE, created: 0, demo: !smtpConfigured() };
+    return { notice: PORTAL_LOGIN_NOTICE, created: 0, demo: !smtpConfigured(), tokens: [] as string[] };
   }
   const tokens: string[] = [];
   const clients = await prisma.client.findMany({

@@ -132,9 +132,10 @@ describe("company email templates", () => {
     assert.equal(saved.quoteEmailSubject, "Hello {{client_name}}, quote {{number}}");
 
     const loaded = await getSettings(adminA);
-    assert.equal(loaded.company?.quoteEmailBody, "{{company_name}} quote {{number}} for {{total}} on {{date}}. {{company_email}}");
+    assert.ok(loaded.company && "quoteEmailBody" in loaded.company);
+    assert.equal(loaded.company.quoteEmailBody, "{{company_name}} quote {{number}} for {{total}} on {{date}}. {{company_email}}");
 
-    const draft = quoteEmailDraft(loaded.company!, {
+    const draft = quoteEmailDraft(loaded.company, {
       clientName: "Riley Client",
       number: "1044",
       totalCents: 9900,
@@ -144,10 +145,11 @@ describe("company email templates", () => {
     assert.match(draft.defaultMessage, /Alpha .* quote 1044 for \$99\.00 on Dec 22, 2026/);
 
     const other = await getSettings(adminB);
-    assert.equal(other.company?.quoteEmailSubject, null);
-    assert.equal(other.company?.quoteEmailBody, null);
-    assert.equal(other.company?.invoiceEmailSubject, null);
-    assert.equal(other.company?.invoiceEmailBody, null);
+    assert.ok(other.company && "quoteEmailSubject" in other.company);
+    assert.equal(other.company.quoteEmailSubject, null);
+    assert.equal(other.company.quoteEmailBody, null);
+    assert.equal(other.company.invoiceEmailSubject, null);
+    assert.equal(other.company.invoiceEmailBody, null);
 
     await updateEmailTemplates(managerA, {
       quoteEmailSubject: "Manager quote {{number}}",
