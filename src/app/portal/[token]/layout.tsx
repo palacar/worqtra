@@ -37,6 +37,8 @@ export default async function PortalLayout({
       clientName={client.name}
       brandColor={client.company.brandColor}
       logoUrl={companyLogoSrc(client.company)}
+      showQuotes={client.company.portalQuotesVisible}
+      showInvoices={client.company.portalInvoicesVisible}
     >
       {children}
     </PortalShell>

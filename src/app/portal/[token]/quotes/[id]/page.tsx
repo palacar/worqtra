@@ -83,7 +83,14 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
         </ul>
       </section>
       <div className="mt-4">
-        <PortalQuoteActions token={token} estimateId={estimate.id} open={open} expired={status === "EXPIRED"} />
+        <PortalQuoteActions
+          token={token}
+          estimateId={estimate.id}
+          open={open}
+          expired={status === "EXPIRED"}
+          requireSignature={estimate.company.requireClientSignatures}
+          canRequestChanges={estimate.company.clientsCanRequestChanges}
+        />
       </div>
       <a className="mt-4 inline-block text-sm text-copper" href={`/api/p/estimates/${estimate.publicToken}/pdf`}>
         Download PDF

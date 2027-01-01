@@ -7,6 +7,7 @@ export const NOTIFICATION_EVENTS = [
   "visitReminder",
   "returnTripNeeded",
   "quoteNeeded",
+  "requestReceived",
 ] as const;
 
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
@@ -29,6 +30,7 @@ export function defaultNotificationPrefs(role: string): NotificationPrefs {
     visitReminder: { ...base },
     returnTripNeeded: { ...base },
     quoteNeeded: { ...base },
+    requestReceived: { ...base },
   };
 }
 

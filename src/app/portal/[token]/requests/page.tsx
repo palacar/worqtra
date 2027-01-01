@@ -19,7 +19,11 @@ export default async function PortalRequestsPage({ params }: { params: Promise<{
           <h1 className="font-serif text-3xl">Your requests</h1>
           <p className="mt-1 text-sm text-[#64748b]">Service requests you have sent to {data.client.company.name}.</p>
         </div>
-        <PortalRequestForm token={token} properties={data.properties.map((property) => ({ id: property.id, label: property.label }))} />
+        <PortalRequestForm
+          token={token}
+          properties={data.properties.map((property) => ({ id: property.id, label: property.label, line1: property.line1 }))}
+          contact={{ name: data.client.name, phone: data.client.phone, email: data.client.email }}
+        />
       </div>
         <PortalSearch placeholder="Search address or title" />
       <ul className="space-y-3">

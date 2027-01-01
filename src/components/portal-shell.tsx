@@ -21,6 +21,8 @@ export function PortalShell({
   clientName,
   brandColor,
   logoUrl,
+  showQuotes = true,
+  showInvoices = true,
   children,
 }: {
   token: string;
@@ -28,6 +30,8 @@ export function PortalShell({
   clientName: string;
   brandColor: string;
   logoUrl?: string | null;
+  showQuotes?: boolean;
+  showInvoices?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -36,7 +40,7 @@ export function PortalShell({
 
   const nav = (
     <nav className="space-y-1">
-      {NAV.map((item) => {
+      {NAV.filter((item) => (item.href === "quotes" ? showQuotes : item.href === "invoices" ? showInvoices : true)).map((item) => {
         const href = `${base}/${item.href}`;
         const active = pathname === href || pathname.startsWith(`${href}/`) || (item.href === "quotes" && pathname.includes("/quotes/")) || (item.href === "invoices" && pathname.includes("/invoices/"));
         const Icon = item.icon;

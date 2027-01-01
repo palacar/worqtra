@@ -6,7 +6,7 @@ import type { Viewer } from "@/lib/guards";
 import { AuthError } from "@/lib/guards";
 
 const QUOTE_EVENTS = new Set<NotificationEvent>(["quoteViewed", "quoteApproved", "quoteDeclined", "quoteChanges", "quoteNeeded"]);
-const OFFICE_EVENTS = new Set<NotificationEvent>(["returnTripNeeded", "quoteNeeded"]);
+const OFFICE_EVENTS = new Set<NotificationEvent>(["returnTripNeeded", "quoteNeeded", "requestReceived"]);
 
 export async function officeRecipients(companyId: string, creatorId?: string | null) {
   const users = await prisma.user.findMany({
@@ -89,12 +89,20 @@ export async function notifyQuoteDecision(estimateId: string, event: "quoteAppro
   if (!estimate) return;
   const recipients = await officeRecipients(estimate.companyId, estimate.createdById);
   const verb = event === "quoteApproved" ? "approved" : event === "quoteDeclined" ? "declined" : "requested changes on";
+  const latest = event === "quoteChanges"
+    ? await prisma.quoteMessage.findFirst({
+        where: { estimateId, authorRole: "CLIENT" },
+        orderBy: { createdAt: "desc" },
+      })
+    : null;
   await notifyUsers({
     companyId: estimate.companyId,
     userIds: recipients.map((user) => user.id),
     event,
     title: `Quote ${estimate.number} ${verb}`,
-    body: `${estimate.client.name} ${verb} ${estimate.title}.`,
+    body: latest?.body
+      ? `${estimate.client.name} ${verb} ${estimate.title}: ${latest.body}`
+      : `${estimate.client.name} ${verb} ${estimate.title}.`,
     href: `/estimates/${estimate.id}`,
   });
 }

@@ -265,6 +265,10 @@ model Company {
   quoteFollowUpDays    Int[]              @default([3, 7, 14])
   invoiceFollowUpDays  Int[]              @default([3, 7, 14])
   defaultPaymentTerms  String             @default("NET_30")
+  portalQuotesVisible  Boolean            @default(true)
+  portalInvoicesVisible Boolean           @default(true)
+  requireClientSignatures Boolean         @default(true)
+  clientsCanRequestChanges Boolean        @default(true)
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -588,6 +592,11 @@ model Request {
   status        RequestStatus @default(NEW)
   lastFieldOutcome FieldCheckInOutcome?
   preferredDate DateTime?
+  alternateDate DateTime?
+  preferredTimeWindow String @default("")
+  contactName   String        @default("")
+  contactPhone  String        @default("")
+  contactEmail  String        @default("")
   createdById   String
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt

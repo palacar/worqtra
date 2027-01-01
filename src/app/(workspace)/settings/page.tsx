@@ -8,6 +8,7 @@ import { AppointmentSettings } from "@/components/appointment-settings";
 import { ClockLocationSettings } from "@/components/clock-location-settings";
 import { JobCheckInSettings } from "@/components/job-checkin-settings";
 import { ClientCommSettings } from "@/components/client-comm-settings";
+import { ClientPortalSettings } from "@/components/client-portal-settings";
 import { DocumentPrefixSettings } from "@/components/document-prefix-settings";
 import { PaymentTermsSettings } from "@/components/payment-terms-settings";
 import { companyCommDefaults } from "@/lib/client-identity";
@@ -129,6 +130,18 @@ export default async function SettingsPage() {
         {role === "ADMIN" ? (
           <div className="rounded-2xl border border-line bg-paper p-5">
             <ClientCommSettings defaults={companyCommDefaults(company)} />
+          </div>
+        ) : null}
+        {role === "ADMIN" || role === "MANAGER" ? (
+          <div className="rounded-2xl border border-line bg-paper p-5">
+            <ClientPortalSettings
+              settings={{
+                portalQuotesVisible: company.portalQuotesVisible,
+                portalInvoicesVisible: company.portalInvoicesVisible,
+                requireClientSignatures: company.requireClientSignatures,
+                clientsCanRequestChanges: company.clientsCanRequestChanges,
+              }}
+            />
           </div>
         ) : null}
         {role === "ADMIN" ? (

@@ -13,6 +13,7 @@ export default async function PortalInvoicesPage({ params }: { params: Promise<{
   const { token } = await params;
   const data = await getPortalDashboard(token);
   if (!data) notFound();
+  if (!data.client.company.portalInvoicesVisible) notFound();
   const groups = [
     { label: "Past due", rows: data.invoices.filter((invoice) => invoiceDisplayStatus(invoice) === "OVERDUE") },
     {

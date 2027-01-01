@@ -13,6 +13,7 @@ const LABELS: Record<string, string> = {
   visitReminder: "Appointment reminders",
   returnTripNeeded: "Return trip needed",
   quoteNeeded: "Quote needed",
+  requestReceived: "New client request",
 };
 
 export function NotificationSettings({
@@ -27,7 +28,7 @@ export function NotificationSettings({
   const [value, setValue] = useState(prefs);
   const [message, setMessage] = useState<string | null>(null);
   const events = NOTIFICATION_EVENTS.filter(
-    (event) => !technician || (!event.startsWith("quote") && event !== "returnTripNeeded" && event !== "quoteNeeded"),
+    (event) => !technician || (!event.startsWith("quote") && event !== "returnTripNeeded" && event !== "quoteNeeded" && event !== "requestReceived"),
   );
 
   async function save() {

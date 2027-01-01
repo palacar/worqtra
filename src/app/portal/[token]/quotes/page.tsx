@@ -27,6 +27,7 @@ export default async function PortalQuotesPage({ params }: { params: Promise<{ t
   const { token } = await params;
   const data = await getPortalDashboard(token);
   if (!data) notFound();
+  if (!data.client.company.portalQuotesVisible) notFound();
   return (
     <div>
       <h1 className="font-serif text-3xl">Your quotes</h1>

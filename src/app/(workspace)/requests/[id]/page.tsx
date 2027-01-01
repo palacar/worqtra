@@ -44,6 +44,13 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
               <StatusBadge status={request.lastFieldOutcome} lang={lang} />
             </div>
           ) : null}
+          {request.contactName || request.preferredDate || request.preferredTimeWindow ? (
+            <p className="mt-2 text-sm text-stone-600">
+              {[request.contactName, request.contactPhone, request.contactEmail, request.preferredTimeWindow ? request.preferredTimeWindow.toLowerCase() : ""]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          ) : null}
           {request.description ? (
             office ? (
               <p className="mt-4 whitespace-pre-wrap text-sm">{request.description}</p>

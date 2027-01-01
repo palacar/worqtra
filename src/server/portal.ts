@@ -106,44 +106,124 @@ export async function getPortalDashboard(token: string) {
   return { client, estimates, jobs, invoices, requests, properties, visits };
 }
 
+function dateOrNull(value?: string | null) {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00.000Z`) : null;
+}
+
 export async function submitPortalRequest(
   token: string,
-  input: { title: string; description: string; propertyId?: string | null; preferredDate?: string | null },
+  input: {
+    title?: string;
+    description: string;
+    propertyId?: string | null;
+    preferredDate?: string | null;
+    alternateDate?: string | null;
+    preferredTimeWindow?: string | null;
+    contactName?: string | null;
+    contactPhone?: string | null;
+    contactEmail?: string | null;
+    newProperty?: { line1?: string; unit?: string; city?: string; state?: string; postalCode?: string } | null;
+  },
 ) {
   const client = await clientByPortalToken(token);
   if (!client) throw new AuthError("This client portal link is not active.");
   await requireActiveCompany(client.companyId);
-  const title = input.title.trim();
-  if (title.length < 2) throw new AuthError("Add a short title for the request.");
-  if (title.length > 160) throw new AuthError("Keep the title under 160 characters.");
   const description = input.description.trim();
+  if (description.length < 2) throw new AuthError("Tell us what's going on.");
   if (description.length > 4000) throw new AuthError("Keep the details under 4,000 characters.");
+  const title = (input.title?.trim() || description.split("\n")[0] || "Service request").slice(0, 160);
+  if (title.length < 2) throw new AuthError("Tell us what's going on.");
+  let propertyId = input.propertyId || null;
+  if (input.newProperty?.line1?.trim()) {
+    const line1 = input.newProperty.line1.trim();
+    const city = input.newProperty.city?.trim() || "";
+    const state = input.newProperty.state?.trim() || "";
+    const postalCode = input.newProperty.postalCode?.trim() || "";
+    if (!city || state.length < 2 || postalCode.length < 3) throw new AuthError("Add the street, city, state, and ZIP for the new address.");
+    const created = await prisma.property.create({
+      data: {
+        companyId: client.companyId,
+        clientId: client.id,
+        label: "Service address",
+        line1,
+        unit: input.newProperty.unit?.trim() || "",
+        city,
+        state,
+        postalCode,
+      },
+    });
+    propertyId = created.id;
+  }
   const { resolvePropertyId } = await import("@/server/scope");
-  const propertyId = await resolvePropertyId(client.companyId, client.id, input.propertyId);
+  propertyId = await resolvePropertyId(client.companyId, client.id, propertyId);
   const author = await prisma.user.findFirst({
     where: { companyId: client.companyId, active: true, role: { in: ["ADMIN", "MANAGER"] } },
     orderBy: { createdAt: "asc" },
   });
   if (!author) throw new AuthError("This company cannot receive requests right now.");
-  const preferredDate =
-    input.preferredDate && /^\d{4}-\d{2}-\d{2}$/.test(input.preferredDate)
-      ? new Date(`${input.preferredDate}T12:00:00.000Z`)
-      : null;
-  return prisma.request.create({
+  const window = input.preferredTimeWindow === "MORNING" || input.preferredTimeWindow === "AFTERNOON" ? input.preferredTimeWindow : "ANYTIME";
+  const request = await prisma.request.create({
     data: {
       companyId: client.companyId,
       clientId: client.id,
       propertyId,
       number: await nextNumber(client.companyId, "request"),
       title,
-      description: description
-        ? `Submitted from the client portal.\n\n${description}`
-        : "Submitted from the client portal.",
-      preferredDate,
+      description: `Submitted from the client portal.\n\n${description}`,
+      preferredDate: dateOrNull(input.preferredDate),
+      alternateDate: dateOrNull(input.alternateDate),
+      preferredTimeWindow: window,
+      contactName: (input.contactName || client.name).trim(),
+      contactPhone: (input.contactPhone || client.phone).trim(),
+      contactEmail: (input.contactEmail || client.email).trim().toLowerCase(),
       status: "NEW",
       createdById: author.id,
     },
   });
+  const { notifyUsers, officeRecipients } = await import("@/server/notifications");
+  const recipients = await officeRecipients(client.companyId, author.id);
+  await notifyUsers({
+    companyId: client.companyId,
+    userIds: recipients.map((user) => user.id),
+    event: "requestReceived",
+    title: `New request from ${client.name}`,
+    body: description.slice(0, 240),
+    href: `/requests/${request.id}`,
+  });
+  return request;
+}
+
+export async function attachPortalRequestPhotos(token: string, requestId: string, files: File[]) {
+  const client = await clientByPortalToken(token);
+  if (!client) throw new AuthError("This client portal link is not active.");
+  const request = await prisma.request.findFirst({ where: { id: requestId, clientId: client.id, companyId: client.companyId } });
+  if (!request) throw new AuthError("That request is not on this client portal.");
+  const author = await prisma.user.findFirst({
+    where: { companyId: client.companyId, active: true, role: { in: ["ADMIN", "MANAGER"] } },
+    orderBy: { createdAt: "asc" },
+  });
+  if (!author) return;
+  const { saveUpload } = await import("@/lib/storage");
+  for (const file of files.slice(0, 8)) {
+    if (!file || file.size === 0) continue;
+    const storageKey = await saveUpload(client.companyId, file, {
+      prefix: "portal",
+      maxBytes: 8 * 1024 * 1024,
+      allowed: ["image/png", "image/jpeg", "image/webp"],
+    });
+    await prisma.fieldPhoto.create({
+      data: {
+        companyId: client.companyId,
+        requestId: request.id,
+        uploadedById: author.id,
+        category: "OTHER",
+        caption: "Client portal photo",
+        storageKey,
+        mimeType: file.type,
+        originalName: file.name || "photo.jpg",
+      },
+    });
+  }
 }
 
 export async function getPortalInvoice(token: string, invoiceId: string) {
@@ -217,8 +297,8 @@ export async function signPortalQuote(
     throw new AuthError("This quote has expired. Ask the company to send an updated one.");
   }
   const name = input.name.trim();
-  if (name.length < 2) throw new AuthError("Type your name to sign.");
-  const signatureData = assertSignature(input.signatureData);
+  if (name.length < 2) throw new AuthError("Type your name to approve.");
+  const signatureData = estimate.company.requireClientSignatures ? assertSignature(input.signatureData) : input.signatureData.startsWith("data:image/png;base64,") ? assertSignature(input.signatureData) : null;
   const signedAt = new Date();
   await prisma.estimate.update({
     where: { id: estimate.id },
@@ -274,6 +354,9 @@ export async function postPortalQuoteMessage(
       clientReadAt: new Date(),
     },
   });
+  if (requestChanges && !estimate.company.clientsCanRequestChanges) {
+    throw new AuthError("This company is not taking change requests on quotes.");
+  }
   if (requestChanges && OPEN_QUOTE.includes(estimate.status as (typeof OPEN_QUOTE)[number])) {
     await prisma.estimate.update({
       where: { id: estimate.id },

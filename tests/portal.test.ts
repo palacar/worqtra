@@ -172,6 +172,24 @@ describe("client portal isolation", () => {
     assert.equal(created.companyId, admin.companyId);
     assert.equal(created.status, "NEW");
     assert.match(created.description, /client portal/);
+    assert.equal(created.preferredTimeWindow, "ANYTIME");
+    const detailed = await submitPortalRequest(tokenA, {
+      description: "Water heater is leaking onto the garage floor",
+      propertyId: property.id,
+      preferredDate: "2027-01-12",
+      alternateDate: "2027-01-13",
+      preferredTimeWindow: "MORNING",
+      contactName: "Avery Client",
+      contactPhone: "5125550100",
+      contactEmail: "avery@example.com",
+    });
+    assert.equal(detailed.title, "Water heater is leaking onto the garage floor");
+    assert.equal(detailed.preferredTimeWindow, "MORNING");
+    assert.equal(detailed.contactName, "Avery Client");
+    assert.ok(detailed.preferredDate);
+    assert.ok(detailed.alternateDate);
+    const notice = await prisma.notification.findFirst({ where: { event: "requestReceived", href: `/requests/${detailed.id}` } });
+    assert.ok(notice);
     const dash = await getPortalDashboard(tokenA);
     assert.ok(dash?.requests.some((request) => request.id === created.id));
     const otherDash = await getPortalDashboard(tokenB);
@@ -223,6 +241,18 @@ describe("client quote decisions and messages", () => {
     assert.equal(thread[0]?.authorRole, "CLIENT");
     assert.equal(thread[1]?.authorRole, "OFFICE");
     assert.equal(thread[1]?.body, "We can switch the grout.");
+    const changeNotice = await prisma.notification.findFirst({ where: { event: "quoteChanges", href: `/estimates/${talked.id}` } });
+    assert.match(changeNotice?.body ?? "", /darker grout/);
+
+    await prisma.company.update({ where: { id: admin.companyId! }, data: { clientsCanRequestChanges: false, requireClientSignatures: false } });
+    const blocked = await draftQuote(clientAId, "No changes");
+    await prisma.estimate.update({ where: { id: blocked.id }, data: { status: "SENT", sentAt: new Date() } });
+    await assert.rejects(() => postPortalQuoteMessage(tokenA, blocked.id, "Please lower the price.", true), /not taking change requests/);
+    await signPortalQuote(tokenA, blocked.id, { name: "Avery Client", signatureData: "" });
+    const approvedWithoutInk = await prisma.estimate.findUnique({ where: { id: blocked.id } });
+    assert.equal(approvedWithoutInk?.status, "APPROVED");
+    assert.equal(approvedWithoutInk?.signatureData, null);
+    await prisma.company.update({ where: { id: admin.companyId! }, data: { clientsCanRequestChanges: true, requireClientSignatures: true } });
   });
 });
 

@@ -1,0 +1,10 @@
+ALTER TABLE "Company" ADD COLUMN "portalQuotesVisible" BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE "Company" ADD COLUMN "portalInvoicesVisible" BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE "Company" ADD COLUMN "requireClientSignatures" BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE "Company" ADD COLUMN "clientsCanRequestChanges" BOOLEAN NOT NULL DEFAULT true;
+
+ALTER TABLE "Request" ADD COLUMN "alternateDate" TIMESTAMP(3);
+ALTER TABLE "Request" ADD COLUMN "preferredTimeWindow" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Request" ADD COLUMN "contactName" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Request" ADD COLUMN "contactPhone" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Request" ADD COLUMN "contactEmail" TEXT NOT NULL DEFAULT '';
