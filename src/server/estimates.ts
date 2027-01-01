@@ -5,7 +5,10 @@ import { addDateKey, dateKeyToNoonUtc, todayKey } from "@/lib/dates";
 import { estimateInputSchema } from "@/lib/documents";
 import { money } from "@/lib/format";
 import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
-import { documentEmail, deliverEmail } from "@/lib/mail";
+import { portalDocumentEmail, deliverEmail } from "@/lib/mail";
+import { companyLogoSrc } from "@/lib/storage";
+import { emailBaseUrl } from "@/server/url";
+import { ensureClientPortalToken } from "@/server/clients";
 import { publicToken } from "@/lib/token";
 import { lineData, nextNumber } from "@/server/numbers";
 import { notifyQuoteDecision, recordClientQuoteView } from "@/server/notifications";
@@ -195,16 +198,18 @@ export async function sendEstimate(
   if (!estimate) throw new AuthError("That estimate is not in your company.");
   const to = input.to.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new AuthError("Enter an email address.");
-  const link = `${input.baseUrl}/p/e/${estimate.publicToken}`;
+  const client = await ensureClientPortalToken(estimate.clientId, companyId);
+  const baseUrl = emailBaseUrl(input.baseUrl);
+  const link = `${baseUrl}/portal/${client?.portalToken}/quotes/${estimate.id}`;
+  const logo = companyLogoSrc(estimate.company);
   let delivered: { status: "STUBBED" | "SENT" | "FAILED"; error: string | null } = { status: "STUBBED", error: null };
   if (!input.skipDelivery) {
-    const content = documentEmail({
-      company: estimate.company.name,
-      docLabel: "estimate",
-      number: estimate.number,
-      total: money(estimate.totalCents),
+    const content = portalDocumentEmail({
+      message: input.note?.trim() || `${estimate.company.name} sent you quote ${estimate.number} for ${money(estimate.totalCents)}.`,
       link,
-      note: input.note,
+      buttonLabel: "View quote online",
+      company: estimate.company.name,
+      logoUrl: logo ? `${baseUrl}${logo}` : null,
     });
     const subject = `Estimate ${estimate.number} from ${estimate.company.name}`;
     delivered = await deliverEmail({ to, subject, fromName: estimate.company.name, ...content });

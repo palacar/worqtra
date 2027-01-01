@@ -6,6 +6,8 @@ import { sendEstimate } from "@/server/estimates";
 import { paymentMethodLines } from "@/lib/payment-methods";
 import { sendInvoice } from "@/server/invoices";
 import { estimatePdfForViewer, invoicePdfForViewer } from "@/server/pdf-docs";
+import { companyLogoSrc } from "@/lib/storage";
+import { emailBaseUrl } from "@/server/url";
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
@@ -41,7 +43,9 @@ export async function sendQuoteEmail(viewer: Viewer, id: string, input: SendDocu
   });
   if (!estimate) throw new AuthError("That quote is not in your company.");
   const client = await ensureClientPortalToken(estimate.clientId, estimate.companyId);
-  const portalLink = `${input.baseUrl}/portal/${client?.portalToken}/quotes/${estimate.id}`;
+  const baseUrl = emailBaseUrl(input.baseUrl);
+  const portalLink = `${baseUrl}/portal/${client?.portalToken}/quotes/${estimate.id}`;
+  const logo = companyLogoSrc(estimate.company);
   const attachments = [...input.files.map((file) => ({ ...file, filename: safeFilename(file.filename) }))];
   if (input.attachPdf) {
     const pdf = await estimatePdfForViewer(viewer, estimate.id);
@@ -53,8 +57,9 @@ export async function sendQuoteEmail(viewer: Viewer, id: string, input: SendDocu
   const content = portalDocumentEmail({
     message,
     link: portalLink,
-    buttonLabel: "View quote in Client Portal",
+    buttonLabel: "View quote online",
     company: estimate.company.name,
+    logoUrl: logo ? `${baseUrl}${logo}` : null,
   });
   const cc = input.sendCopy ? viewer.email : undefined;
   let delivery: "STUBBED" | "SENT" | "FAILED" = "SENT";
@@ -78,7 +83,7 @@ export async function sendQuoteEmail(viewer: Viewer, id: string, input: SendDocu
   await sendEstimate(viewer, estimate.id, {
     to: recipients[0]!,
     note: message,
-    baseUrl: input.baseUrl,
+    baseUrl,
     skipDelivery: true,
   });
   return { link: portalLink, delivery, error, recipients };
@@ -102,7 +107,10 @@ export async function sendInvoiceEmail(viewer: Viewer, id: string, input: SendDo
   if (!invoice) throw new AuthError("That invoice is not in your company.");
   if (invoice.status === "VOID") throw new AuthError("Void invoices cannot be sent.");
   const client = await ensureClientPortalToken(invoice.clientId, invoice.companyId);
-  const portalLink = `${input.baseUrl}/portal/${client?.portalToken}/invoices/${invoice.id}`;
+  const baseUrl = emailBaseUrl(input.baseUrl);
+  const portalLink = `${baseUrl}/portal/${client?.portalToken}/invoices/${invoice.id}`;
+  const logo = companyLogoSrc(invoice.company);
+  const cardPay = Boolean(invoice.allowCardPayments && invoice.company.stripeConnectChargesEnabled);
   const attachments = [...input.files.map((file) => ({ ...file, filename: safeFilename(file.filename) }))];
   if (input.attachPdf) {
     const pdf = await invoicePdfForViewer(viewer, invoice.id);
@@ -114,9 +122,11 @@ export async function sendInvoiceEmail(viewer: Viewer, id: string, input: SendDo
   const content = portalDocumentEmail({
     message,
     link: portalLink,
-    buttonLabel: invoice.allowCardPayments && invoice.company.stripeConnectChargesEnabled ? "Pay invoice in Client Portal" : "View invoice in Client Portal",
+    buttonLabel: "View invoice online",
     company: invoice.company.name,
     paymentLines: paymentMethodLines(invoice.company, portalLink, invoice.allowCardPayments),
+    logoUrl: logo ? `${baseUrl}${logo}` : null,
+    payLink: cardPay ? portalLink : null,
   });
   const cc = input.sendCopy ? viewer.email : undefined;
   let delivery: "STUBBED" | "SENT" | "FAILED" = "SENT";
@@ -140,7 +150,7 @@ export async function sendInvoiceEmail(viewer: Viewer, id: string, input: SendDo
   await sendInvoice(viewer, invoice.id, {
     to: recipients[0]!,
     note: message,
-    baseUrl: input.baseUrl,
+    baseUrl,
     skipDelivery: true,
   });
   return { link: portalLink, delivery, error, recipients };

@@ -2,13 +2,16 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
 import { getViewer } from "@/server/viewer";
+import { safeNextPath } from "@/server/url";
 
 export const metadata = { title: "Sign in" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ reset?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ reset?: string; next?: string }> }) {
+  const params = await searchParams;
+  const next = safeNextPath(params.next);
   const viewer = await getViewer();
-  if (viewer) redirect(viewer.role === "MASTER" ? "/master" : "/dashboard");
-  const reset = (await searchParams).reset === "1";
+  if (viewer) redirect(next || (viewer.role === "MASTER" ? "/master" : "/dashboard"));
+  const reset = params.reset === "1";
   return (
     <main className="flex min-h-screen items-center justify-center px-6 py-16">
       <div className="w-full max-w-md">
@@ -23,7 +26,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <h1 className="font-serif text-4xl">Sign in</h1>
         {reset ? <p className="mt-3 text-sm text-moss">Your password was updated. Sign in with your new password.</p> : null}
         <div className="mt-6">
-          <LoginForm />
+          <LoginForm next={next} />
         </div>
         <Link href="/forgot-password" className="mt-4 inline-block text-sm text-copper">
           Forgot password?

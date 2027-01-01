@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/db";
 import { accessRole, assertCompany, assertMasterAbility, AuthError, hasMasterAbility, type Viewer } from "@/lib/guards";
 import { deliverEmail } from "@/lib/mail";
+import { workOrderLink, workOrderNoticeEmail, workOrderOfferEmail } from "@/lib/work-order-email";
+import { emailBaseUrl } from "@/server/url";
 import { publicToken } from "@/lib/token";
 import { normalizeCity, normalizeState, normalizeTrade, uniqueNormalized } from "@/lib/vendor";
 import { dateKeyInRange, monthRange, todayKey, weekRange } from "@/lib/dates";
@@ -49,20 +51,59 @@ async function nextWorkOrderNumber(custom?: string) {
   return `WO-${max + 1}`;
 }
 
-async function notifyCompany(companyId: string, subject: string, body: string) {
+async function companyMailTargets(companyId: string) {
+  const admins = await prisma.user.findMany({
+    where: { companyId, active: true, role: { in: ["ADMIN", "MANAGER"] } },
+    select: { email: true },
+  });
+  const company = await prisma.company.findUnique({ where: { id: companyId }, select: { email: true, timezone: true } });
+  const recipients = [...new Set([...admins.map((user) => user.email), company?.email].filter(Boolean))] as string[];
+  return { recipients, timeZone: company?.timezone || "America/Chicago" };
+}
+
+async function notifyCompany(companyId: string, subject: string, body: string, opportunityId?: string) {
   try {
-    const admins = await prisma.user.findMany({
-      where: { companyId, active: true, role: { in: ["ADMIN", "MANAGER"] } },
-      select: { email: true },
-    });
-    const company = await prisma.company.findUnique({ where: { id: companyId }, select: { email: true } });
-    const recipients = [...new Set([...admins.map((user) => user.email), company?.email].filter(Boolean))] as string[];
+    const { recipients } = await companyMailTargets(companyId);
+    const link = opportunityId ? workOrderLink(emailBaseUrl(), opportunityId) : "";
+    const content = link
+      ? workOrderNoticeEmail({ subject, message: body, link, buttonLabel: "Open work order" })
+      : { html: `<p>${body.replaceAll("\n", "<br/>")}</p>`, text: body };
     for (const to of recipients) {
       await deliverEmail({
         to,
         subject,
-        text: body,
-        html: `<p>${body.replaceAll("\n", "<br/>")}</p>`,
+        ...content,
+        from: "Worqtra <notifications@worqtra.com>",
+      });
+    }
+  } catch {
+    // Missing SMTP or a delivery failure must never block dispatch.
+  }
+}
+
+async function notifyWorkOrderOffer(companyId: string, opportunity: {
+  id: string;
+  title: string;
+  description: string;
+  trades: string[];
+  propertyAddress: string;
+  city: string;
+  state: string;
+  zip: string;
+  payoutCents: number | null;
+  pricingMode: string;
+  expiresAt: Date;
+  clientPriceCents?: number | null;
+}) {
+  try {
+    const { recipients, timeZone } = await companyMailTargets(companyId);
+    const content = workOrderOfferEmail(opportunity, { baseUrl: emailBaseUrl(), timeZone });
+    for (const to of recipients) {
+      await deliverEmail({
+        to,
+        subject: content.subject,
+        html: content.html,
+        text: content.text,
         from: "Worqtra <notifications@worqtra.com>",
       });
     }
@@ -246,11 +287,7 @@ export async function createAndSendOpportunity(
     },
   });
   for (const company of selected) {
-    await notifyCompany(
-      company.id,
-      `New Worqtra work order ${opportunity.workOrderNumber}`,
-      `${opportunity.title} is open for ${opportunity.acceptWindowMinutes} minutes. Sign in to accept or decline.`,
-    );
+    await notifyWorkOrderOffer(company.id, opportunity);
   }
   return opportunity;
 }
@@ -327,7 +364,7 @@ export async function cancelOpportunity(viewer: Viewer, id: string, reason?: str
     data: { status: "CANCELED", canceledAt: new Date(), cancelReason: reason?.trim() || null },
   });
   if (opportunity.acceptedCompanyId) {
-    await notifyCompany(opportunity.acceptedCompanyId, `Work order ${opportunity.workOrderNumber} canceled`, `Worqtra canceled ${opportunity.title}.`);
+    await notifyCompany(opportunity.acceptedCompanyId, `Work order ${opportunity.workOrderNumber} canceled`, `Worqtra canceled ${opportunity.title}.`, opportunity.id);
   }
   return updated;
 }
@@ -372,9 +409,9 @@ export async function reassignOpportunity(
       },
     });
     if (previousCompanyId && previousCompanyId !== company.id) {
-      await notifyCompany(previousCompanyId, `Work order ${opportunity.workOrderNumber} reassigned`, `Worqtra reassigned ${opportunity.title}.`);
+      await notifyCompany(previousCompanyId, `Work order ${opportunity.workOrderNumber} reassigned`, `Worqtra reassigned ${opportunity.title}.`, opportunity.id);
     }
-    await notifyCompany(company.id, `Work order ${opportunity.workOrderNumber} assigned`, `Worqtra assigned ${opportunity.title} to your company.`);
+    await notifyCompany(company.id, `Work order ${opportunity.workOrderNumber} assigned`, `Worqtra assigned ${opportunity.title} to your company.`, opportunity.id);
     return updated;
   }
   const minutes = input.acceptWindowMinutes && input.acceptWindowMinutes > 0 ? input.acceptWindowMinutes : opportunity.acceptWindowMinutes;
@@ -391,10 +428,10 @@ export async function reassignOpportunity(
       update: { sentAt: new Date(), declinedAt: null, revokedAt: null },
       create: { opportunityId: id, companyId: company.id },
     });
-    await notifyCompany(company.id, `Work order ${opportunity.workOrderNumber} reopened`, `${opportunity.title} is open again for ${minutes} minutes.`);
+    await notifyWorkOrderOffer(company.id, { ...opportunity, expiresAt: new Date(Date.now() + minutes * 60_000) });
   }
   if (previousCompanyId) {
-    await notifyCompany(previousCompanyId, `Work order ${opportunity.workOrderNumber} reassigned`, `Worqtra pulled back ${opportunity.title}.`);
+    await notifyCompany(previousCompanyId, `Work order ${opportunity.workOrderNumber} reassigned`, `Worqtra pulled back ${opportunity.title}.`, opportunity.id);
   }
   return prisma.workOpportunity.update({
     where: { id },
@@ -550,7 +587,7 @@ export async function postOpportunityMessage(viewer: Viewer, id: string, body: s
     const message = await prisma.workOpportunityMessage.create({
       data: { opportunityId: id, senderUserId: viewer.userId, senderRole: "MASTER", companyId: opportunity.acceptedCompanyId, body: text },
     });
-    await notifyCompany(opportunity.acceptedCompanyId, `Message on ${opportunity.workOrderNumber}`, text);
+    await notifyCompany(opportunity.acceptedCompanyId, `Message on ${opportunity.workOrderNumber}`, text, opportunity.id);
     return message;
   }
   const companyId = assertOffice(viewer);

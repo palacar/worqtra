@@ -87,12 +87,18 @@ export function parseEmailList(value: string) {
   return [...new Set(parts)];
 }
 
+function emailButton(link: string, label: string, color = "#1f6b4a") {
+  return `<p style="margin:20px 0"><a href="${escapeHtml(link)}" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;padding:14px 22px;border-radius:8px;font-size:16px;font-weight:700">${escapeHtml(label)}</a></p>`;
+}
+
 export function portalDocumentEmail(input: {
   message: string;
   link: string;
   buttonLabel: string;
   company: string;
   paymentLines?: string[];
+  logoUrl?: string | null;
+  payLink?: string | null;
 }) {
   const paragraphs = input.message
     .trim()
@@ -102,14 +108,40 @@ export function portalDocumentEmail(input: {
   const payments = (input.paymentLines ?? []).length
     ? `<p style="font-size:13px;color:#444">${(input.paymentLines ?? []).map((line) => escapeHtml(line)).join("<br>")}</p>`
     : "";
+  const logo = input.logoUrl
+    ? `<p><img src="${escapeHtml(input.logoUrl)}" alt="${escapeHtml(input.company)}" height="48" style="height:48px;width:auto" /></p>`
+    : "";
+  const pay = input.payLink ? emailButton(input.payLink, "Pay invoice", "#9a3412") : "";
   const html = `<div style="font-family:Georgia,serif;color:#0f172a;line-height:1.5">
+    ${logo}
     ${paragraphs}
-    <p><a href="${escapeHtml(input.link)}" style="display:inline-block;background:#1f6b4a;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px">${escapeHtml(input.buttonLabel)}</a></p>
+    ${emailButton(input.link, input.buttonLabel)}
+    ${pay}
     <p style="font-size:13px;color:#666">Or copy this link:<br>${escapeHtml(input.link)}</p>
     ${payments}
     <p style="font-size:12px;color:#888">${escapeHtml(input.company)}</p>
   </div>`;
-  const text = `${input.message.trim()}\n\n${input.buttonLabel}: ${input.link}${(input.paymentLines ?? []).length ? `\n\n${(input.paymentLines ?? []).join("\n")}` : ""}\n\n${input.company}`;
+  const text = `${input.message.trim()}\n\n${input.buttonLabel}: ${input.link}${input.payLink ? `\nPay invoice: ${input.payLink}` : ""}${(input.paymentLines ?? []).length ? `\n\n${(input.paymentLines ?? []).join("\n")}` : ""}\n\n${input.company}`;
+  return { html, text };
+}
+
+export function portalAppointmentEmail(input: {
+  company: string;
+  message: string;
+  link: string;
+  logoUrl?: string | null;
+}) {
+  const logo = input.logoUrl
+    ? `<p><img src="${escapeHtml(input.logoUrl)}" alt="${escapeHtml(input.company)}" height="48" style="height:48px;width:auto" /></p>`
+    : "";
+  const html = `<div style="font-family:Georgia,serif;color:#0f172a;line-height:1.5">
+    ${logo}
+    <p>${escapeHtml(input.message)}</p>
+    ${emailButton(input.link, "View appointment")}
+    <p style="font-size:13px;color:#666">Or copy this link:<br>${escapeHtml(input.link)}</p>
+    <p style="font-size:12px;color:#888">${escapeHtml(input.company)}</p>
+  </div>`;
+  const text = `${input.message}\n\nView appointment: ${input.link}\n\n${input.company}`;
   return { html, text };
 }
 

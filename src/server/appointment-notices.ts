@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
-import { escapeHtml, deliverEmail, smtpConfigured } from "@/lib/mail";
+import { deliverEmail, portalAppointmentEmail, smtpConfigured } from "@/lib/mail";
 import { companyLogoSrc } from "@/lib/storage";
-import { configuredAppUrl } from "@/server/url";
+import { emailBaseUrl } from "@/server/url";
 import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
 import { notifyUsers } from "@/server/notifications";
 
@@ -121,16 +121,22 @@ export async function sendClientAppointmentNotice(
   const when = formatWindow(visit.startsAt, visit.endsAt, visit.company.timezone || "America/Chicago");
   const address = property ? `${property.line1}, ${property.city}` : "the service address";
   const tech = visit.technician ? firstName(visit.technician.name) : "our team";
-  const link = `${(configuredAppUrl() || "https://app.worqtra.com").replace(/\/$/, "")}/portal/${client.portalToken}`;
+  const baseUrl = emailBaseUrl();
+  const link = `${baseUrl}/portal/${client.portalToken}/appointments`;
   const verb = event === "canceled" ? "canceled" : event === "rescheduled" ? "rescheduled" : event === "reminder" ? "coming up" : "scheduled";
-  const text = `${visit.company.name}: your appointment is ${verb} for ${when.date}, ${when.window} at ${address}. ${tech} will meet you. Details: ${link}`;
+  const message = `${visit.company.name}: your appointment is ${verb} for ${when.date}, ${when.window} at ${address}. ${tech} will meet you.`;
   const logo = companyLogoSrc(visit.company);
+  const content = portalAppointmentEmail({
+    company: visit.company.name,
+    message,
+    link,
+    logoUrl: logo ? `${baseUrl}${logo}` : null,
+  });
   if (channels.email && client.email) {
     return deliverEmail({
       to: client.email,
       subject: `${visit.company.name} appointment ${verb}`,
-      text,
-      html: `${logo ? `<p><img src="${(configuredAppUrl() || "").replace(/\/$/, "")}${logo}" alt="${escapeHtml(visit.company.name)}" height="40" /></p>` : ""}<p>${escapeHtml(text)}</p>`,
+      ...content,
       fromName: visit.company.name,
       replyTo: visit.company.email || undefined,
     });

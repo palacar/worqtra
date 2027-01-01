@@ -16,3 +16,17 @@ export async function appBaseUrl() {
   const proto = headerList.get("x-forwarded-proto") ?? "http";
   return `${proto}://${host}`;
 }
+
+export function emailBaseUrl(explicit?: string) {
+  const raw = (explicit || configuredAppUrl() || "").replace(/\/$/, "");
+  const unsafe = !raw || /localhost|127\.0\.0\.1|onrender\.com/i.test(raw);
+  if (!unsafe) return raw;
+  if (process.env.RENDER || process.env.NODE_ENV === "production") return "https://app.worqtra.com";
+  return raw || "http://127.0.0.1:43123";
+}
+
+export function safeNextPath(value: string | null | undefined) {
+  const next = (value ?? "").trim();
+  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/login")) return "";
+  return next;
+}

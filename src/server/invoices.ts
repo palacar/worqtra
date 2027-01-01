@@ -5,7 +5,11 @@ import { addDateKey, dateKeyToNoonUtc, todayKey } from "@/lib/dates";
 import { invoiceInputSchema } from "@/lib/documents";
 import { money } from "@/lib/format";
 import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
-import { deliverEmail, documentEmail } from "@/lib/mail";
+import { deliverEmail, portalDocumentEmail } from "@/lib/mail";
+import { companyLogoSrc } from "@/lib/storage";
+import { emailBaseUrl } from "@/server/url";
+import { ensureClientPortalToken } from "@/server/clients";
+import { paymentMethodLines } from "@/lib/payment-methods";
 import { publicToken } from "@/lib/token";
 import { lineData, nextNumber } from "@/server/numbers";
 import { decimalToNumber, requireActiveCompany, requireClient, requireProperty } from "@/server/scope";
@@ -239,16 +243,21 @@ export async function sendInvoice(
   if (invoice.status === "VOID") throw new AuthError("Void invoices cannot be sent.");
   const to = input.to.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new AuthError("Enter an email address.");
-  const link = `${input.baseUrl}/p/i/${invoice.publicToken}`;
+  const client = invoice.clientId ? await ensureClientPortalToken(invoice.clientId, companyId) : null;
+  const baseUrl = emailBaseUrl(input.baseUrl);
+  const link = `${baseUrl}/portal/${client?.portalToken}/invoices/${invoice.id}`;
+  const logo = companyLogoSrc(invoice.company);
+  const cardPay = Boolean(invoice.allowCardPayments && invoice.company.stripeConnectChargesEnabled);
   let delivered: { status: "STUBBED" | "SENT" | "FAILED"; error: string | null } = { status: "STUBBED", error: null };
   if (!input.skipDelivery) {
-    const content = documentEmail({
-      company: invoice.company.name,
-      docLabel: "invoice",
-      number: invoice.number,
-      total: money(invoice.balanceCents),
+    const content = portalDocumentEmail({
+      message: input.note?.trim() || `${invoice.company.name} sent you invoice ${invoice.number} for ${money(invoice.balanceCents)}.`,
       link,
-      note: input.note,
+      buttonLabel: "View invoice online",
+      company: invoice.company.name,
+      paymentLines: paymentMethodLines(invoice.company, link, invoice.allowCardPayments),
+      logoUrl: logo ? `${baseUrl}${logo}` : null,
+      payLink: cardPay ? link : null,
     });
     const subject = `Invoice ${invoice.number} from ${invoice.company.name}`;
     delivered = await deliverEmail({ to, subject, fromName: invoice.company.name, ...content });

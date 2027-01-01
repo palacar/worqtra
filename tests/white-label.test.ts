@@ -180,13 +180,13 @@ describe("client-facing white label", () => {
     const quoteMail = portalDocumentEmail({
       message: quoteDraft.defaultMessage,
       link: "https://example.test/portal/token/quotes/1",
-      buttonLabel: "View quote in Client Portal",
+      buttonLabel: "View quote online",
       company: companyName,
     });
     const invoiceMail = portalDocumentEmail({
       message: invoiceDraft.defaultMessage,
       link: "https://example.test/portal/token/invoices/1",
-      buttonLabel: "View invoice in Client Portal",
+      buttonLabel: "View invoice online",
       company: companyName,
     });
     const fallbackMail = documentEmail({

@@ -91,7 +91,7 @@ export async function signupAction(input: unknown): Promise<ActionResult<{ check
   redirect("/dashboard");
 }
 
-export async function loginAction(input: { email: string; password: string }): Promise<ActionResult> {
+export async function loginAction(input: { email: string; password: string; next?: string }): Promise<ActionResult> {
   const email = input.email.trim().toLowerCase();
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) return { ok: false, error: "Email or password is incorrect." };
@@ -99,11 +99,13 @@ export async function loginAction(input: { email: string; password: string }): P
   const matches = await verifyPassword(input.password, user.passwordHash);
   if (!matches) return { ok: false, error: "Email or password is incorrect." };
   await setSessionCookie(user.id, user.role, user.sessionEpoch);
+  const { safeNextPath } = await import("@/server/url");
+  const next = safeNextPath(input.next);
   if (user.role === "MASTER") {
     const { firstMasterPath, resolveMasterPermissions } = await import("@/lib/master-permissions");
-    redirect(firstMasterPath(resolveMasterPermissions(user)));
+    redirect(next.startsWith("/master") ? next : firstMasterPath(resolveMasterPermissions(user)));
   }
-  redirect("/dashboard");
+  redirect(next || "/dashboard");
 }
 
 export async function logoutAction() {
