@@ -10,6 +10,7 @@ import { getEstimate, getPublicEstimate } from "@/server/estimates";
 import { getInvoice, getPublicInvoice } from "@/server/invoices";
 import { documentCustomFields } from "@/server/document-fields";
 import { listDocumentImages, imageBuffers } from "@/server/document-images";
+import { prisma } from "@/lib/db";
 
 type Line = { description: string; details?: string | null; quantity: unknown; unitPriceCents: number; taxable: boolean };
 
@@ -42,6 +43,7 @@ function basePayload(input: {
     brandColor: input.company.brandColor,
     companyName: input.company.name,
     companyLines: companyLines(input.company),
+    company: input.company,
     logoPath: input.company.logoPath,
     docType: input.docType,
     number: input.number,
@@ -50,6 +52,8 @@ function basePayload(input: {
     descriptionOfWork: input.descriptionOfWork,
     billTo: input.billTo,
     site: input.site,
+    recipientName: input.billTo[0],
+    billingLines: input.billTo.filter((line) => line !== input.billTo[0] && line !== "Billing address" && !line.includes("@") && !/^\(?\d/.test(line)),
     meta: input.meta,
     lines: linesOf(input.lines),
     totals: input.totals,
@@ -97,8 +101,7 @@ async function estimatePayload(estimate: EstimateDoc) {
     billTo: clientLines(estimate.client),
     site: propertyLines(estimate.property),
     meta: [
-      { label: "Issued", value: formatWhen(estimate.issueDate) },
-      { label: "Valid through", value: estimate.expiryDate ? formatWhen(estimate.expiryDate) : "—" },
+      { label: estimate.sentAt ? "Sent on" : "Created", value: formatWhen(estimate.sentAt ?? estimate.issueDate) },
     ],
     lines: estimate.lines,
     totals: [
@@ -110,6 +113,14 @@ async function estimatePayload(estimate: EstimateDoc) {
     notes: estimate.notes,
     terms: estimate.terms,
   });
+  payload.sentLabel = estimate.sentAt ? "Sent on" : "Created";
+  payload.sentValue = formatWhen(estimate.sentAt ?? estimate.createdAt);
+  payload.workOrder = estimate.requestId
+    ? (await prisma.request.findFirst({ where: { id: estimate.requestId, companyId: estimate.companyId }, select: { number: true } }))?.number || ""
+    : "";
+  payload.propertyLabel = estimate.property?.label || "";
+  payload.serviceLines = propertyLines(estimate.property);
+  payload.clientMessage = estimate.clientMessage || estimate.notes;
   payload.customFields = await documentCustomFields(estimate.id);
   payload.hideQty = estimate.hideQty;
   payload.hideUnitPrice = estimate.hideUnitPrice;
@@ -153,12 +164,19 @@ async function invoicePayload(invoice: InvoiceDoc) {
       ...(invoice.discountTotalCents > 0 ? [{ label: "Discount", value: `-${money(invoice.discountTotalCents)}` }] : []),
       { label: "Tax", value: money(invoice.taxCents) },
       { label: "Total", value: money(invoice.totalCents), emphasis: true },
-      { label: "Paid", value: money(invoice.amountPaidCents) },
-      { label: "Balance", value: money(invoice.balanceCents), emphasis: true },
+      { label: "Payments applied", value: money(invoice.amountPaidCents) },
+      { label: "Balance due", value: money(invoice.balanceCents), emphasis: true },
     ],
     notes: invoice.notes,
     terms: invoice.terms,
   });
+  payload.sentValue = formatWhen(invoice.issueDate);
+  payload.dueValue = formatWhen(invoice.dueDate);
+  payload.workOrder = invoice.job?.number ? `Job ${invoice.job.number}` : "";
+  payload.propertyLabel = invoice.property?.label || "";
+  payload.serviceLines = propertyLines(invoice.property);
+  payload.clientMessage = invoice.clientMessage || invoice.notes;
+  payload.paid = invoice.status === "PAID" || (invoice.balanceCents <= 0 && invoice.amountPaidCents > 0);
   payload.customFields = await documentCustomFields(invoice.id);
   payload.hideQty = invoice.hideQty;
   payload.hideUnitPrice = invoice.hideUnitPrice;

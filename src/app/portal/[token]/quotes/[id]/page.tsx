@@ -33,6 +33,7 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
           brandColor={estimate.company.brandColor}
           logoUrl={companyLogoSrc(estimate.company)}
           companyName={estimate.company.name}
+          company={estimate.company}
           companyLines={companyLines(estimate.company)}
           docType="Estimate"
           number={estimate.number}
@@ -65,7 +66,7 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
           taxCents={estimate.taxCents}
           taxPercent={Number(estimate.taxPercent)}
           totalCents={estimate.totalCents}
-          notes={estimate.notes}
+          notes={estimate.clientMessage || estimate.notes}
           terms={estimate.terms}
           customFields={customFields}
           signature={

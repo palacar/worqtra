@@ -65,6 +65,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
         brandColor={estimate.company.brandColor}
         logoUrl={readUploadDataUrl(estimate.company.logoPath)}
         companyName={estimate.company.name}
+        company={estimate.company}
         companyLines={companyLines(estimate.company)}
         docType="Estimate"
         number={`#${estimate.number}`}
@@ -74,7 +75,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
         billTo={clientLines(estimate.client)}
         site={propertyLines(estimate.property)}
         meta={[
-          { label: "Issued", value: formatWhen(estimate.issueDate) },
+          { label: estimate.sentAt ? "Sent on" : "Created", value: formatWhen(estimate.sentAt ?? estimate.createdAt) },
           { label: "Valid through", value: estimate.expiryDate ? formatWhen(estimate.expiryDate) : "—" },
           { label: "Client link", value: estimate.status === "DRAFT" ? "Active after send" : "Ready" },
         ]}
@@ -90,7 +91,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
         taxCents={estimate.taxCents}
         taxPercent={Number(estimate.taxPercent)}
         totalCents={estimate.totalCents}
-        notes={estimate.notes}
+        notes={estimate.clientMessage || estimate.notes}
         terms={estimate.terms}
         customFields={customFields}
         signature={

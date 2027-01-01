@@ -2,6 +2,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { formatQty, money } from "@/lib/format";
 import { lineAmountCents } from "@/lib/billing-math";
 import { DocumentThumbs } from "@/components/document-thumbs";
+import { companyHeaderLines, descriptionBlocks, DOC_CHARCOAL, isOptionalLine } from "@/lib/document-brand";
 
 export type PaperLine = {
   description: string;
@@ -13,14 +14,13 @@ export type PaperLine = {
 };
 
 export function DocumentPaper({
-  brandColor,
   logoUrl,
   companyName,
+  company,
   companyLines,
   docType,
   number,
   status,
-  title,
   billTo,
   site,
   meta,
@@ -28,7 +28,6 @@ export function DocumentPaper({
   subtotalCents,
   discountCents,
   taxCents,
-  taxPercent,
   totalCents,
   paidCents,
   balanceCents,
@@ -44,15 +43,25 @@ export function DocumentPaper({
   hideLineTotal = false,
   hideTotals = false,
   depositLabel,
+  paymentLines = [],
 }: {
-  brandColor: string;
+  brandColor?: string;
   logoUrl?: string | null;
   companyName: string;
+  company?: {
+    addressLine?: string | null;
+    city?: string | null;
+    state?: string | null;
+    postalCode?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    website?: string | null;
+  };
   companyLines: string[];
   docType: "Estimate" | "Invoice";
   number: string;
   status: string;
-  title: string;
+  title?: string;
   billTo: string[];
   site: string[];
   meta: { label: string; value: string }[];
@@ -76,144 +85,131 @@ export function DocumentPaper({
   hideLineTotal?: boolean;
   hideTotals?: boolean;
   depositLabel?: string;
+  paymentLines?: string[];
 }) {
+  const header = company ? companyHeaderLines(company) : { address: companyLines[0] ?? "", contact: companyLines.slice(1).join(" | ") };
+  const recipient = billTo[0] ?? "";
+  const billing = billTo.slice(1).filter((line) => line !== "Billing address" && !line.includes("@") && !/^\(?\d/.test(line));
+  const quote = docType === "Estimate";
+  const sent = meta.find((row) => row.label === "Sent on" || row.label === "Created" || row.label === "Issued");
+  const due = meta.find((row) => row.label === "Due");
+  const paid = status === "PAID" || (balanceCents != null && balanceCents <= 0 && (paidCents ?? 0) > 0);
+  const message = notes?.trim() ?? "";
+
   return (
-    <article className="overflow-hidden rounded-2xl border border-line bg-paper shadow-sm">
-      <div className="h-2" style={{ background: brandColor }} />
-      <div className="space-y-6 p-5 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            {logoUrl ? (
-              // Company logos are uploaded files, not remote optimized assets.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoUrl} alt={companyName} className="mb-3 h-12 w-auto object-contain" />
-            ) : null}
-            <p className="font-serif text-2xl" style={{ color: brandColor }}>
-              {companyName}
-            </p>
-            <div className="mt-1 text-sm text-stone-500">
-              {companyLines.map((line) => (
-                <p key={line}>{line}</p>
-              ))}
-            </div>
-          </div>
-          <div className="text-left sm:text-right">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em]" style={{ color: brandColor }}>
-              {docType}
-            </p>
-            <p className="font-serif text-3xl text-ink">{number}</p>
-            <div className="mt-2">
-              <StatusBadge status={status} />
-            </div>
-          </div>
+    <article className="min-w-0 overflow-x-auto bg-white text-[#1a1a1a] print:shadow-none">
+      <header className="flex flex-wrap items-start gap-4 border-b border-stone-200 px-5 py-4 sm:px-8">
+        {logoUrl ? (
+          // Company logos are uploaded files, not remote optimized assets.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logoUrl} alt={companyName} className="h-14 w-[180px] object-contain object-left" />
+        ) : (
+          <p className="max-w-[220px] text-lg font-bold leading-tight">{companyName}</p>
+        )}
+        <div className="min-w-0 flex-1 pt-1 text-xs text-stone-600">
+          {header.address ? <p>{header.address}</p> : null}
+          {header.contact ? <p>{header.contact}</p> : null}
         </div>
-        <h2 className="font-serif text-xl text-ink">{title}</h2>
-        <div className="grid gap-6 sm:grid-cols-2">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Bill to</p>
-            {billTo.map((line) => (
-              <p key={line} className="text-sm">
-                {line}
-              </p>
-            ))}
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Service address</p>
-            {(site.length ? site : ["Same as billing"]).map((line) => (
-              <p key={line} className="text-sm">
-                {line}
-              </p>
-            ))}
-          </div>
-        </div>
-        {customFields.length ? (
-          <dl className="grid gap-2 text-sm sm:grid-cols-2">
-            {customFields.map((row) => (
-              <div key={row.label} className="flex justify-between gap-4 border-b border-line/70 py-1">
-                <dt className="text-stone-500">{row.label}</dt>
-                <dd>{row.value}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
-        <dl className="grid gap-2 text-sm sm:grid-cols-2">
-          {meta.map((row) => (
-            <div key={row.label} className="flex justify-between gap-4 border-b border-line/70 py-1">
-              <dt className="text-stone-500">{row.label}</dt>
-              <dd>{row.value}</dd>
+      </header>
+
+      <div className="grid gap-6 px-5 py-5 sm:grid-cols-[minmax(0,1fr)_45%] sm:px-8">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: DOC_CHARCOAL }}>Recipient:</p>
+          <p className="mt-1 text-2xl font-bold">{recipient}</p>
+          {billing.map((line) => <p key={line} className="text-sm">{line}</p>)}
+          {site.length && site.join("|") !== billing.join("|") ? (
+            <div className="mt-3">
+              <p className="text-[11px] font-semibold text-stone-500">Service address</p>
+              {site.map((line) => <p key={line} className="text-sm">{line}</p>)}
             </div>
+          ) : null}
+        </div>
+        <div className="overflow-hidden text-sm">
+          <div className="flex justify-between px-3 py-2 font-bold text-white" style={{ background: DOC_CHARCOAL }}>
+            <span>{quote ? "Quote" : "Invoice"} {number.startsWith("#") ? number : `#${number}`}</span>
+          </div>
+          {quote ? (
+            <SummaryRow label={sent?.label === "Issued" ? "Sent on" : sent?.label || "Created"} value={sent?.value || "—"} />
+          ) : (
+            <>
+              <SummaryRow label="Issued" value={sent?.value || meta.find((row) => row.label === "Issued")?.value || "—"} />
+              <SummaryRow label="Due" value={due?.value || "—"} />
+            </>
+          )}
+          {customFields.filter((field) => field.value.trim()).map((field) => (
+            <SummaryRow key={field.label} label={field.label} value={field.value} />
           ))}
-        </dl>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] text-sm">
-            <thead>
-              <tr className="border-y border-line text-left text-[11px] uppercase tracking-wide text-stone-500">
-                <th className="py-2 font-medium">Item</th>
-                <th className="py-2 text-right font-medium">Qty</th>
-                <th className="py-2 text-right font-medium">Rate</th>
-                <th className="py-2 text-right font-medium">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((line) => (
-                <tr key={`${line.description}-${line.unitPriceCents}`} className="border-b border-line/80">
-                  <td className="py-2 pr-3">
-                    <span className="font-medium">{line.description}</span>
-                    {!line.taxable ? <span className="ml-2 text-xs text-stone-400">Non-taxable</span> : null}
-                    {line.details?.trim() ? <p className="mt-1 whitespace-pre-line text-stone-600">{line.details}</p> : null}
+          <div className="flex justify-between px-3 py-2 font-bold text-white" style={{ background: DOC_CHARCOAL }}>
+            <span>{quote ? "Total" : "Balance due"}</span>
+            <span>{money(quote ? totalCents : balanceCents ?? totalCents)}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto px-5 sm:px-8">
+        <table className="w-full min-w-[560px] text-sm">
+          <thead>
+            <tr className="text-left text-xs font-bold text-white" style={{ background: DOC_CHARCOAL }}>
+              <th className="px-2 py-2">Product/Service</th>
+              <th className="px-2 py-2">Description</th>
+              <th className="px-2 py-2 text-right">Qty.</th>
+              <th className="px-2 py-2 text-right">Unit Price</th>
+              <th className="px-2 py-2 text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((line) => {
+              const name = isOptionalLine(line.description, line.details) && !/\(optional\)/i.test(line.description)
+                ? `${line.description} (Optional)`
+                : line.description;
+              return (
+                <tr key={`${line.description}-${line.unitPriceCents}`} className="border-b border-stone-200 align-top">
+                  <td className="px-2 py-3 font-semibold">{name}</td>
+                  <td className="px-2 py-3">
+                    {line.details?.trim() ? <p className="whitespace-pre-line text-stone-700">{line.details}</p> : null}
                     <DocumentThumbs images={line.images ?? []} portalToken={portalToken} />
                   </td>
-                  <td className="py-2 text-right tabular-nums">{hideQty ? "" : formatQty(line.quantity)}</td>
-                  <td className="py-2 text-right tabular-nums">{hideUnitPrice ? "" : money(line.unitPriceCents)}</td>
-                  <td className="py-2 text-right tabular-nums">
-                    {hideLineTotal ? "" : money(lineAmountCents(line))}
-                  </td>
+                  <td className="px-2 py-3 text-right tabular-nums">{hideQty ? "" : formatQty(line.quantity)}</td>
+                  <td className="px-2 py-3 text-right tabular-nums">{hideUnitPrice ? "" : money(line.unitPriceCents)}</td>
+                  <td className="px-2 py-3 text-right tabular-nums">{hideLineTotal ? "" : money(lineAmountCents(line))}</td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {hideTotals ? null : (
+        <div className="ml-auto mt-4 w-full max-w-xs space-y-1 px-5 text-sm sm:px-8">
+          <Row label="Subtotal" value={money(subtotalCents)} />
+          {discountCents > 0 ? <Row label="Discount" value={`-${money(discountCents)}`} /> : null}
+          {taxCents > 0 ? <Row label="Tax" value={money(taxCents)} /> : null}
+          <div className="flex justify-between border px-2 py-1 font-bold" style={{ borderColor: DOC_CHARCOAL }}>
+            <span>Total</span>
+            <span>{money(totalCents)}</span>
+          </div>
+          {paidCents != null ? <Row label="Payments applied" value={money(paidCents)} /> : null}
+          {balanceCents != null ? <Row label="Balance due" value={money(balanceCents)} strong /> : null}
+          {depositLabel ? <p className="text-right">{depositLabel}</p> : null}
+          {paid ? <p className="pt-2 text-right text-lg font-bold text-green-700">PAID</p> : null}
         </div>
+      )}
+
+      <div className="space-y-5 px-5 py-6 sm:px-8">
+        {descriptionOfWork?.trim() ? <TextBlock title="Introduction" body={descriptionOfWork} /> : null}
         {images.length ? (
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Images</p>
+            <h2 className="text-base font-bold" style={{ color: DOC_CHARCOAL }}>Images</h2>
             <DocumentThumbs images={images} portalToken={portalToken} />
           </div>
         ) : null}
-        {depositLabel ? <p className="text-sm">{depositLabel}</p> : null}
-        {hideTotals ? null : (
-        <div className="ml-auto w-full max-w-xs space-y-1 text-sm">
-          <Row label="Subtotal" value={money(subtotalCents)} />
-          {discountCents > 0 ? <Row label="Discount" value={`-${money(discountCents)}`} /> : null}
-          <Row label={`Tax (${taxPercent}%)`} value={money(taxCents)} />
-          <Row label="Total" value={money(totalCents)} strong color={brandColor} />
-          {paidCents != null ? <Row label="Paid" value={money(paidCents)} /> : null}
-          {balanceCents != null ? <Row label="Balance due" value={money(balanceCents)} strong color={brandColor} /> : null}
-        </div>
-        )}
-        {descriptionOfWork?.trim() ? (
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Description of Work</p>
-            <p className="mt-1 whitespace-pre-wrap text-sm text-stone-700">{descriptionOfWork}</p>
-          </div>
-        ) : null}
-        {notes?.trim() ? (
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Notes</p>
-            <p className="mt-1 whitespace-pre-wrap text-sm text-stone-700">{notes}</p>
-          </div>
-        ) : null}
-        {terms?.trim() ? (
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Terms</p>
-            <p className="mt-1 whitespace-pre-wrap text-sm text-stone-700">{terms}</p>
-          </div>
-        ) : null}
+        {message ? <TextBlock title="Client message" body={message} /> : null}
+        {!quote && paymentLines.length ? <TextBlock title="Payment instructions" body={paymentLines.join("\n")} /> : null}
+        {terms?.trim() ? <TextBlock title="Contract / Disclaimer" body={terms} /> : null}
         {signature ? (
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Signed approval</p>
-            <p className="mt-1 text-sm text-stone-700">
-              {signature.name ?? "Client"} · {signature.signedAt.toLocaleString("en-US", { timeZone: "America/Chicago" })}
-            </p>
+            <h2 className="text-base font-bold" style={{ color: DOC_CHARCOAL }}>Approval</h2>
+            <p className="mt-1 text-sm">{signature.name ?? "Client"} · {signature.signedAt.toLocaleString("en-US", { timeZone: "America/Chicago" })}</p>
             {signature.dataUrl ? (
               // Signature images are stored data URLs, not remote files.
               // eslint-disable-next-line @next/next/no-img-element
@@ -221,18 +217,41 @@ export function DocumentPaper({
             ) : null}
           </div>
         ) : null}
+        <div className="pt-2">
+          <StatusBadge status={status} />
+        </div>
       </div>
     </article>
   );
 }
 
-function Row({ label, value, strong, color }: { label: string; value: string; strong?: boolean; color?: string }) {
+function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className={`flex justify-between gap-4 ${strong ? "pt-1 text-base" : ""}`}>
-      <span className={strong ? "font-semibold" : "text-stone-500"}>{label}</span>
-      <span className={strong ? "font-semibold" : "tabular-nums"} style={color && strong ? { color } : undefined}>
-        {value}
-      </span>
+    <div className="flex justify-between bg-stone-100 px-3 py-1.5 text-xs">
+      <span>{label}</span>
+      <span>{value}</span>
+    </div>
+  );
+}
+
+function TextBlock({ title, body }: { title: string; body: string }) {
+  return (
+    <section>
+      <h2 className="text-base font-bold" style={{ color: DOC_CHARCOAL }}>{title}</h2>
+      <div className="mt-2 space-y-1 text-sm">
+        {descriptionBlocks(body).map((block, index) => (
+          <p key={`${title}-${index}`} className={block.heading ? "font-bold" : "whitespace-pre-wrap"}>{block.text || "\u00a0"}</p>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={`flex justify-between gap-4 ${strong ? "font-semibold" : ""}`}>
+      <span className={strong ? "" : "text-stone-500"}>{label}</span>
+      <span className="tabular-nums">{value}</span>
     </div>
   );
 }

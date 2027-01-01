@@ -5,6 +5,7 @@ import { InvoicePaymentOptions } from "@/components/invoice-payment-options";
 import { invoiceDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import { paymentMethodLines } from "@/lib/payment-methods";
 import { companyLogoSrc } from "@/lib/storage";
 import { getPortalInvoice } from "@/server/portal";
 import { documentCustomFields } from "@/server/document-fields";
@@ -27,6 +28,7 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
           brandColor={invoice.company.brandColor}
           logoUrl={companyLogoSrc(invoice.company)}
           companyName={invoice.company.name}
+          company={invoice.company}
           companyLines={companyLines(invoice.company)}
           docType="Invoice"
           number={invoice.number}
@@ -52,9 +54,10 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
           totalCents={invoice.totalCents}
           paidCents={invoice.amountPaidCents}
           balanceCents={invoice.balanceCents}
-          notes={invoice.notes}
+          notes={invoice.clientMessage || invoice.notes}
           terms={invoice.terms}
           customFields={customFields}
+          paymentLines={paymentMethodLines(invoice.company, undefined, invoice.allowCardPayments)}
         />
       </div>
       {invoice.balanceCents > 0 ? (

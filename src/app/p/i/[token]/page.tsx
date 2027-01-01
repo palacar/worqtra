@@ -7,6 +7,7 @@ import { invoiceDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { money, onBrandText, oneParam } from "@/lib/format";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import { paymentMethodLines } from "@/lib/payment-methods";
 import { companyIconMetadata } from "@/lib/company-icons";
 import { companyLogoSrc, readUploadDataUrl } from "@/lib/storage";
 import { confirmCheckout, getPublicInvoice, markInvoiceViewed } from "@/server/invoices";
@@ -59,6 +60,7 @@ export default async function PublicInvoicePage({
         brandColor={invoice.company.brandColor}
         logoUrl={logoUrl ?? readUploadDataUrl(invoice.company.logoPath)}
         companyName={invoice.company.name}
+        company={invoice.company}
         companyLines={companyLines(invoice.company)}
         docType="Invoice"
         number={invoice.number}
@@ -78,9 +80,10 @@ export default async function PublicInvoicePage({
         totalCents={invoice.totalCents}
         paidCents={invoice.amountPaidCents}
         balanceCents={invoice.balanceCents}
-        notes={invoice.notes}
+        notes={invoice.clientMessage || invoice.notes}
         terms={invoice.terms}
         customFields={customFields}
+        paymentLines={paymentMethodLines(invoice.company, undefined, invoice.allowCardPayments)}
       />
       <div className="no-print mt-6">
         <InvoicePaymentOptions

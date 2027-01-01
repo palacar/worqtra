@@ -14,6 +14,7 @@ import { invoiceEmailDraft } from "@/lib/email-templates";
 import { money } from "@/lib/format";
 import { PAYMENT_LABEL } from "@/lib/labels";
 import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import { paymentMethodLines } from "@/lib/payment-methods";
 import { readUploadDataUrl } from "@/lib/storage";
 import { voidInvoiceAction } from "@/server/actions";
 import { listMessages } from "@/server/estimates";
@@ -67,6 +68,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         brandColor={invoice.company.brandColor}
         logoUrl={readUploadDataUrl(invoice.company.logoPath)}
         companyName={invoice.company.name}
+        company={invoice.company}
         companyLines={companyLines(invoice.company)}
         docType="Invoice"
         number={`#${invoice.number}`}
@@ -93,9 +95,10 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         totalCents={invoice.totalCents}
         paidCents={invoice.amountPaidCents}
         balanceCents={invoice.balanceCents}
-        notes={invoice.notes}
+        notes={invoice.clientMessage || invoice.notes}
         terms={invoice.terms}
         customFields={customFields}
+        paymentLines={paymentMethodLines(invoice.company, undefined, invoice.allowCardPayments)}
       />
       <aside className="no-print space-y-4">
         <div className="rounded-2xl border border-line bg-paper p-4">

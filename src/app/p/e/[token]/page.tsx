@@ -54,6 +54,7 @@ export default async function PublicEstimatePage({ params }: { params: Promise<{
         brandColor={estimate.company.brandColor}
         logoUrl={logoUrl ?? readUploadDataUrl(estimate.company.logoPath)}
         companyName={estimate.company.name}
+        company={estimate.company}
         companyLines={companyLines(estimate.company)}
         docType="Estimate"
         number={estimate.number}
@@ -77,7 +78,7 @@ export default async function PublicEstimatePage({ params }: { params: Promise<{
         taxCents={estimate.taxCents}
         taxPercent={Number(estimate.taxPercent)}
         totalCents={estimate.totalCents}
-        notes={estimate.notes}
+        notes={estimate.clientMessage || estimate.notes}
         terms={estimate.terms}
         customFields={customFields}
         signature={
