@@ -28,6 +28,8 @@ import { PLANS } from "@/lib/plans";
 import { companyLogoSrc } from "@/lib/storage";
 import { getSettings } from "@/server/settings";
 import { requireViewer } from "@/server/viewer";
+import { DocumentFieldSettings } from "@/components/document-field-settings";
+import { prisma } from "@/lib/db";
 
 export async function generateMetadata() {
   const viewer = await requireViewer();
@@ -94,6 +96,17 @@ export default async function SettingsPage() {
         {canEditLogo ? (
           <div className="rounded-2xl border border-line bg-paper p-5">
             <LogoForm logoUrl={logo} companyName={company.name} />
+          </div>
+        ) : null}
+        {role === "ADMIN" ? (
+          <div className="rounded-2xl border border-line bg-paper p-5">
+            <DocumentFieldSettings
+              fields={(await prisma.documentFieldDef.findMany({ where: { companyId: company.id, documentId: null }, orderBy: { sortOrder: "asc" } })).map((field) => ({
+                id: field.id,
+                label: field.label,
+                appliesTo: field.appliesTo,
+              }))}
+            />
           </div>
         ) : null}
         {canEditTemplates ? (

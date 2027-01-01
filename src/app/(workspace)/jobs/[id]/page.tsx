@@ -27,6 +27,8 @@ import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 import { loadRequestPanel } from "@/server/request-panel";
 import { RequestPanel } from "@/components/request-panel";
+import { JobReferences } from "@/components/job-references";
+import { prisma } from "@/lib/db";
 
 export async function generateMetadata() {
   const viewer = await requireViewer();
@@ -52,6 +54,12 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const locale = localeOf(lang);
   const descriptionEs = technician ? await translatedOrNull(job.description, lang) : null;
   const requestPanel = viewer.role === "TECHNICIAN" ? null : await loadRequestPanel(viewer, job.requestId);
+  const jobFieldDefs = viewer.companyId && viewer.role !== "TECHNICIAN"
+    ? await prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId, appliesTo: "JOB", OR: [{ documentId: null }, { documentId: job.id }] }, orderBy: { sortOrder: "asc" } })
+    : [];
+  const jobFieldValues = jobFieldDefs.length
+    ? await prisma.documentFieldValue.findMany({ where: { documentId: job.id, fieldId: { in: jobFieldDefs.map((field) => field.id) } } })
+    : [];
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-4">
@@ -181,6 +189,18 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             open={open ? { clockIn: open.clockIn.toISOString(), jobTitle: open.job?.title ?? null } : null}
             copy={copy}
             requireLocation={job.company?.requireClockLocation !== false}
+          />
+        ) : null}
+        {can(accessRole(viewer), "jobs.write") ? (
+          <JobReferences
+            jobId={job.id}
+            clientWorkOrder={job.clientWorkOrder}
+            fields={jobFieldDefs.map((field) => ({
+              id: field.id,
+              label: field.label,
+              documentId: field.documentId,
+              value: jobFieldValues.find((value) => value.fieldId === field.id)?.value ?? "",
+            }))}
           />
         ) : null}
         {can(accessRole(viewer), "jobs.write") ? (

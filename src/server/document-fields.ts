@@ -1,14 +1,54 @@
 import { prisma } from "@/lib/db";
 
+export type DocumentFieldInput = {
+  fieldId?: string;
+  label?: string;
+  value: string;
+  remove?: boolean;
+};
+
+export async function listDocumentFieldDefs(companyId: string, appliesTo: string, documentId?: string | null) {
+  return prisma.documentFieldDef.findMany({
+    where: {
+      companyId,
+      appliesTo,
+      OR: [{ documentId: null }, ...(documentId ? [{ documentId }] : [])],
+    },
+    orderBy: { sortOrder: "asc" },
+  });
+}
+
 export async function saveDocumentFields(
   companyId: string,
   appliesTo: string,
   documentId: string,
-  fields: { fieldId: string; value: string }[] | undefined,
+  fields: DocumentFieldInput[] | undefined,
 ) {
   if (!fields?.length) return;
   for (const field of fields) {
-    const def = await prisma.documentFieldDef.findFirst({ where: { id: field.fieldId, companyId, appliesTo } });
+    if (field.remove && field.fieldId) {
+      const owned = await prisma.documentFieldDef.findFirst({
+        where: { id: field.fieldId, companyId, appliesTo, documentId },
+      });
+      if (owned) await prisma.documentFieldDef.delete({ where: { id: owned.id } });
+      continue;
+    }
+    let def = field.fieldId
+      ? await prisma.documentFieldDef.findFirst({
+          where: {
+            id: field.fieldId,
+            companyId,
+            appliesTo,
+            OR: [{ documentId: null }, { documentId }],
+          },
+        })
+      : null;
+    const label = field.label?.trim() || "";
+    if (!def && label) {
+      def = await prisma.documentFieldDef.create({
+        data: { companyId, appliesTo, label, documentId },
+      });
+    }
     if (!def) continue;
     await prisma.documentFieldValue.upsert({
       where: { fieldId_documentId: { fieldId: def.id, documentId } },

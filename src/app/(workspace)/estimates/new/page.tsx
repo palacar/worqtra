@@ -29,7 +29,7 @@ export default async function NewEstimatePage({
   const templates = await listQuoteTemplates(viewer);
   const company = await prisma.company.findUnique({ where: { id: viewer.companyId! } });
   const team = await listCrew(viewer);
-  const fieldDefs = await prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "ESTIMATE" }, orderBy: { sortOrder: "asc" } });
+  const fieldDefs = await prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "ESTIMATE", documentId: null }, orderBy: { sortOrder: "asc" } });
   const nextNumber = viewer.companyId ? await peekNextNumber(viewer.companyId, "estimate") : "";
   const [pricebookItems, presets] = await Promise.all([listPricebook(viewer), listPresets(viewer)]);
   const requestId = oneParam(params.request);
@@ -91,10 +91,11 @@ export default async function NewEstimatePage({
           })),
         })),
         team: team.map((person) => ({ id: person.id, name: person.name })),
-        fieldDefs: fieldDefs.map((field) => ({ id: field.id, label: field.label })),
+        fieldDefs: fieldDefs.map((field) => ({ id: field.id, label: field.label, documentId: field.documentId })),
         canCustomizeFields: accessRole(viewer) === "ADMIN",
         defaults: { taxPercent: Number(company?.defaultTaxPercent ?? 0), terms: companyDisclaimer("estimate", company), nextNumber },
         initial: {
+          salespersonId: viewer.userId,
           clientId: request?.clientId ?? oneParam(params.client) ?? "",
           propertyId: request?.propertyId,
           title: "",

@@ -10,7 +10,6 @@ import { getEstimate, getPublicEstimate } from "@/server/estimates";
 import { getInvoice, getPublicInvoice } from "@/server/invoices";
 import { documentCustomFields } from "@/server/document-fields";
 import { listDocumentImages, imageBuffers } from "@/server/document-images";
-import { prisma } from "@/lib/db";
 
 type Line = { description: string; details?: string | null; quantity: unknown; unitPriceCents: number; taxable: boolean };
 
@@ -115,9 +114,7 @@ async function estimatePayload(estimate: EstimateDoc) {
   });
   payload.sentLabel = estimate.sentAt ? "Sent on" : "Created";
   payload.sentValue = formatWhen(estimate.sentAt ?? estimate.createdAt);
-  payload.workOrder = estimate.requestId
-    ? (await prisma.request.findFirst({ where: { id: estimate.requestId, companyId: estimate.companyId }, select: { number: true } }))?.number || ""
-    : "";
+  payload.workOrder = estimate.clientWorkOrder.trim();
   payload.serviceLines = propertyLines(estimate.property);
   payload.clientMessage = estimate.clientMessage || estimate.notes;
   payload.customFields = await documentCustomFields(estimate.id);
@@ -171,7 +168,7 @@ async function invoicePayload(invoice: InvoiceDoc) {
   });
   payload.sentValue = formatWhen(invoice.issueDate);
   payload.dueValue = formatWhen(invoice.dueDate);
-  payload.workOrder = invoice.job?.number ? `Job ${invoice.job.number}` : "";
+  payload.workOrder = invoice.clientWorkOrder.trim();
   payload.serviceLines = propertyLines(invoice.property);
   payload.clientMessage = invoice.clientMessage || invoice.notes;
   payload.paid = invoice.status === "PAID" || (invoice.balanceCents <= 0 && invoice.amountPaidCents > 0);

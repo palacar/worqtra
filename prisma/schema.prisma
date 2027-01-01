@@ -582,6 +582,7 @@ model DocumentFieldDef {
   companyId String
   appliesTo String
   label     String
+  documentId String?
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
 
@@ -690,6 +691,7 @@ model Estimate {
   terms           String         @default("")
   internalNote    String         @default("")
   clientMessage   String         @default("")
+  clientWorkOrder String         @default("")
   hideQty         Boolean        @default(false)
   hideUnitPrice   Boolean        @default(false)
   hideLineTotal   Boolean        @default(false)
@@ -905,6 +907,7 @@ model Job {
   internalNote         String    @default("")
   clientMessage        String    @default("")
   terms                String    @default("")
+  clientWorkOrder      String    @default("")
   hideQty              Boolean   @default(false)
   hideUnitPrice        Boolean   @default(false)
   hideLineTotal        Boolean   @default(false)
@@ -1130,6 +1133,7 @@ model Invoice {
   terms           String        @default("")
   internalNote    String        @default("")
   clientMessage   String        @default("")
+  clientWorkOrder String        @default("")
   hideQty         Boolean       @default(false)
   hideUnitPrice   Boolean       @default(false)
   hideLineTotal   Boolean       @default(false)

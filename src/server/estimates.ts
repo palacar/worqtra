@@ -106,6 +106,7 @@ export async function saveEstimate(viewer: Viewer, input: unknown, id?: string) 
     internalNote: data.internalNote ?? "",
     salespersonId: data.salespersonId,
     clientMessage: data.clientMessage ?? "",
+    clientWorkOrder: data.clientWorkOrder ?? "",
     hideQty: data.hideQty,
     hideUnitPrice: data.hideUnitPrice,
     hideLineTotal: data.hideLineTotal,

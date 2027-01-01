@@ -83,6 +83,7 @@ export default async function PublicInvoicePage({
         notes={invoice.clientMessage || invoice.notes}
         terms={invoice.terms}
         customFields={customFields}
+        workOrder={invoice.clientWorkOrder}
         paymentLines={paymentMethodLines(invoice.company, undefined, invoice.allowCardPayments)}
       />
       <div className="no-print mt-6">

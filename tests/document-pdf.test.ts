@@ -66,8 +66,8 @@ describe("quote and invoice pdf layout", () => {
       notes: "",
       clientMessage: "Thanks for the photos.",
       terms: "This quote is valid for 30 days from the date issued.",
-      propertyLabel: "Home",
-      customFields: [],
+      workOrder: "",
+      customFields: [{ label: "Gate code", value: "   " }],
     });
     const text = haystack(pdf);
     assert.match(text, /RECIPIENT/);
@@ -80,6 +80,8 @@ describe("quote and invoice pdf layout", () => {
     assert.doesNotMatch(text, /Client message/);
     assert.doesNotMatch(text, /Contract \/ Disclaimer/);
     assert.doesNotMatch(text, /Property ID/);
+    assert.doesNotMatch(text, /Work order #/);
+    assert.doesNotMatch(text, /Gate code/);
     assert.doesNotMatch(text, /Worqtra/);
     assert.equal(companyHeaderLines({ addressLine: "418 W 6th St", city: "Austin", state: "TX", postalCode: "78701", phone: "512", email: "a@b.c", website: "site.test" }).contact, "512 | a@b.c | site.test");
     assert.equal(descriptionBlocks("***Work to Be Performed***")[0]?.heading, true);

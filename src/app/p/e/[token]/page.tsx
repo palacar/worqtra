@@ -81,6 +81,7 @@ export default async function PublicEstimatePage({ params }: { params: Promise<{
         notes={estimate.clientMessage || estimate.notes}
         terms={estimate.terms}
         customFields={customFields}
+        workOrder={estimate.clientWorkOrder}
         signature={
           estimate.signedAt
             ? { name: estimate.signedByName, signedAt: estimate.signedAt, dataUrl: estimate.signatureData }

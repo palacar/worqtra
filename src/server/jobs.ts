@@ -6,6 +6,7 @@ import { accessRole, AuthError, assertCan, assertCompany, type Viewer } from "@/
 import { can } from "@/lib/permissions";
 import { nextNumber } from "@/server/numbers";
 import { requireActiveCompany, technicianSeesJob } from "@/server/scope";
+import { saveDocumentFields, type DocumentFieldInput } from "@/server/document-fields";
 
 const jobInclude = {
   company: true,
@@ -65,7 +66,7 @@ export async function getJob(viewer: Viewer, id: string) {
 
 export async function createJob(
   viewer: Viewer,
-  input: { clientId: string; propertyId?: string | null; title: string; description?: string; lines?: { description: string; details?: string | null; quantity: number; unitPriceCents: number; taxable: boolean; kind?: string }[]; clientMessage?: string; terms?: string; hideQty?: boolean; hideUnitPrice?: boolean; hideLineTotal?: boolean; hideTotals?: boolean },
+  input: { clientId: string; propertyId?: string | null; title: string; description?: string; lines?: { description: string; details?: string | null; quantity: number; unitPriceCents: number; taxable: boolean; kind?: string }[]; clientMessage?: string; terms?: string; clientWorkOrder?: string; customFields?: DocumentFieldInput[]; hideQty?: boolean; hideUnitPrice?: boolean; hideLineTotal?: boolean; hideTotals?: boolean },
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "jobs.write");
@@ -76,7 +77,7 @@ export async function createJob(
   if (!client) throw new AuthError("That client is not in your company.");
   const { resolvePropertyId } = await import("@/server/scope");
   const propertyId = await resolvePropertyId(companyId, client.id, input.propertyId);
-  return prisma.job.create({
+  const job = await prisma.job.create({
     data: {
       companyId,
       clientId: client.id,
@@ -86,6 +87,7 @@ export async function createJob(
       description: input.description?.trim() || "",
       clientMessage: input.clientMessage?.trim() || "",
       terms: input.terms?.trim() || "",
+      clientWorkOrder: input.clientWorkOrder?.trim() || "",
       hideQty: input.hideQty === true,
       hideUnitPrice: input.hideUnitPrice === true,
       hideLineTotal: input.hideLineTotal === true,
@@ -107,6 +109,28 @@ export async function createJob(
         : undefined,
     },
   });
+  await saveDocumentFields(companyId, "JOB", job.id, input.customFields);
+  return job;
+}
+
+export async function saveJobReferences(
+  viewer: Viewer,
+  id: string,
+  input: { clientWorkOrder: string; customFields?: DocumentFieldInput[] },
+) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "jobs.write");
+  await requireActiveCompany(companyId, viewer);
+  const job = await prisma.job.findFirst({ where: { id, companyId } });
+  if (!job) throw new AuthError("That job is not in your company.");
+  const updated = await prisma.job.update({
+    where: { id: job.id },
+    data: {
+      clientWorkOrder: input.clientWorkOrder.trim(),
+    },
+  });
+  await saveDocumentFields(companyId, "JOB", job.id, input.customFields);
+  return updated;
 }
 
 export async function createJobFromEstimate(viewer: Viewer, estimateId: string) {

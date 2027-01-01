@@ -22,7 +22,11 @@ export default async function NewJobPage({
   const viewer = await requireViewer();
   const clientId = oneParam((await searchParams).client) || "";
   const clients = await clientOptions(viewer);
-  const [pricebookItems, presets] = await Promise.all([listPricebook(viewer), listPresets(viewer)]);
+  const [pricebookItems, presets, fieldDefs] = await Promise.all([
+    listPricebook(viewer),
+    listPresets(viewer),
+    viewer.companyId ? prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId, appliesTo: "JOB", documentId: null }, orderBy: { sortOrder: "asc" } }) : Promise.resolve([]),
+  ]);
   const nextNumber = viewer.companyId ? await peekNextNumber(viewer.companyId, "job") : "";
   const company = viewer.companyId ? await prisma.company.findUnique({ where: { id: viewer.companyId } }) : null;
   const jobTerms = companyDisclaimer("job", company);
@@ -68,6 +72,7 @@ export default async function NewJobPage({
             postalCode: property.postalCode,
           })),
         }))}
+        fieldDefs={fieldDefs.map((field) => ({ id: field.id, label: field.label, documentId: field.documentId }))}
         defaults={{ taxPercent: 0, terms: jobTerms, nextNumber }}
         initial={{
           clientId,

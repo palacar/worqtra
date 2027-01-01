@@ -69,6 +69,7 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
           notes={estimate.clientMessage || estimate.notes}
           terms={estimate.terms}
           customFields={customFields}
+          workOrder={estimate.clientWorkOrder}
           signature={
             estimate.signedAt
               ? { name: estimate.signedByName, signedAt: estimate.signedAt, dataUrl: estimate.signatureData }

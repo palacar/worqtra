@@ -20,7 +20,7 @@ import {
   sendEstimate,
 } from "@/server/estimates";
 import { decideEstimateByToken } from "@/server/estimates";
-import { createJob, createJobFromEstimate, updateJob } from "@/server/jobs";
+import { createJob, createJobFromEstimate, saveJobReferences, updateJob } from "@/server/jobs";
 import {
   confirmCheckout,
   createInvoiceFromEstimate,
@@ -508,6 +508,19 @@ export async function updateJobAction(
   return result;
 }
 
+export async function saveJobReferencesAction(
+  id: string,
+  input: { clientWorkOrder: string; customFields?: { fieldId?: string; label?: string; value: string; remove?: boolean }[] },
+) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await saveJobReferences(viewer, id, input);
+    return {};
+  });
+  if (result.ok) refresh(`/jobs/${id}`, `/jobs/${id}/print`);
+  return result;
+}
+
 export async function createVisitAction(input: {
   jobId: string;
   technicianId?: string | null;
@@ -606,7 +619,7 @@ export async function createScheduledRequestAction(input: {
   return result;
 }
 
-export async function createJobAction(input: { clientId: string; propertyId?: string | null; title: string; description?: string; lines?: { description: string; details?: string | null; quantity: number; unitPriceCents: number; taxable: boolean; kind?: string }[]; clientMessage?: string; terms?: string; hideQty?: boolean; hideUnitPrice?: boolean; hideLineTotal?: boolean; hideTotals?: boolean }) {
+export async function createJobAction(input: { clientId: string; propertyId?: string | null; title: string; description?: string; lines?: { description: string; details?: string | null; quantity: number; unitPriceCents: number; taxable: boolean; kind?: string }[]; clientMessage?: string; terms?: string; clientWorkOrder?: string; customFields?: { fieldId?: string; label?: string; value: string; remove?: boolean }[]; hideQty?: boolean; hideUnitPrice?: boolean; hideLineTotal?: boolean; hideTotals?: boolean }) {
   const viewer = await requireViewer();
   const result = await run(async () => {
     const job = await createJob(viewer, input);

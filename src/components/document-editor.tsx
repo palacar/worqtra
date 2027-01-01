@@ -59,7 +59,7 @@ export function DocumentEditor({
   cancelHref: string;
   defaults: { taxPercent: number; terms: string; paymentTerms?: string; nextNumber?: string };
   team?: { id: string; name: string }[];
-  fieldDefs?: { id: string; label: string }[];
+  fieldDefs?: { id: string; label: string; documentId?: string | null }[];
   pricebookItems?: PricebookPick[];
   presets?: { id: string; name: string; title: string; description: string; items: { name: string; description: string; quantity: number; unitPriceCents: number }[] }[];
   requestPanel?: RequestPanelData | null;
@@ -86,6 +86,7 @@ export function DocumentEditor({
     salespersonId?: string | null;
     requestId?: string | null;
     customFields?: { fieldId: string; value: string }[];
+    clientWorkOrder?: string;
     hideQty?: boolean;
     hideUnitPrice?: boolean;
     hideLineTotal?: boolean;
@@ -111,6 +112,17 @@ export function DocumentEditor({
   const [title, setTitle] = useState(initial?.title ?? "");
   const [number, setNumber] = useState(initial?.number || defaults.nextNumber || "");
   const [salespersonId, setSalespersonId] = useState(initial?.salespersonId || "");
+  const [clientWorkOrder, setClientWorkOrder] = useState(initial?.clientWorkOrder ?? "");
+  const [customFields, setCustomFields] = useState<{ key: string; fieldId?: string; label: string; value: string; removable: boolean; remove: boolean }[]>(
+    fieldDefs.map((field) => ({
+      key: field.id,
+      fieldId: field.id,
+      label: field.label,
+      value: initial?.customFields?.find((item) => item.fieldId === field.id)?.value ?? "",
+      removable: Boolean(field.documentId),
+      remove: false,
+    })),
+  );
   const [issueDate, setIssueDate] = useState(initial?.issueDate ?? "");
   const [secondaryDate, setSecondaryDate] = useState(initial?.secondaryDate ?? "");
   const [paymentTerms, setPaymentTerms] = useState(initial?.paymentTerms || defaults.paymentTerms || "NET_30");
@@ -240,6 +252,8 @@ export function DocumentEditor({
         lines: payloadLines,
         clientMessage,
         terms,
+        clientWorkOrder,
+        customFields: customFields.map((field) => ({ fieldId: field.fieldId, label: field.label, value: field.value, remove: field.remove })),
         hideQty,
         hideUnitPrice,
         hideLineTotal,
@@ -273,6 +287,8 @@ export function DocumentEditor({
       hideUnitPrice,
       hideLineTotal,
       hideTotals,
+      clientWorkOrder,
+      customFields: customFields.map((field) => ({ fieldId: field.fieldId, label: field.label, value: field.value, remove: field.remove })),
       depositType,
       depositCents: depositType === "FIXED" ? Math.round((Number(depositValue) || 0) * 100) : 0,
       depositPercent: depositType === "PERCENT" ? Number(depositValue) || 0 : 0,
@@ -335,20 +351,9 @@ export function DocumentEditor({
               <dt>{mode === "invoice" ? "Invoice #" : mode === "job" ? "Job #" : "Quote #"}</dt>
               <dd className="w-40"><Input value={number} onChange={(event) => setNumber(event.target.value)} disabled={mode === "job"} /></dd>
             </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt>Salesperson</dt>
-              <dd>
-                <select className="h-10 rounded-full border border-line px-3 text-sm" value={salespersonId} onChange={(event) => setSalespersonId(event.target.value)}>
-                  <option value="">Unassigned</option>
-                  {team.map((person) => (
-                    <option key={person.id} value={person.id}>{person.name}</option>
-                  ))}
-                </select>
-              </dd>
-            </div>
             {mode !== "job" ? (
               <div className="flex items-center justify-between gap-3">
-                <dt>Issued</dt>
+                <dt>{mode === "invoice" ? "Issued" : "Sent"}</dt>
                 <dd><Input type="date" value={issueDate} onChange={(event) => setIssueDate(event.target.value)} /></dd>
               </div>
             ) : (
@@ -369,12 +374,50 @@ export function DocumentEditor({
                 </div>
               </>
             ) : null}
-            {fieldDefs.map((field) => (
-              <div key={field.id} className="flex items-center justify-between gap-3">
-                <dt>{field.label}</dt>
-                <dd className="text-stone-500">Saved with the document</dd>
+            {mode !== "job" ? (
+              <div className="flex items-center justify-between gap-3">
+                <dt>Salesperson</dt>
+                <dd>
+                  <select className="h-10 rounded-full border border-line px-3 text-sm" value={salespersonId} onChange={(event) => setSalespersonId(event.target.value)}>
+                    <option value="">Unassigned</option>
+                    {team.map((person) => (
+                      <option key={person.id} value={person.id}>{person.name}</option>
+                    ))}
+                  </select>
+                </dd>
+              </div>
+            ) : null}
+            <div className="flex items-center justify-between gap-3">
+              <dt className="sr-only">Work order</dt>
+              <dd className="w-full"><Input aria-label="Work order" placeholder="Work order:" value={clientWorkOrder} onChange={(event) => setClientWorkOrder(event.target.value)} /></dd>
+            </div>
+            {customFields.filter((field) => !field.remove).map((field) => (
+              <div key={field.key} className="flex items-center justify-between gap-2">
+                {field.fieldId ? (
+                  <dt>{field.label}</dt>
+                ) : (
+                  <Input aria-label="Field name" placeholder="Field name" value={field.label} onChange={(event) => setCustomFields((current) => current.map((item) => item.key === field.key ? { ...item, label: event.target.value } : item))} />
+                )}
+                <dd className="flex items-center gap-2">
+                  <Input aria-label={field.label || "Field value"} value={field.value} onChange={(event) => setCustomFields((current) => current.map((item) => item.key === field.key ? { ...item, value: event.target.value } : item))} />
+                  {field.removable || !field.fieldId ? (
+                    <button type="button" className="text-sm text-stone-500" onClick={() => setCustomFields((current) => current.map((item) => item.key === field.key ? { ...item, remove: true } : item).filter((item) => item.fieldId || !item.remove))}>Remove</button>
+                  ) : null}
+                </dd>
               </div>
             ))}
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <dt>Customize</dt>
+              <dd>
+                <button
+                  type="button"
+                  className="text-sm text-copper"
+                  onClick={() => setCustomFields((current) => [...current, { key: `new-${Date.now()}`, label: "", value: "", removable: true, remove: false }])}
+                >
+                  Add Field
+                </button>
+              </dd>
+            </div>
           </dl>
         </section>
       </div>

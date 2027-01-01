@@ -23,7 +23,7 @@ export default async function EditEstimatePage({ params }: { params: Promise<{ i
     clientOptions(viewer),
     listQuoteTemplates(viewer),
     listCrew(viewer),
-    prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "ESTIMATE" }, orderBy: { sortOrder: "asc" } }),
+    prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "ESTIMATE", OR: [{ documentId: null }, { documentId: id }] }, orderBy: { sortOrder: "asc" } }),
     prisma.documentFieldValue.findMany({ where: { documentId: id } }),
     listPricebook(viewer),
     listPresets(viewer),
@@ -54,7 +54,7 @@ export default async function EditEstimatePage({ params }: { params: Promise<{ i
           properties: client.properties.map((property) => ({ id: property.id, label: property.label, line1: property.line1, city: property.city, state: property.state, postalCode: property.postalCode })),
         }))}
         team={team.map((person) => ({ id: person.id, name: person.name }))}
-        fieldDefs={fieldDefs.map((field) => ({ id: field.id, label: field.label }))}
+        fieldDefs={fieldDefs.map((field) => ({ id: field.id, label: field.label, documentId: field.documentId }))}
         canCustomizeFields={accessRole(viewer) === "ADMIN"}
         defaults={{ taxPercent: Number(estimate.taxPercent), terms: estimate.terms }}
         initial={{
@@ -62,6 +62,7 @@ export default async function EditEstimatePage({ params }: { params: Promise<{ i
           number: estimate.number,
           salespersonId: estimate.salespersonId,
           customFields: customFields.map((field) => ({ fieldId: field.fieldId, value: field.value })),
+          clientWorkOrder: estimate.clientWorkOrder,
           clientId: estimate.clientId,
           propertyId: estimate.propertyId,
           title: estimate.title,

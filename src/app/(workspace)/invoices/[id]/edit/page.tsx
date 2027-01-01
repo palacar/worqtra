@@ -20,7 +20,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
     getInvoice(viewer, id),
     clientOptions(viewer),
     listCrew(viewer),
-    prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "INVOICE" }, orderBy: { sortOrder: "asc" } }),
+    prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "INVOICE", OR: [{ documentId: null }, { documentId: id }] }, orderBy: { sortOrder: "asc" } }),
     prisma.documentFieldValue.findMany({ where: { documentId: id } }),
     listPricebook(viewer),
   ]);
@@ -48,7 +48,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
           properties: client.properties.map((property) => ({ id: property.id, label: property.label, line1: property.line1, city: property.city, state: property.state, postalCode: property.postalCode })),
         }))}
         team={team.map((person) => ({ id: person.id, name: person.name }))}
-        fieldDefs={fieldDefs.map((field) => ({ id: field.id, label: field.label }))}
+        fieldDefs={fieldDefs.map((field) => ({ id: field.id, label: field.label, documentId: field.documentId }))}
         canCustomizeFields={accessRole(viewer) === "ADMIN"}
         defaults={{ taxPercent: Number(invoice.taxPercent), terms: invoice.terms, paymentTerms: invoice.company.defaultPaymentTerms }}
         initial={{
@@ -58,6 +58,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
           salespersonId: invoice.salespersonId,
           jobNumber: invoice.job ? `Job #${invoice.job.number}` : null,
           customFields: customFields.map((field) => ({ fieldId: field.fieldId, value: field.value })),
+          clientWorkOrder: invoice.clientWorkOrder,
           clientId: invoice.clientId,
           propertyId: invoice.propertyId,
           title: invoice.title,

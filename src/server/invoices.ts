@@ -102,6 +102,7 @@ export async function saveInvoice(viewer: Viewer, input: unknown, id?: string) {
     terms: data.terms ?? company.invoiceTerms,
     internalNote: data.internalNote ?? "",
     clientMessage: data.clientMessage ?? "",
+    clientWorkOrder: data.clientWorkOrder ?? "",
     hideQty: data.hideQty,
     hideUnitPrice: data.hideUnitPrice,
     hideLineTotal: data.hideLineTotal,

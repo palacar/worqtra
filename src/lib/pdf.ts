@@ -109,8 +109,8 @@ export function renderPdf(payload: PdfPayload) {
     const recipient = payload.recipientName || payload.billTo[0] || "";
     const billing = payload.billingLines?.length ? payload.billingLines : payload.billTo.slice(1);
     pdf.fillColor(DOC_CHARCOAL).font("Helvetica-Bold").fontSize(8).text("RECIPIENT:", LEFT, y);
-    pdf.fillColor("#1a1a1a").font("Helvetica-Bold").fontSize(16).text(recipient, LEFT, y + 14, { width: 280 });
-    let leftY = y + 36;
+    pdf.fillColor("#1a1a1a").font("Helvetica-Bold").fontSize(11).text(recipient, LEFT, y + 14, { width: 280 });
+    let leftY = y + 30;
     pdf.font("Helvetica").fontSize(9).fillColor("#333333");
     for (const line of billing) {
       pdf.text(line, LEFT, leftY, { width: 280 });
@@ -146,7 +146,7 @@ export function renderPdf(payload: PdfPayload) {
     } else {
       lightRow(payload.sentLabel || "Sent on", payload.sentValue || payload.meta.find((row) => row.label === "Issued")?.value || "");
     }
-    if (payload.workOrder) lightRow("Work order #", payload.workOrder);
+    if (payload.workOrder?.trim()) lightRow("Work order #", payload.workOrder.trim());
     for (const field of payload.customFields ?? []) {
       if (field.value.trim()) lightRow(field.label, field.value);
     }

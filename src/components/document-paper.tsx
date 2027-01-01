@@ -35,6 +35,7 @@ export function DocumentPaper({
   notes,
   terms,
   customFields = [],
+  workOrder = "",
   signature,
   images = [],
   portalToken,
@@ -77,6 +78,7 @@ export function DocumentPaper({
   notes?: string;
   terms?: string;
   customFields?: { label: string; value: string }[];
+  workOrder?: string;
   signature?: { name: string | null; signedAt: Date; dataUrl: string | null } | null;
   images?: { id: string; caption: string }[];
   portalToken?: string;
@@ -115,7 +117,7 @@ export function DocumentPaper({
       <div className="grid gap-6 px-5 py-5 sm:grid-cols-[minmax(0,1fr)_45%] sm:px-8">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: DOC_CHARCOAL }}>Recipient:</p>
-          <p className="mt-1 text-2xl font-bold">{recipient}</p>
+          <p className="mt-1 text-[17px] font-bold leading-tight">{recipient}</p>
           {billing.map((line) => <p key={line} className="text-sm">{line}</p>)}
           {site.length && site.join("|") !== billing.join("|") ? (
             <div className="mt-3">
@@ -136,6 +138,7 @@ export function DocumentPaper({
               <SummaryRow label="Due" value={due?.value || "—"} />
             </>
           )}
+          {workOrder.trim() ? <SummaryRow label="Work order #" value={workOrder.trim()} /> : null}
           {customFields.filter((field) => field.value.trim()).map((field) => (
             <SummaryRow key={field.label} label={field.label} value={field.value} />
           ))}

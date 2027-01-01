@@ -98,6 +98,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         notes={invoice.clientMessage || invoice.notes}
         terms={invoice.terms}
         customFields={customFields}
+        workOrder={invoice.clientWorkOrder}
         paymentLines={paymentMethodLines(invoice.company, undefined, invoice.allowCardPayments)}
       />
       <aside className="no-print space-y-4">

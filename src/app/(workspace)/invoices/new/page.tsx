@@ -27,7 +27,7 @@ export default async function NewInvoicePage({
   const clients = await clientOptions(viewer);
   const company = await prisma.company.findUnique({ where: { id: viewer.companyId! } });
   const team = await listCrew(viewer);
-  const fieldDefs = await prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "INVOICE" }, orderBy: { sortOrder: "asc" } });
+  const fieldDefs = await prisma.documentFieldDef.findMany({ where: { companyId: viewer.companyId!, appliesTo: "INVOICE", documentId: null }, orderBy: { sortOrder: "asc" } });
   const selected = clients.find((client) => client.id === clientId);
   const paymentTerms = resolvedPaymentTerms(selected?.paymentTerms, company?.defaultPaymentTerms);
   const nextNumber = viewer.companyId ? await peekNextNumber(viewer.companyId, "invoice") : "";
@@ -64,10 +64,11 @@ export default async function NewInvoicePage({
           properties: client.properties.map((property) => ({ id: property.id, label: property.label, line1: property.line1, city: property.city, state: property.state, postalCode: property.postalCode })),
         }))}
         team={team.map((person) => ({ id: person.id, name: person.name }))}
-        fieldDefs={fieldDefs.map((field) => ({ id: field.id, label: field.label }))}
+        fieldDefs={fieldDefs.map((field) => ({ id: field.id, label: field.label, documentId: field.documentId }))}
         canCustomizeFields={accessRole(viewer) === "ADMIN"}
         defaults={{ taxPercent: Number(company?.defaultTaxPercent ?? 0), terms: companyDisclaimer("invoice", company), paymentTerms, nextNumber }}
         initial={{
+          salespersonId: viewer.userId,
           clientId,
           propertyId: selected?.properties[0]?.id,
           title: "",

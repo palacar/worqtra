@@ -36,9 +36,15 @@ export const estimateInputSchema = z.object({
   title: z.string().trim().max(160).optional().default(""),
   number: z.string().trim().max(40).optional(),
   salespersonId: z.string().nullable().optional().transform((value) => value || null),
-  customFields: z.array(z.object({ fieldId: z.string(), value: z.string().max(200) })).optional().default([]),
+  customFields: z.array(z.object({
+    fieldId: z.string().optional(),
+    label: z.string().trim().max(80).optional(),
+    value: z.string().max(200),
+    remove: z.boolean().optional(),
+  })).optional().default([]),
   descriptionOfWork: z.string().max(4000).optional().default(""),
   clientMessage: z.string().max(4000).optional().default(""),
+  clientWorkOrder: z.string().trim().max(80).optional().default(""),
   hideQty: z.boolean().optional().default(false),
   hideUnitPrice: z.boolean().optional().default(false),
   hideLineTotal: z.boolean().optional().default(false),
@@ -61,7 +67,12 @@ export const invoiceInputSchema = z.object({
   paymentTerms: z.string().optional().default("NET_30"),
   number: z.string().trim().max(40).optional(),
   salespersonId: z.string().nullable().optional().transform((value) => value || null),
-  customFields: z.array(z.object({ fieldId: z.string(), value: z.string().max(200) })).optional().default([]),
+  customFields: z.array(z.object({
+    fieldId: z.string().optional(),
+    label: z.string().trim().max(80).optional(),
+    value: z.string().max(200),
+    remove: z.boolean().optional(),
+  })).optional().default([]),
   jobId: z
     .string()
     .nullable()
@@ -74,6 +85,7 @@ export const invoiceInputSchema = z.object({
     .transform((value) => value || null),
   allowCardPayments: z.boolean().optional(),
   clientMessage: z.string().max(4000).optional().default(""),
+  clientWorkOrder: z.string().trim().max(80).optional().default(""),
   hideQty: z.boolean().optional().default(false),
   hideUnitPrice: z.boolean().optional().default(false),
   hideLineTotal: z.boolean().optional().default(false),

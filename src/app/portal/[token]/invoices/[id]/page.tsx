@@ -57,6 +57,7 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
           notes={invoice.clientMessage || invoice.notes}
           terms={invoice.terms}
           customFields={customFields}
+          workOrder={invoice.clientWorkOrder}
           paymentLines={paymentMethodLines(invoice.company, undefined, invoice.allowCardPayments)}
         />
       </div>
