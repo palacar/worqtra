@@ -3,6 +3,7 @@ import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
 import { publicToken } from "@/lib/token";
 import { nextNumber } from "@/server/numbers";
 import { requireActiveCompany } from "@/server/scope";
+import { queuePropertyGeocode } from "@/server/geocode";
 
 export const CONTACT_FIELDS = [
   { contactKey: "firstName", label: "First name", required: true },
@@ -285,6 +286,7 @@ export async function submitPublicForm(
         },
       }));
     propertyId = property.id;
+    if (!existing) await queuePropertyGeocode(property.id);
   }
   const author = await prisma.user.findFirst({
     where: { companyId: form.companyId, active: true, role: { in: ["ADMIN", "MANAGER"] } },

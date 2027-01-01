@@ -589,6 +589,11 @@ model Property {
   postalCode String
   notes      String   @default("")
   accessNotes String  @default("")
+  latitude   Float?
+  longitude  Float?
+  geocodeQuery String @default("")
+  geocodeStatus String @default("")
+  geocodedAt DateTime?
   createdAt  DateTime @default(now())
 
   company   Company    @relation(fields: [companyId], references: [id])

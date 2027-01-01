@@ -8,6 +8,7 @@ import { normalizeCity, normalizeState, normalizeTrade, uniqueNormalized } from 
 import { dateKeyInRange, monthRange, todayKey, weekRange } from "@/lib/dates";
 import { omitClientPrice } from "@/lib/opportunity-pricing";
 import { nextNumber } from "@/server/numbers";
+import { queuePropertyGeocode } from "@/server/geocode";
 import { eligibleVendors } from "@/server/vendor";
 import type { Plan, WorkPricingMode } from "@prisma/client";
 
@@ -178,6 +179,7 @@ async function ensureNetworkJob(companyId: string, createdById: string, opportun
         postalCode: opportunity.zip,
       },
     });
+    await queuePropertyGeocode(property.id);
   }
   return prisma.job.create({
     data: {

@@ -11,6 +11,7 @@ import {
 import { assertCan, assertCompany, AuthError, type Viewer } from "@/lib/guards";
 import { publicToken } from "@/lib/token";
 import { requireActiveCompany } from "@/server/scope";
+import { queuePropertyGeocode } from "@/server/geocode";
 
 const phoneSchema = z.object({
   phone: z.string().trim().max(40),
@@ -411,7 +412,7 @@ export async function saveClient(viewer: Viewer, input: unknown, id?: string) {
     }
   }
   if (!id && data.property?.line1 && data.property.city && data.property.state && data.property.postalCode) {
-    await prisma.property.create({
+    const createdProperty = await prisma.property.create({
       data: {
         companyId,
         clientId: client.id,
@@ -424,6 +425,7 @@ export async function saveClient(viewer: Viewer, input: unknown, id?: string) {
         accessNotes: data.property.accessNotes || "",
       },
     });
+    await queuePropertyGeocode(createdProperty.id);
   }
   const firstProperty = await prisma.property.findFirst({ where: { clientId: client.id }, orderBy: { createdAt: "asc" } });
   const billing =
@@ -523,6 +525,7 @@ export async function addProperty(viewer: Viewer, clientId: string, input: unkno
   const property = await prisma.property.create({
     data: { ...data, label: data.label || "Service address", companyId, clientId },
   });
+  await queuePropertyGeocode(property.id);
   if (client.billingSameAsProperty) {
     const first = await prisma.property.findFirst({ where: { clientId }, orderBy: { createdAt: "asc" } });
     if (first?.id === property.id) {
@@ -538,6 +541,29 @@ export async function addProperty(viewer: Viewer, clientId: string, input: unkno
       });
     }
   }
+  return property;
+}
+
+export async function updateProperty(viewer: Viewer, propertyId: string, input: unknown) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "clients.manage");
+  await requireActiveCompany(companyId, viewer);
+  const existing = await prisma.property.findFirst({ where: { id: propertyId, companyId } });
+  if (!existing) return null;
+  const data = propertySchema.parse(input);
+  const property = await prisma.property.update({
+    where: { id: existing.id },
+    data: {
+      ...data,
+      label: data.label || "Service address",
+      latitude: null,
+      longitude: null,
+      geocodeQuery: "",
+      geocodeStatus: "",
+      geocodedAt: null,
+    },
+  });
+  await queuePropertyGeocode(property.id);
   return property;
 }
 

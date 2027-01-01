@@ -4,6 +4,7 @@ import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
 import { publicToken } from "@/lib/token";
 import { nextNumber } from "@/server/numbers";
 import { requireActiveCompany } from "@/server/scope";
+import { queuePropertyGeocode } from "@/server/geocode";
 
 const OPEN_QUOTE = ["SENT", "VIEWED", "CHANGES_REQUESTED"] as const;
 
@@ -153,6 +154,7 @@ export async function submitPortalRequest(
       },
     });
     propertyId = created.id;
+    await queuePropertyGeocode(created.id);
   }
   const { resolvePropertyId } = await import("@/server/scope");
   propertyId = await resolvePropertyId(client.companyId, client.id, propertyId);

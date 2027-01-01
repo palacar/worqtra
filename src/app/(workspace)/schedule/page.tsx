@@ -3,6 +3,9 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { VisitForm } from "@/components/editors";
 import { ScheduleBoard, type CalendarItem } from "@/components/schedule-board";
+import { ScheduleDatePicker } from "@/components/schedule-date-picker";
+import { ScheduleMapLoader } from "@/components/schedule-map-loader";
+import { listScheduleMap } from "@/server/schedule-map";
 import { WorqtraJobBadge } from "@/components/worqtra-job-badge";
 import { SendAppointmentButton } from "@/components/send-appointment-button";
 import { RescheduleVisitForm } from "@/components/reschedule-visit-form";
@@ -35,10 +38,11 @@ export default async function SchedulePage({
   const params = await searchParams;
   const today = todayKey();
   const focus = oneParam(params.date) || today;
-  const view = oneParam(params.view) === "day" ? "day" : "week";
+  const viewParam = oneParam(params.view);
+  const view = viewParam === "day" ? "day" : viewParam === "map" ? "map" : "week";
   const tech = oneParam(params.tech);
-  const anchor = view === "day" ? focus : mondayKey(focus);
-  const days = view === "day" ? [focus] : Array.from({ length: 7 }, (_, index) => addDateKey(anchor, index));
+  const anchor = view === "week" ? mondayKey(focus) : focus;
+  const days = view === "week" ? Array.from({ length: 7 }, (_, index) => addDateKey(anchor, index)) : [focus];
   const canManage = can(accessRole(viewer), "schedule.manage");
   const technician = viewer.role === "TECHNICIAN";
   const lang = technician ? langOf(viewer) : "en";
@@ -52,8 +56,9 @@ export default async function SchedulePage({
     canManage ? listRequests(viewer) : Promise.resolve([]),
   ]);
   const openJobs = jobs.filter((job) => job.status !== "CANCELED" && job.status !== "COMPLETED");
-  const prev = addDateKey(focus, view === "day" ? -1 : -7);
-  const next = addDateKey(focus, view === "day" ? 1 : 7);
+  const mapData = view === "map" ? await listScheduleMap(viewer, focus, technician ? undefined : tech) : null;
+  const prev = addDateKey(focus, view === "week" ? -7 : -1);
+  const next = addDateKey(focus, view === "week" ? 7 : 1);
   const query = (date: string, nextView = view) => {
     const search = new URLSearchParams({ view: nextView, date });
     if (tech) search.set("tech", tech);
@@ -111,6 +116,10 @@ export default async function SchedulePage({
         <Link className={`rounded-lg px-3 py-2 text-sm ${view === "week" ? "bg-ink text-white" : "border border-line bg-paper"}`} href={query(focus, "week")}>
           {technician ? copy.week : "Week"}
         </Link>
+        <Link className={`rounded-lg px-3 py-2 text-sm ${view === "map" ? "bg-ink text-white" : "border border-line bg-paper"}`} href={query(focus, "map")}>
+          {technician ? copy.mapView : "Map view"}
+        </Link>
+        {view === "map" ? <ScheduleDatePicker date={focus} view="map" tech={technician ? undefined : tech} /> : null}
         {viewer.role !== "TECHNICIAN"
           ? crew.map((person) => (
               <Link
@@ -130,7 +139,27 @@ export default async function SchedulePage({
         ) : null}
       </div>
 
-      {canManage ? (
+      {mapData ? (
+        <ScheduleMapLoader
+          stops={mapData.mapped}
+          unmapped={mapData.unmapped}
+          labels={{
+            directions: technician ? copy.directions : "Directions",
+            openJob: technician ? copy.openJob : "Open job",
+            couldntMap: technician ? copy.couldntMap : "Couldn't map",
+            empty: technician ? copy.noMapVisits : "No visits on this day.",
+            unassigned: technician ? copy.unassigned : "Unassigned",
+            time: technician ? copy.mapTime : "Time",
+            address: technician ? copy.mapAddress : "Address",
+            assigned: technician ? copy.mapAssigned : "Assigned",
+            status: technician ? copy.mapStatus : "Status",
+            completed: technician ? copy.mapCompleted : "Completed",
+            scheduled: technician ? copy.mapScheduled : "Scheduled",
+          }}
+        />
+      ) : null}
+
+      {canManage && view !== "map" ? (
         <div className="mb-4 rounded-2xl border border-line bg-paper p-4">
           <h2 className="mb-3 font-serif text-xl">Assign a visit</h2>
           <VisitForm
@@ -141,7 +170,7 @@ export default async function SchedulePage({
         </div>
       ) : null}
 
-      <ScheduleBoard
+      {view !== "map" ? <ScheduleBoard
         days={days}
         today={today}
         columns={byDay}
@@ -169,9 +198,9 @@ export default async function SchedulePage({
         people={crew.map((person) => ({ id: person.id, name: person.name }))}
         locale={locale}
         labels={technician ? { openDay: copy.openDay, request: copy.request, job: copy.job } : undefined}
-      />
+      /> : null}
 
-      {canManage ? (
+      {canManage && view !== "map" ? (
         <ul className="mt-6 space-y-2">
           {visits.map((visit) => {
             const title = visit.request && !visit.job ? visit.request.title : (visit.job?.title ?? "Visit");

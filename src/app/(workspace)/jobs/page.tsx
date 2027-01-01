@@ -38,6 +38,13 @@ export default async function JobsPage() {
         action={canCreate && !blocked ? { href: "/jobs/new", label: "New job" } : undefined}
       />
       {blocked ? <div className="mb-4"><SuspendedCreateNotice /></div> : null}
+      {technician ? (
+        <p className="mb-4">
+          <Link className="text-sm text-copper" href="/schedule?view=map">
+            {copy.mapView}
+          </Link>
+        </p>
+      ) : null}
       <ListSearch
         targetId="jobs-list"
         placeholder={technician ? copy.searchJobs : "Search number, title, client, address, or amount"}
