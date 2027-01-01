@@ -65,7 +65,7 @@ export async function getJob(viewer: Viewer, id: string) {
 
 export async function createJob(
   viewer: Viewer,
-  input: { clientId: string; propertyId?: string | null; title: string; description?: string },
+  input: { clientId: string; propertyId?: string | null; title: string; description?: string; lines?: { description: string; details?: string | null; quantity: number; unitPriceCents: number; taxable: boolean; kind?: string }[]; clientMessage?: string; terms?: string; hideQty?: boolean; hideUnitPrice?: boolean; hideLineTotal?: boolean; hideTotals?: boolean },
 ) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "jobs.write");
@@ -84,8 +84,27 @@ export async function createJob(
       number: await nextNumber(companyId, "job"),
       title,
       description: input.description?.trim() || "",
+      clientMessage: input.clientMessage?.trim() || "",
+      terms: input.terms?.trim() || "",
+      hideQty: input.hideQty === true,
+      hideUnitPrice: input.hideUnitPrice === true,
+      hideLineTotal: input.hideLineTotal === true,
+      hideTotals: input.hideTotals === true,
       status: "UNSCHEDULED",
       createdById: viewer.userId,
+      lines: input.lines?.length
+        ? {
+            create: input.lines.map((line, index) => ({
+              description: line.description,
+              details: line.details?.trim() || null,
+              quantity: line.kind === "TEXT" ? 0 : line.quantity || 1,
+              unitPriceCents: line.kind === "TEXT" ? 0 : line.unitPriceCents,
+              taxable: line.kind === "TEXT" ? false : line.taxable,
+              kind: line.kind === "TEXT" ? "TEXT" : "ITEM",
+              sortOrder: index,
+            })),
+          }
+        : undefined,
     },
   });
 }

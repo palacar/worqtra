@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { DocumentForm } from "@/components/document-form";
+import { DocumentEditor } from "@/components/document-editor";
 import { PageHeader } from "@/components/page-header";
 import { dateKeyFromUtcNoon } from "@/lib/dates";
 import { clientOptions } from "@/server/clients";
@@ -30,7 +30,7 @@ export default async function EditEstimatePage({ params }: { params: Promise<{ i
   return (
     <div>
       <PageHeader eyebrow={estimate.number} title="Edit quote" />
-      <DocumentForm
+      <DocumentEditor
         mode="estimate"
         cancelHref={`/estimates/${estimate.id}`}
         templates={templates.map(serializeQuoteTemplate)}

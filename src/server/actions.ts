@@ -525,7 +525,7 @@ export async function createScheduledRequestAction(input: {
   return result;
 }
 
-export async function createJobAction(input: { clientId: string; propertyId?: string | null; title: string; description?: string }) {
+export async function createJobAction(input: { clientId: string; propertyId?: string | null; title: string; description?: string; lines?: { description: string; details?: string | null; quantity: number; unitPriceCents: number; taxable: boolean; kind?: string }[]; clientMessage?: string; terms?: string; hideQty?: boolean; hideUnitPrice?: boolean; hideLineTotal?: boolean; hideTotals?: boolean }) {
   const viewer = await requireViewer();
   const result = await run(async () => {
     const job = await createJob(viewer, input);

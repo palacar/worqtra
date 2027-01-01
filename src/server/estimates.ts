@@ -103,10 +103,21 @@ export async function saveEstimate(viewer: Viewer, input: unknown, id?: string) 
     terms: data.terms ?? "",
     internalNote: data.internalNote ?? "",
     salespersonId: data.salespersonId,
+    clientMessage: data.clientMessage ?? "",
+    hideQty: data.hideQty,
+    hideUnitPrice: data.hideUnitPrice,
+    hideLineTotal: data.hideLineTotal,
+    hideTotals: data.hideTotals,
+    depositType: data.depositType,
+    depositCents: data.depositCents,
+    depositPercent: data.depositPercent,
     subtotalCents: totals.subtotalCents,
     taxCents: totals.taxCents,
     totalCents: totals.totalCents,
   };
+  if (data.applyDisclaimer) {
+    await prisma.company.update({ where: { id: companyId }, data: { estimateDisclaimer: data.terms ?? "", estimateTerms: data.terms ?? "" } });
+  }
   if (data.number) await assertUniqueNumber(companyId, "estimate", data.number, id);
   if (id) {
     const existing = await prisma.estimate.findFirst({ where: { id, companyId } });

@@ -269,6 +269,9 @@ model Company {
   portalInvoicesVisible Boolean           @default(true)
   requireClientSignatures Boolean         @default(true)
   clientsCanRequestChanges Boolean        @default(true)
+  estimateDisclaimer   String             @default("This quote is valid for 30 days from the date issued. After that period, prices and availability may be subject to change.")
+  invoiceDisclaimer    String             @default("This quote is valid for 30 days from the date issued. After that period, prices and availability may be subject to change.")
+  jobDisclaimer        String             @default("")
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -281,6 +284,7 @@ model Company {
   customForms   CustomForm[]
   pricebookItems PricebookItem[]
   servicePresets ServicePreset[]
+  documentImages DocumentImage[]
   documentFieldDefs DocumentFieldDef[]
   jobs          Job[]
   visits        Visit[]
@@ -639,6 +643,14 @@ model Estimate {
   notes           String         @default("")
   terms           String         @default("")
   internalNote    String         @default("")
+  clientMessage   String         @default("")
+  hideQty         Boolean        @default(false)
+  hideUnitPrice   Boolean        @default(false)
+  hideLineTotal   Boolean        @default(false)
+  hideTotals      Boolean        @default(false)
+  depositType     String         @default("NONE")
+  depositCents    Int            @default(0)
+  depositPercent  Decimal        @default(0) @db.Decimal(6, 3)
   publicToken     String         @unique
   subtotalCents   Int
   taxCents        Int
@@ -682,6 +694,7 @@ model EstimateLine {
   quantity       Decimal @db.Decimal(10, 2)
   unitPriceCents Int
   taxable        Boolean @default(true)
+  kind           String  @default("ITEM")
   sortOrder      Int
 
   estimate Estimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
@@ -844,6 +857,12 @@ model Job {
   returnTripNeeded     Boolean   @default(false)
   assignedTechnicianId String?
   internalNote         String    @default("")
+  clientMessage        String    @default("")
+  terms                String    @default("")
+  hideQty              Boolean   @default(false)
+  hideUnitPrice        Boolean   @default(false)
+  hideLineTotal        Boolean   @default(false)
+  hideTotals           Boolean   @default(false)
   signedByName         String?
   signedAt             DateTime?
   signatureData        String?
@@ -865,11 +884,44 @@ model Job {
   fieldCheckIns      FieldCheckIn[]
   fieldNotes         FieldNote[]
   fieldPhotos        FieldPhoto[]
+  lines              JobLine[]
   workOpportunity    WorkOpportunity?
 
   @@unique([companyId, number])
   @@index([companyId, status])
   @@index([assignedTechnicianId])
+}
+
+model JobLine {
+  id             String  @id @default(cuid())
+  jobId          String
+  description    String
+  details        String?
+  quantity       Decimal @db.Decimal(10, 2)
+  unitPriceCents Int
+  taxable        Boolean @default(true)
+  kind           String  @default("ITEM")
+  sortOrder      Int
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+}
+
+model DocumentImage {
+  id           String   @id @default(cuid())
+  companyId    String
+  documentType String
+  documentId   String
+  lineId       String?
+  storageKey   String
+  caption      String   @default("")
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, documentType, documentId])
 }
 
 model Visit {
@@ -1017,6 +1069,14 @@ model Invoice {
   notes           String        @default("")
   terms           String        @default("")
   internalNote    String        @default("")
+  clientMessage   String        @default("")
+  hideQty         Boolean       @default(false)
+  hideUnitPrice   Boolean       @default(false)
+  hideLineTotal   Boolean       @default(false)
+  hideTotals      Boolean       @default(false)
+  depositType     String        @default("NONE")
+  depositCents    Int           @default(0)
+  depositPercent  Decimal       @default(0) @db.Decimal(6, 3)
   publicToken     String        @unique
   allowCardPayments Boolean     @default(true)
   subtotalCents   Int
@@ -1059,6 +1119,7 @@ model InvoiceLine {
   quantity       Decimal @db.Decimal(10, 2)
   unitPriceCents Int
   taxable        Boolean @default(true)
+  kind           String  @default("ITEM")
   sortOrder      Int
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)

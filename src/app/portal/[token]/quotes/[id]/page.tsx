@@ -9,6 +9,7 @@ import { clientLines, companyLines, propertyLines } from "@/lib/present";
 import { companyLogoSrc } from "@/lib/storage";
 import { getPortalQuote, portalQuoteLabel } from "@/server/portal";
 import { documentCustomFields } from "@/server/document-fields";
+import { listDocumentImages } from "@/server/document-images";
 
 export const metadata = { title: "Quote" };
 
@@ -20,6 +21,7 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
   const open = status === "SENT" || status === "VIEWED" || status === "CHANGES_REQUESTED";
   const discount = Math.max(0, estimate.subtotalCents - (estimate.totalCents - estimate.taxCents));
   const customFields = await documentCustomFields(estimate.id);
+  const images = await listDocumentImages(estimate.companyId, "ESTIMATE", estimate.id);
   return (
     <div className="mx-auto max-w-3xl">
       <Link href={`/portal/${token}/quotes`} className="text-sm text-copper">
@@ -49,7 +51,15 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
             quantity: Number(line.quantity),
             unitPriceCents: line.unitPriceCents,
             taxable: line.taxable,
+            images: images.filter((image) => image.lineId === line.id).map((image) => ({ id: image.id, caption: image.caption })),
           }))}
+          images={images.filter((image) => !image.lineId).map((image) => ({ id: image.id, caption: image.caption }))}
+          portalToken={token}
+          hideQty={estimate.hideQty}
+          hideUnitPrice={estimate.hideUnitPrice}
+          hideLineTotal={estimate.hideLineTotal}
+          hideTotals={estimate.hideTotals}
+          depositLabel={estimate.depositType === "PERCENT" && Number(estimate.depositPercent) > 0 ? `Deposit ${Number(estimate.depositPercent)}%` : estimate.depositType === "FIXED" && estimate.depositCents > 0 ? `Deposit due` : undefined}
           subtotalCents={estimate.subtotalCents}
           discountCents={discount}
           taxCents={estimate.taxCents}

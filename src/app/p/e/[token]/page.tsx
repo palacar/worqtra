@@ -12,6 +12,7 @@ import { companyIconMetadata } from "@/lib/company-icons";
 import { companyLogoSrc, readUploadDataUrl } from "@/lib/storage";
 import { getPublicEstimate, markEstimateViewed } from "@/server/estimates";
 import { documentCustomFields } from "@/server/document-fields";
+import { listDocumentImages } from "@/server/document-images";
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
   const estimate = await getPublicEstimate((await params).token);
@@ -35,6 +36,7 @@ export default async function PublicEstimatePage({ params }: { params: Promise<{
   const decided = estimate.status === "APPROVED" || estimate.status === "DECLINED" || estimate.status === "CONVERTED";
   const logoUrl = companyLogoSrc(estimate.company);
   const customFields = await documentCustomFields(estimate.id);
+  const images = await listDocumentImages(estimate.companyId, "ESTIMATE", estimate.id);
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-4 py-8">
       <header className="mb-6 rounded-2xl px-5 py-4" style={{ background: estimate.company.brandColor, color: onBrandText(estimate.company.brandColor) }}>
@@ -64,7 +66,12 @@ export default async function PublicEstimatePage({ params }: { params: Promise<{
           { label: "Issued", value: formatWhen(estimate.issueDate) },
           { label: "Valid through", value: estimate.expiryDate ? formatWhen(estimate.expiryDate) : "—" },
         ]}
-        lines={estimate.lines.map((line) => ({ description: line.description, details: line.details, quantity: Number(line.quantity), unitPriceCents: line.unitPriceCents, taxable: line.taxable }))}
+        lines={estimate.lines.map((line) => ({ description: line.description, details: line.details, quantity: Number(line.quantity), unitPriceCents: line.unitPriceCents, taxable: line.taxable, images: images.filter((image) => image.lineId === line.id).map((image) => ({ id: image.id, caption: image.caption })) }))}
+        images={images.filter((image) => !image.lineId).map((image) => ({ id: image.id, caption: image.caption }))}
+        hideQty={estimate.hideQty}
+        hideUnitPrice={estimate.hideUnitPrice}
+        hideLineTotal={estimate.hideLineTotal}
+        hideTotals={estimate.hideTotals}
         subtotalCents={estimate.subtotalCents}
         discountCents={discount}
         taxCents={estimate.taxCents}

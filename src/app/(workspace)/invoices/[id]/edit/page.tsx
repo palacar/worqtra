@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { DocumentForm } from "@/components/document-form";
+import { DocumentEditor } from "@/components/document-editor";
 import { PageHeader } from "@/components/page-header";
 import { dateKeyFromUtcNoon } from "@/lib/dates";
 import { clientOptions } from "@/server/clients";
@@ -27,7 +27,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
   return (
     <div>
       <PageHeader eyebrow={invoice.number} title="Edit invoice" />
-      <DocumentForm
+      <DocumentEditor
         mode="invoice"
         cancelHref={`/invoices/${invoice.id}`}
         pricebookItems={pricebookItems.filter((item) => !item.archived).map((item) => ({ id: item.id, name: item.name, description: item.description, unitPriceCents: item.unitPriceCents, taxable: item.taxable }))}

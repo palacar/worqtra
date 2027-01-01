@@ -15,7 +15,13 @@ export type PdfPayload = {
   billTo: string[];
   site: string[];
   meta: { label: string; value: string }[];
-  lines: { description: string; details?: string | null; quantity: string; rate: string; amount: string }[];
+  lines: { description: string; details?: string | null; quantity: string; rate: string; amount: string; images?: Buffer[] }[];
+  images?: Buffer[];
+  hideQty?: boolean;
+  hideUnitPrice?: boolean;
+  hideLineTotal?: boolean;
+  hideTotals?: boolean;
+  depositLabel?: string;
   totals: { label: string; value: string; emphasis?: boolean }[];
   notes: string;
   terms: string;
@@ -111,9 +117,9 @@ export function renderPdf(payload: PdfPayload) {
     pdf.rect(left, y, width, 20).fill("#f8fafc");
     pdf.fillColor("#44403c").font("Helvetica-Bold").fontSize(8);
     pdf.text("ITEM", cols[0] + 6, y + 6, { width: 280 });
-    pdf.text("QTY", cols[1], y + 6, { width: 50, align: "right" });
-    pdf.text("RATE", cols[2], y + 6, { width: 60, align: "right" });
-    pdf.text("AMOUNT", cols[3], y + 6, { width: 68, align: "right" });
+    if (!payload.hideQty) pdf.text("QTY", cols[1], y + 6, { width: 50, align: "right" });
+    if (!payload.hideUnitPrice) pdf.text("RATE", cols[2], y + 6, { width: 60, align: "right" });
+    if (!payload.hideLineTotal) pdf.text("AMOUNT", cols[3], y + 6, { width: 68, align: "right" });
     y += 24;
 
     pdf.font("Helvetica").fontSize(9).fillColor("#1c1915");
@@ -133,16 +139,60 @@ export function renderPdf(payload: PdfPayload) {
         pdf.font("Helvetica").fontSize(8).fillColor("#57534e").text(details, cols[0] + 6, y + nameHeight + 2, { width: 290 });
       }
       pdf.font("Helvetica").fontSize(9).fillColor("#1c1915");
-      pdf.text(line.quantity, cols[1], y, { width: 50, align: "right" });
-      pdf.text(line.rate, cols[2], y, { width: 60, align: "right" });
-      pdf.text(line.amount, cols[3], y, { width: 68, align: "right" });
+      if (!payload.hideQty) pdf.text(line.quantity, cols[1], y, { width: 50, align: "right" });
+      if (!payload.hideUnitPrice) pdf.text(line.rate, cols[2], y, { width: 60, align: "right" });
+      if (!payload.hideLineTotal) pdf.text(line.amount, cols[3], y, { width: 68, align: "right" });
       y += h;
+      const thumbs = line.images ?? [];
+      if (thumbs.length) {
+        const size = 90;
+        const gap = 8;
+        const perRow = 4;
+        for (let index = 0; index < thumbs.length; index += perRow) {
+          if (y + size > 720) {
+            pdf.addPage();
+            y = 48;
+          }
+          thumbs.slice(index, index + perRow).forEach((image, offset) => {
+            try {
+              pdf.image(image, left + offset * (size + gap), y, { fit: [size, size] });
+            } catch {
+              // Skip a photo the PDF engine cannot draw.
+            }
+          });
+          y += size + gap;
+        }
+      }
       pdf.moveTo(left, y).lineTo(right, y).strokeColor("#e7e5e4").stroke();
       y += 4;
     }
 
     y += 8;
-    for (const total of payload.totals) {
+    if (payload.images?.length) {
+      const size = 90;
+      const gap = 8;
+      pdf.font("Helvetica-Bold").fontSize(8).fillColor("#78716c").text("IMAGES", left, y);
+      y += 14;
+      for (let index = 0; index < payload.images.length; index += 4) {
+        if (y + size > 720) {
+          pdf.addPage();
+          y = 48;
+        }
+        payload.images.slice(index, index + 4).forEach((image, offset) => {
+          try {
+            pdf.image(image, left + offset * (size + gap), y, { fit: [size, size] });
+          } catch {
+            // Skip a photo the PDF engine cannot draw.
+          }
+        });
+        y += size + gap;
+      }
+    }
+    if (payload.depositLabel) {
+      pdf.font("Helvetica").fontSize(10).fillColor("#44403c").text(payload.depositLabel, left, y);
+      y += 16;
+    }
+    for (const total of payload.hideTotals ? [] : payload.totals) {
       pdf.font(total.emphasis ? "Helvetica-Bold" : "Helvetica").fontSize(total.emphasis ? 12 : 10);
       pdf.fillColor(total.emphasis ? brand : "#44403c");
       pdf.text(total.label, 340, y, { width: 120, align: "right" });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { DocumentForm } from "@/components/document-form";
+import { DocumentEditor } from "@/components/document-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -18,7 +18,7 @@ export function NewQuoteStart({
   formProps,
 }: {
   presets: Preset[];
-  formProps: React.ComponentProps<typeof DocumentForm>;
+  formProps: React.ComponentProps<typeof DocumentEditor>;
 }) {
   const [mode, setMode] = useState<"choose" | "blank" | "preset">("blank");
   const [query, setQuery] = useState("");
@@ -72,7 +72,7 @@ export function NewQuoteStart({
   return (
     <div>
       {chooser}
-      <DocumentForm {...formProps} initial={initial} presets={presets} />
+      <DocumentEditor {...formProps} initial={initial} presets={presets} />
     </div>
   );
 }

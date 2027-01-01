@@ -9,6 +9,7 @@ import type { Viewer } from "@/lib/guards";
 import { getEstimate, getPublicEstimate } from "@/server/estimates";
 import { getInvoice, getPublicInvoice } from "@/server/invoices";
 import { documentCustomFields } from "@/server/document-fields";
+import { listDocumentImages, imageBuffers } from "@/server/document-images";
 
 type Line = { description: string; details?: string | null; quantity: unknown; unitPriceCents: number; taxable: boolean };
 
@@ -110,6 +111,18 @@ async function estimatePayload(estimate: EstimateDoc) {
     terms: estimate.terms,
   });
   payload.customFields = await documentCustomFields(estimate.id);
+  payload.hideQty = estimate.hideQty;
+  payload.hideUnitPrice = estimate.hideUnitPrice;
+  payload.hideLineTotal = estimate.hideLineTotal;
+  payload.hideTotals = estimate.hideTotals;
+  if (estimate.depositType === "PERCENT" && Number(estimate.depositPercent) > 0) payload.depositLabel = `Deposit ${Number(estimate.depositPercent)}%`;
+  if (estimate.depositType === "FIXED" && estimate.depositCents > 0) payload.depositLabel = `Deposit ${money(estimate.depositCents)}`;
+  const images = await listDocumentImages(estimate.companyId, "ESTIMATE", estimate.id);
+  payload.lines = payload.lines.map((line, index) => ({
+    ...line,
+    images: imageBuffers(images.filter((image) => image.lineId === estimate.lines[index]?.id).map((image) => image.storageKey)),
+  }));
+  payload.images = imageBuffers(images.filter((image) => !image.lineId).map((image) => image.storageKey));
   if (estimate.signedAt) {
     payload.signature = {
       name: estimate.signedByName || estimate.decisionName || "Client",
@@ -147,6 +160,18 @@ async function invoicePayload(invoice: InvoiceDoc) {
     terms: invoice.terms,
   });
   payload.customFields = await documentCustomFields(invoice.id);
+  payload.hideQty = invoice.hideQty;
+  payload.hideUnitPrice = invoice.hideUnitPrice;
+  payload.hideLineTotal = invoice.hideLineTotal;
+  payload.hideTotals = invoice.hideTotals;
+  if (invoice.depositType === "PERCENT" && Number(invoice.depositPercent) > 0) payload.depositLabel = `Deposit ${Number(invoice.depositPercent)}%`;
+  if (invoice.depositType === "FIXED" && invoice.depositCents > 0) payload.depositLabel = `Deposit ${money(invoice.depositCents)}`;
+  const images = await listDocumentImages(invoice.companyId, "INVOICE", invoice.id);
+  payload.lines = payload.lines.map((line, index) => ({
+    ...line,
+    images: imageBuffers(images.filter((image) => image.lineId === invoice.lines[index]?.id).map((image) => image.storageKey)),
+  }));
+  payload.images = imageBuffers(images.filter((image) => !image.lineId).map((image) => image.storageKey));
   payload.paymentLines = paymentMethodLines(invoice.company, undefined, invoice.allowCardPayments);
   return payload;
 }

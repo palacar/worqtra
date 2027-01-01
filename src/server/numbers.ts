@@ -107,14 +107,15 @@ export async function duplicateNumbers(companyId: string, kind: DocKind) {
 }
 
 export function lineData(
-  lines: { description: string; details?: string | null; quantity: number; unitPriceCents: number; taxable: boolean }[],
+  lines: { description: string; details?: string | null; quantity: number; unitPriceCents: number; taxable: boolean; kind?: string }[],
 ) {
   return lines.map((line, index) => ({
     description: line.description,
     details: line.details?.trim() ? line.details.trim() : null,
-    quantity: line.quantity,
-    unitPriceCents: line.unitPriceCents,
-    taxable: line.taxable,
+    quantity: line.kind === "TEXT" ? 0 : line.quantity,
+    unitPriceCents: line.kind === "TEXT" ? 0 : line.unitPriceCents,
+    taxable: line.kind === "TEXT" ? false : line.taxable,
+    kind: line.kind === "TEXT" ? "TEXT" : "ITEM",
     sortOrder: index,
   }));
 }

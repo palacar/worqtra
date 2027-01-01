@@ -1,4 +1,4 @@
-import { DocumentForm } from "@/components/document-form";
+import { DocumentEditor } from "@/components/document-editor";
 import { listPricebook } from "@/server/pricebook";
 import { PageHeader } from "@/components/page-header";
 import { todayKey } from "@/lib/dates";
@@ -42,7 +42,7 @@ export default async function NewInvoicePage({
   return (
     <div>
       <PageHeader eyebrow="Invoices" title="New invoice" description="Use this for work that did not start as an estimate. Otherwise create the invoice from the job or estimate so the lines come along." />
-      <DocumentForm
+      <DocumentEditor
         mode="invoice"
         cancelHref="/invoices"
         pricebookItems={pricebookItems.filter((item) => !item.archived).map((item) => ({ id: item.id, name: item.name, description: item.description, unitPriceCents: item.unitPriceCents, taxable: item.taxable }))}

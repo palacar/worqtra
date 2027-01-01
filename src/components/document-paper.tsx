@@ -1,6 +1,7 @@
 import { StatusBadge } from "@/components/status-badge";
 import { formatQty, money } from "@/lib/format";
 import { lineAmountCents } from "@/lib/billing-math";
+import { DocumentThumbs } from "@/components/document-thumbs";
 
 export type PaperLine = {
   description: string;
@@ -8,6 +9,7 @@ export type PaperLine = {
   quantity: number;
   unitPriceCents: number;
   taxable: boolean;
+  images?: { id: string; caption: string }[];
 };
 
 export function DocumentPaper({
@@ -35,6 +37,13 @@ export function DocumentPaper({
   terms,
   customFields = [],
   signature,
+  images = [],
+  portalToken,
+  hideQty = false,
+  hideUnitPrice = false,
+  hideLineTotal = false,
+  hideTotals = false,
+  depositLabel,
 }: {
   brandColor: string;
   logoUrl?: string | null;
@@ -60,6 +69,13 @@ export function DocumentPaper({
   terms?: string;
   customFields?: { label: string; value: string }[];
   signature?: { name: string | null; signedAt: Date; dataUrl: string | null } | null;
+  images?: { id: string; caption: string }[];
+  portalToken?: string;
+  hideQty?: boolean;
+  hideUnitPrice?: boolean;
+  hideLineTotal?: boolean;
+  hideTotals?: boolean;
+  depositLabel?: string;
 }) {
   return (
     <article className="overflow-hidden rounded-2xl border border-line bg-paper shadow-sm">
@@ -145,17 +161,26 @@ export function DocumentPaper({
                     <span className="font-medium">{line.description}</span>
                     {!line.taxable ? <span className="ml-2 text-xs text-stone-400">Non-taxable</span> : null}
                     {line.details?.trim() ? <p className="mt-1 whitespace-pre-line text-stone-600">{line.details}</p> : null}
+                    <DocumentThumbs images={line.images ?? []} portalToken={portalToken} />
                   </td>
-                  <td className="py-2 text-right tabular-nums">{formatQty(line.quantity)}</td>
-                  <td className="py-2 text-right tabular-nums">{money(line.unitPriceCents)}</td>
+                  <td className="py-2 text-right tabular-nums">{hideQty ? "" : formatQty(line.quantity)}</td>
+                  <td className="py-2 text-right tabular-nums">{hideUnitPrice ? "" : money(line.unitPriceCents)}</td>
                   <td className="py-2 text-right tabular-nums">
-                    {money(lineAmountCents(line))}
+                    {hideLineTotal ? "" : money(lineAmountCents(line))}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        {images.length ? (
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Images</p>
+            <DocumentThumbs images={images} portalToken={portalToken} />
+          </div>
+        ) : null}
+        {depositLabel ? <p className="text-sm">{depositLabel}</p> : null}
+        {hideTotals ? null : (
         <div className="ml-auto w-full max-w-xs space-y-1 text-sm">
           <Row label="Subtotal" value={money(subtotalCents)} />
           {discountCents > 0 ? <Row label="Discount" value={`-${money(discountCents)}`} /> : null}
@@ -164,6 +189,7 @@ export function DocumentPaper({
           {paidCents != null ? <Row label="Paid" value={money(paidCents)} /> : null}
           {balanceCents != null ? <Row label="Balance due" value={money(balanceCents)} strong color={brandColor} /> : null}
         </div>
+        )}
         {descriptionOfWork?.trim() ? (
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Description of Work</p>

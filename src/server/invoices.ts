@@ -100,11 +100,22 @@ export async function saveInvoice(viewer: Viewer, input: unknown, id?: string) {
     notes: data.notes ?? "",
     terms: data.terms ?? company.invoiceTerms,
     internalNote: data.internalNote ?? "",
+    clientMessage: data.clientMessage ?? "",
+    hideQty: data.hideQty,
+    hideUnitPrice: data.hideUnitPrice,
+    hideLineTotal: data.hideLineTotal,
+    hideTotals: data.hideTotals,
+    depositType: data.depositType,
+    depositCents: data.depositCents,
+    depositPercent: data.depositPercent,
     subtotalCents: totals.subtotalCents,
     discountTotalCents: totals.discountTotalCents,
     taxCents: totals.taxCents,
     totalCents: totals.totalCents,
   };
+  if (data.applyDisclaimer) {
+    await prisma.company.update({ where: { id: companyId }, data: { invoiceDisclaimer: data.terms ?? "", invoiceTerms: data.terms ?? "" } });
+  }
   if (data.number) await assertUniqueNumber(companyId, "invoice", data.number, id);
   if (id) {
     const existing = await prisma.invoice.findFirst({ where: { id, companyId } });

@@ -3,7 +3,8 @@ import { z } from "zod";
 export const lineSchema = z.object({
   description: z.string().trim().min(1, "Each line needs a name.").max(200),
   details: z.string().max(4000).optional().nullable().transform((value) => value?.trim() || null),
-  quantity: z.number().positive("Quantity must be greater than zero.").max(100000),
+  quantity: z.number().min(0).max(100000),
+  kind: z.enum(["ITEM", "TEXT"]).optional().default("ITEM"),
   unitPriceCents: z.number().int().min(0).max(100_000_000),
   taxable: z.boolean(),
 });
@@ -35,6 +36,15 @@ export const estimateInputSchema = z.object({
   salespersonId: z.string().nullable().optional().transform((value) => value || null),
   customFields: z.array(z.object({ fieldId: z.string(), value: z.string().max(200) })).optional().default([]),
   descriptionOfWork: z.string().max(4000).optional().default(""),
+  clientMessage: z.string().max(4000).optional().default(""),
+  hideQty: z.boolean().optional().default(false),
+  hideUnitPrice: z.boolean().optional().default(false),
+  hideLineTotal: z.boolean().optional().default(false),
+  hideTotals: z.boolean().optional().default(false),
+  depositType: z.enum(["NONE", "FIXED", "PERCENT"]).optional().default("NONE"),
+  depositCents: z.number().int().min(0).optional().default(0),
+  depositPercent: z.number().min(0).max(100).optional().default(0),
+  applyDisclaimer: z.boolean().optional().default(false),
   expiryDate: dateKey.nullable().optional().transform((value) => value || null),
   requestId: z
     .string()
@@ -61,6 +71,15 @@ export const invoiceInputSchema = z.object({
     .optional()
     .transform((value) => value || null),
   allowCardPayments: z.boolean().optional(),
+  clientMessage: z.string().max(4000).optional().default(""),
+  hideQty: z.boolean().optional().default(false),
+  hideUnitPrice: z.boolean().optional().default(false),
+  hideLineTotal: z.boolean().optional().default(false),
+  hideTotals: z.boolean().optional().default(false),
+  depositType: z.enum(["NONE", "FIXED", "PERCENT"]).optional().default("NONE"),
+  depositCents: z.number().int().min(0).optional().default(0),
+  depositPercent: z.number().min(0).max(100).optional().default(0),
+  applyDisclaimer: z.boolean().optional().default(false),
 });
 
 export type EstimateInput = z.infer<typeof estimateInputSchema>;
