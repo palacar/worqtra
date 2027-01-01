@@ -102,9 +102,9 @@ export function DocumentPaper({
         {logoUrl ? (
           // Company logos are uploaded files, not remote optimized assets.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={logoUrl} alt={companyName} className="h-14 w-[180px] object-contain object-left" />
+          <img src={logoUrl} alt={companyName} className="h-[42px] w-[135px] object-contain object-left" />
         ) : (
-          <p className="max-w-[220px] text-lg font-bold leading-tight">{companyName}</p>
+          <p className="max-w-[180px] text-[13.5px] font-bold leading-tight">{companyName}</p>
         )}
         <div className="min-w-0 flex-1 pt-1 text-xs text-stone-600">
           {header.address ? <p>{header.address}</p> : null}
@@ -203,9 +203,9 @@ export function DocumentPaper({
             <DocumentThumbs images={images} portalToken={portalToken} />
           </div>
         ) : null}
-        {message ? <TextBlock title="Client message" body={message} /> : null}
+        {message ? <TextBlock body={message} /> : null}
         {!quote && paymentLines.length ? <TextBlock title="Payment instructions" body={paymentLines.join("\n")} /> : null}
-        {terms?.trim() ? <TextBlock title="Contract / Disclaimer" body={terms} /> : null}
+        {terms?.trim() ? <TextBlock body={terms} /> : null}
         {signature ? (
           <div>
             <h2 className="text-base font-bold" style={{ color: DOC_CHARCOAL }}>Approval</h2>
@@ -234,13 +234,13 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function TextBlock({ title, body }: { title: string; body: string }) {
+function TextBlock({ title, body }: { title?: string; body: string }) {
   return (
     <section>
-      <h2 className="text-base font-bold" style={{ color: DOC_CHARCOAL }}>{title}</h2>
-      <div className="mt-2 space-y-1 text-sm">
+      {title ? <h2 className="text-base font-bold" style={{ color: DOC_CHARCOAL }}>{title}</h2> : null}
+      <div className={title ? "mt-2 space-y-1 text-sm" : "space-y-1 text-sm"}>
         {descriptionBlocks(body).map((block, index) => (
-          <p key={`${title}-${index}`} className={block.heading ? "font-bold" : "whitespace-pre-wrap"}>{block.text || "\u00a0"}</p>
+          <p key={`${title ?? "text"}-${index}`} className={block.heading ? "font-bold" : "whitespace-pre-wrap"}>{block.text || "\u00a0"}</p>
         ))}
       </div>
     </section>

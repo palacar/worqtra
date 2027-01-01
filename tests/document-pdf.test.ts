@@ -66,6 +66,8 @@ describe("quote and invoice pdf layout", () => {
       notes: "",
       clientMessage: "Thanks for the photos.",
       terms: "This quote is valid for 30 days from the date issued.",
+      propertyLabel: "Home",
+      customFields: [],
     });
     const text = haystack(pdf);
     assert.match(text, /RECIPIENT/);
@@ -73,8 +75,33 @@ describe("quote and invoice pdf layout", () => {
     assert.match(text, /Quote #2031/);
     assert.match(text, /1 of 2 pages|2 of 2 pages/);
     assert.match(text, /Work to Be Performed/);
+    assert.match(text, /Thanks for the photos/);
+    assert.match(text, /valid for 30 days/);
+    assert.doesNotMatch(text, /Client message/);
+    assert.doesNotMatch(text, /Contract \/ Disclaimer/);
+    assert.doesNotMatch(text, /Property ID/);
     assert.doesNotMatch(text, /Worqtra/);
     assert.equal(companyHeaderLines({ addressLine: "418 W 6th St", city: "Austin", state: "TX", postalCode: "78701", phone: "512", email: "a@b.c", website: "site.test" }).contact, "512 | a@b.c | site.test");
     assert.equal(descriptionBlocks("***Work to Be Performed***")[0]?.heading, true);
+
+    const withPropertyId = await renderPdf({
+      brandColor: "#9a3412",
+      companyName: "Line Remodeling LLC",
+      companyLines: [],
+      docType: "ESTIMATE",
+      number: "2031",
+      status: "Draft",
+      title: "Kitchen",
+      billTo: ["Elena Vasquez"],
+      site: [],
+      meta: [],
+      lines: [],
+      totals: [{ label: "Total", value: "$1.00", emphasis: true }],
+      notes: "",
+      terms: "",
+      customFields: [{ label: "Property ID", value: "PR-88" }],
+    });
+    assert.match(haystack(withPropertyId), /Property ID/);
+    assert.match(haystack(withPropertyId), /PR-88/);
   });
 });

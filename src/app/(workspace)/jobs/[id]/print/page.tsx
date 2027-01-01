@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
+import { companyHeaderLines, descriptionBlocks } from "@/lib/document-brand";
 import { formatAddress } from "@/lib/format";
 import { statusLabel } from "@/lib/labels";
+import { readUploadDataUrl } from "@/lib/storage";
 import { getJob } from "@/server/jobs";
 import { requireViewer } from "@/server/viewer";
 
@@ -11,15 +13,31 @@ export default async function JobPrintPage({ params }: { params: Promise<{ id: s
   if (viewer.role === "TECHNICIAN") redirect("/dashboard");
   const job = await getJob(viewer, (await params).id);
   if (!job) notFound();
+  const header = companyHeaderLines(job.company);
+  const logoUrl = readUploadDataUrl(job.company.logoPath);
+  const message = job.clientMessage?.trim() || "";
   return (
-    <main className="mx-auto max-w-2xl bg-white p-8 text-[#0f172a]">
-      <p className="text-xs uppercase tracking-[0.16em] text-copper">{job.number}</p>
-      <h1 className="font-serif text-4xl">{job.title}</h1>
-      <p className="mt-2 text-sm text-[#64748b]">
+    <main className="mx-auto max-w-3xl bg-white p-8 text-[#1a1a1a]">
+      <header className="flex items-start gap-4 border-b border-stone-200 pb-4">
+        {logoUrl ? (
+          // Company logos are uploaded files, not remote optimized assets.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logoUrl} alt={job.company.name} className="h-[42px] w-[135px] object-contain object-left" />
+        ) : (
+          <p className="max-w-[180px] text-[13.5px] font-bold leading-tight">{job.company.name}</p>
+        )}
+        <div className="min-w-0 flex-1 pt-0.5 text-xs text-stone-600">
+          {header.address ? <p>{header.address}</p> : null}
+          {header.contact ? <p>{header.contact}</p> : null}
+        </div>
+      </header>
+      <p className="mt-5 text-xs uppercase tracking-[0.16em] text-stone-500">{job.number}</p>
+      <h1 className="text-3xl font-bold">{job.title}</h1>
+      <p className="mt-2 text-sm text-stone-600">
         {job.client.name} · {statusLabel(job.status)}
       </p>
       {job.property ? <p className="mt-2 whitespace-pre-wrap text-sm">{formatAddress(job.property)}</p> : null}
-      {job.description ? <p className="mt-6 whitespace-pre-wrap text-sm">{job.description}</p> : null}
+      {job.description ? <JobText body={job.description} /> : null}
       {job.estimate?.lines?.length ? (
         <ul className="mt-6 space-y-1 text-sm">
           {job.estimate.lines.map((line) => (
@@ -29,8 +47,22 @@ export default async function JobPrintPage({ params }: { params: Promise<{ id: s
           ))}
         </ul>
       ) : null}
+      {message ? <JobText body={message} /> : null}
+      {job.terms?.trim() ? <JobText body={job.terms} /> : null}
       {job.signedAt ? <p className="mt-6 text-sm">Signed by {job.signedByName}</p> : null}
       <script dangerouslySetInnerHTML={{ __html: "window.print()" }} />
     </main>
+  );
+}
+
+function JobText({ body }: { body: string }) {
+  return (
+    <div className="mt-6 space-y-1 text-sm">
+      {descriptionBlocks(body).map((block, index) => (
+        <p key={index} className={block.heading ? "font-bold" : "whitespace-pre-wrap"}>
+          {block.text || "\u00a0"}
+        </p>
+      ))}
+    </div>
   );
 }

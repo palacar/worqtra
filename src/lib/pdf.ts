@@ -80,15 +80,15 @@ export function renderPdf(payload: PdfPayload) {
       const logo = payload.logoPath ? resolveUpload(payload.logoPath) : null;
       if (logo && fs.existsSync(logo) && !logo.endsWith(".pdf")) {
         try {
-          pdf.image(logo, LEFT, 28, { fit: [180, 52] });
-          textX = LEFT + 192;
+          pdf.image(logo, LEFT, 30, { fit: [135, 39] });
+          textX = LEFT + 147;
         } catch {
           textX = LEFT;
         }
       }
       if (textX === LEFT) {
-        pdf.fillColor("#1a1a1a").font("Helvetica-Bold").fontSize(14).text(payload.companyName, LEFT, 32, { width: 220 });
-        textX = LEFT + 230;
+        pdf.fillColor("#1a1a1a").font("Helvetica-Bold").fontSize(11).text(payload.companyName, LEFT, 34, { width: 180 });
+        textX = LEFT + 192;
       }
       pdf.fillColor("#444444").font("Helvetica").fontSize(8);
       if (header.address) pdf.text(header.address, textX, 34, { width: RIGHT - textX });
@@ -147,7 +147,6 @@ export function renderPdf(payload: PdfPayload) {
       lightRow(payload.sentLabel || "Sent on", payload.sentValue || payload.meta.find((row) => row.label === "Issued")?.value || "");
     }
     if (payload.workOrder) lightRow("Work order #", payload.workOrder);
-    if (payload.propertyLabel) lightRow("Property ID", payload.propertyLabel);
     for (const field of payload.customFields ?? []) {
       if (field.value.trim()) lightRow(field.label, field.value);
     }
@@ -250,9 +249,13 @@ export function renderPdf(payload: PdfPayload) {
     }
 
     const writeBody = (title: string, body: string) => {
-      ensure(28);
-      pdf.fillColor(DOC_CHARCOAL).font("Helvetica-Bold").fontSize(11).text(title, LEFT, y);
-      y += 16;
+      if (title) {
+        ensure(28);
+        pdf.fillColor(DOC_CHARCOAL).font("Helvetica-Bold").fontSize(11).text(title, LEFT, y);
+        y += 16;
+      } else {
+        ensure(16);
+      }
       for (const block of descriptionBlocks(body)) {
         const text = block.text || " ";
         pdf.font(block.heading ? "Helvetica-Bold" : "Helvetica").fontSize(block.heading ? 11 : 9);
@@ -282,9 +285,9 @@ export function renderPdf(payload: PdfPayload) {
       y += 116;
     }
     const message = payload.clientMessage?.trim() || payload.notes.trim();
-    if (message) writeBody("Client message", message);
+    if (message) writeBody("", message);
     if (payload.docType === "INVOICE" && payload.paymentLines?.length) writeBody("Payment instructions", payload.paymentLines.join("\n"));
-    if (payload.terms.trim()) writeBody("Contract / Disclaimer", payload.terms);
+    if (payload.terms.trim()) writeBody("", payload.terms);
     if (payload.signature) {
       ensure(90);
       pdf.fillColor(DOC_CHARCOAL).font("Helvetica-Bold").fontSize(11).text("Approval", LEFT, y);

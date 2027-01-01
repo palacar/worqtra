@@ -118,7 +118,6 @@ async function estimatePayload(estimate: EstimateDoc) {
   payload.workOrder = estimate.requestId
     ? (await prisma.request.findFirst({ where: { id: estimate.requestId, companyId: estimate.companyId }, select: { number: true } }))?.number || ""
     : "";
-  payload.propertyLabel = estimate.property?.label || "";
   payload.serviceLines = propertyLines(estimate.property);
   payload.clientMessage = estimate.clientMessage || estimate.notes;
   payload.customFields = await documentCustomFields(estimate.id);
@@ -173,7 +172,6 @@ async function invoicePayload(invoice: InvoiceDoc) {
   payload.sentValue = formatWhen(invoice.issueDate);
   payload.dueValue = formatWhen(invoice.dueDate);
   payload.workOrder = invoice.job?.number ? `Job ${invoice.job.number}` : "";
-  payload.propertyLabel = invoice.property?.label || "";
   payload.serviceLines = propertyLines(invoice.property);
   payload.clientMessage = invoice.clientMessage || invoice.notes;
   payload.paid = invoice.status === "PAID" || (invoice.balanceCents <= 0 && invoice.amountPaidCents > 0);
