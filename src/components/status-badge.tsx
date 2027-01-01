@@ -32,6 +32,7 @@ const TONE: Record<string, string> = {
   REJECTED: "bg-rose-100 text-rose-900",
   ACTIVE: "bg-moss-soft text-moss",
   ARCHIVED: "bg-stone-200 text-stone-600",
+  LATE: "bg-rose-100 text-rose-900",
   SUSPENDED: "bg-stone-300 text-stone-800",
   TRIALING: "bg-amber-100 text-amber-950",
   PAST_DUE: "bg-rose-100 text-rose-900",

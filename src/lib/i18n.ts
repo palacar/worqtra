@@ -373,6 +373,7 @@ const STATUS_ES: Record<string, string> = {
   RETURN_TRIP_NEEDED: "Se necesita otra visita",
   QUOTE_NEEDED: "Se necesita cotización",
   CANCELED: "Cancelado",
+  LATE: "Atrasado",
   OPEN: "En turno",
   SUBMITTED: "Por revisar",
   REJECTED: "Rechazado",

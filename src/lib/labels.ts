@@ -39,6 +39,7 @@ export const STATUS_LABEL: Record<string, string> = {
   REJECTED: "Rejected",
   ACTIVE: "Active",
   ARCHIVED: "Archived",
+  LATE: "Late",
   SUSPENDED: "Suspended",
   TRIALING: "Trial",
   PAST_DUE: "Past due",

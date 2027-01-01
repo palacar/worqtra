@@ -1,82 +1,100 @@
 import Link from "next/link";
-import { ListSearch } from "@/components/list-search";
+import { ClickableRow } from "@/components/clickable-row";
+import { ListPager } from "@/components/list-pager";
+import { ListToolbar } from "@/components/list-toolbar";
 import { PageHeader } from "@/components/page-header";
+import { SortHeader } from "@/components/sort-header";
 import { StatusBadge } from "@/components/status-badge";
+import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
 import { invoiceDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { money } from "@/lib/format";
-import { moneySearchText } from "@/lib/search-match";
-import { listInvoices } from "@/server/invoices";
+import { OFFICE_LIST_LABELS } from "@/lib/list-labels";
+import { parseListQuery } from "@/lib/list-query";
+import { listInvoicesPage } from "@/server/list-pages";
 import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
-import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
 
 export const metadata = { title: "Invoices" };
 
-export default async function InvoicesPage() {
+const STATUS_OPTIONS = [
+  { value: "ALL", label: "All" },
+  { value: "DRAFT", label: "Draft" },
+  { value: "SENT", label: "Sent" },
+  { value: "VIEWED", label: "Viewed" },
+  { value: "OVERDUE", label: "Overdue" },
+  { value: "PARTIAL", label: "Partially paid" },
+  { value: "PAID", label: "Paid" },
+  { value: "VOID", label: "Void" },
+];
+
+export default async function InvoicesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const viewer = await requireViewer();
-  const invoices = await listInvoices(viewer);
-  const blocked = await createsBlocked(viewer);
+  const query = parseListQuery(await searchParams, { sort: "date", dir: "desc" });
+  const [{ total, rows }, blocked] = await Promise.all([listInvoicesPage(viewer, query), createsBlocked(viewer)]);
   return (
     <div>
       <PageHeader
         eyebrow="Money"
-        title="Invoices"
+        title={`All invoices (${total} ${total === 1 ? "result" : "results"})`}
         description="Send a branded invoice, watch when the client opens it, and record checks, cash, card, or ACH payments."
         action={blocked ? undefined : { href: "/invoices/new", label: "New invoice" }}
       />
       {blocked ? <div className="mb-4"><SuspendedCreateNotice /></div> : null}
-      <ListSearch targetId="invoices-list" placeholder="Search number, client, title, or amount" />
-      <div id="invoices-list" className="overflow-x-auto rounded-2xl border border-line bg-paper">
+      <ListToolbar path="/invoices" query={query} statusOptions={STATUS_OPTIONS} searchPlaceholder="Search invoices..." labels={OFFICE_LIST_LABELS} />
+      <div className="hidden overflow-x-auto rounded-2xl border border-line bg-paper md:block">
         <table className="w-full min-w-[760px] text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-stone-500">
+          <thead className="bg-[#f8fafc] text-left text-xs uppercase tracking-wide text-stone-500">
             <tr>
-              <th className="px-4 py-3">Number</th>
-              <th className="px-4 py-3">Client</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Due</th>
-              <th className="px-4 py-3 text-right">Total</th>
+              <th className="px-4 py-3"><SortHeader path="/invoices" query={query} column="number" label="Number" /></th>
+              <th className="px-4 py-3"><SortHeader path="/invoices" query={query} column="client" label="Client" /></th>
+              <th className="px-4 py-3"><SortHeader path="/invoices" query={query} column="title" label="Title" /></th>
+              <th className="px-4 py-3"><SortHeader path="/invoices" query={query} column="status" label="Status" /></th>
+              <th className="px-4 py-3"><SortHeader path="/invoices" query={query} column="date" label="Due" defaultDir="desc" /></th>
+              <th className="px-4 py-3 text-right"><SortHeader path="/invoices" query={query} column="total" label="Total" align="right" defaultDir="desc" /></th>
               <th className="px-4 py-3 text-right">Balance</th>
             </tr>
           </thead>
           <tbody>
-            {invoices.map((invoice) => (
-              <tr
-                key={invoice.id}
-                className="border-t border-line"
-                data-search={`${invoice.number} ${invoice.client.name} ${invoice.title} ${moneySearchText(invoice.totalCents)}`}
-                data-amount={invoice.totalCents}
-              >
-                <td className="px-4 py-3">
-                  <Link className="font-medium text-copper" href={`/invoices/${invoice.id}`}>
-                    {invoice.number}
-                  </Link>
-                </td>
-                <td className="px-4 py-3">{invoice.client.name}</td>
-                <td className="px-4 py-3">
-                  <StatusBadge status={invoiceDisplayStatus(invoice)} />
-                </td>
+            {rows.map((invoice) => (
+              <ClickableRow key={invoice.id} href={`/invoices/${invoice.id}`}>
+                <td className="px-4 py-3 font-medium text-copper">{invoice.number}</td>
+                <td className="px-4 py-3 font-semibold">{invoice.client.name}</td>
+                <td className="px-4 py-3">{invoice.title}</td>
+                <td className="px-4 py-3"><StatusBadge status={invoiceDisplayStatus(invoice)} /></td>
                 <td className="px-4 py-3">{formatWhen(invoice.dueDate)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{money(invoice.totalCents)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{money(invoice.balanceCents)}</td>
-              </tr>
+              </ClickableRow>
             ))}
-            {invoices.length === 0 ? (
+            {rows.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
-                  No invoices yet.
-                </td>
+                <td colSpan={7} className="px-4 py-8 text-center text-stone-500">No invoices match these filters.</td>
               </tr>
-            ) : (
-              <tr data-search-empty hidden>
-                <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
-                  No matches
-                </td>
-              </tr>
-            )}
+            ) : null}
           </tbody>
         </table>
       </div>
+      <ul className="space-y-3 md:hidden">
+        {rows.map((invoice) => (
+          <li key={invoice.id}>
+            <Link href={`/invoices/${invoice.id}`} className="block rounded-2xl border border-line bg-paper p-4">
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-semibold">{invoice.client.name}</p>
+                <StatusBadge status={invoiceDisplayStatus(invoice)} />
+              </div>
+              <p className="mt-1 text-sm">{invoice.number} · {invoice.title}</p>
+              <p className="mt-2 text-sm">Due {formatWhen(invoice.dueDate)}</p>
+              <p className="mt-1 text-sm tabular-nums">{money(invoice.totalCents)} · Balance {money(invoice.balanceCents)}</p>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <ListPager path="/invoices" query={query} total={total} label="Page" />
     </div>
   );
 }
