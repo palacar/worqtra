@@ -47,6 +47,7 @@ async function wipe() {
   await prisma.payment.deleteMany();
   await prisma.fieldPhoto.deleteMany();
   await prisma.fieldNote.deleteMany();
+  await prisma.fieldCheckInAudit.deleteMany();
   await prisma.fieldCheckIn.deleteMany();
   await prisma.message.deleteMany();
   await prisma.timeEntry.deleteMany();

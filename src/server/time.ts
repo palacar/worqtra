@@ -128,13 +128,13 @@ export async function clockIn(viewer: Viewer, jobId?: string | null, locationInp
   await requireActiveCompany(companyId, viewer);
   const open = await openTimeEntry(viewer);
   if (open) throw new AuthError("You are already clocked in. Clock out before starting another entry.");
-  if (jobId) await requireJob(viewer, jobId);
+  void jobId;
   const location = await resolvePunchLocation(companyId, locationInput);
   return prisma.timeEntry.create({
     data: {
       companyId,
       userId: viewer.userId,
-      jobId: jobId || null,
+      jobId: null,
       clockIn: new Date(),
       status: "OPEN",
       clockInLat: location.lat,

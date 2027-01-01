@@ -11,6 +11,8 @@ const LABELS: Record<string, string> = {
   quoteChanges: "Quote changes requested",
   assignment: "Assignments and schedule changes",
   visitReminder: "Appointment reminders",
+  returnTripNeeded: "Return trip needed",
+  quoteNeeded: "Quote needed",
 };
 
 export function NotificationSettings({
@@ -24,7 +26,9 @@ export function NotificationSettings({
 }) {
   const [value, setValue] = useState(prefs);
   const [message, setMessage] = useState<string | null>(null);
-  const events = NOTIFICATION_EVENTS.filter((event) => !technician || !event.startsWith("quote"));
+  const events = NOTIFICATION_EVENTS.filter(
+    (event) => !technician || (!event.startsWith("quote") && event !== "returnTripNeeded" && event !== "quoteNeeded"),
+  );
 
   async function save() {
     const response = await fetch("/api/notifications/prefs", {

@@ -24,6 +24,8 @@ const TONE: Record<string, string> = {
   SCHEDULED: "bg-indigo-100 text-indigo-900",
   IN_PROGRESS: "bg-sky-100 text-sky-900",
   COMPLETED: "bg-moss-soft text-moss",
+  RETURN_TRIP_NEEDED: "bg-amber-100 text-amber-950",
+  QUOTE_NEEDED: "bg-copper-soft text-copper",
   CANCELED: "bg-stone-200 text-stone-500",
   OPEN: "bg-moss-soft text-moss",
   SUBMITTED: "bg-amber-100 text-amber-950",

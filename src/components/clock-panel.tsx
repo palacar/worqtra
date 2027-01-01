@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
@@ -33,12 +33,10 @@ async function readLocation(): Promise<LocationPayload> {
 
 export function ClockPanel({
   open,
-  jobs,
   copy,
   requireLocation = true,
 }: {
   open: { clockIn: string; jobTitle: string | null } | null;
-  jobs: { id: string; label: string }[];
   copy?: {
     notClockedIn: string;
     onTheClock: string;
@@ -74,7 +72,6 @@ export function ClockPanel({
     ...copy,
   };
   const router = useRouter();
-  const jobRef = useRef<HTMLSelectElement>(null);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
@@ -91,7 +88,7 @@ export function ClockPanel({
   useEffect(() => {
     const raw = window.localStorage.getItem(PENDING_KEY);
     if (!raw) return;
-    void submitPunch(JSON.parse(raw) as { action: "in" | "out"; jobId?: string | null; notes?: string });
+    void submitPunch(JSON.parse(raw) as { action: "in" | "out"; notes?: string });
     // Retry a punch that failed while offline.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -101,7 +98,7 @@ export function ClockPanel({
   const mm = String(Math.floor((elapsed % 3600) / 60)).padStart(2, "0");
   const ss = String(elapsed % 60).padStart(2, "0");
 
-  async function submitPunch(punch: { action: "in" | "out"; jobId?: string | null; notes?: string }) {
+  async function submitPunch(punch: { action: "in" | "out"; notes?: string }) {
     setPending(true);
     setError(null);
     setHelp(false);
@@ -145,7 +142,7 @@ export function ClockPanel({
     <div className="rounded-2xl border border-line bg-ink p-5 text-sand">
       <p className="text-xs uppercase tracking-[0.16em] text-stone-400">{open ? labels.onTheClock : labels.notClockedIn}</p>
       <p className="mt-1 font-serif text-4xl text-white">{open ? `${hh}:${mm}:${ss}` : labels.ready}</p>
-      {open ? <p className="mt-1 text-sm text-stone-300">{open.jobTitle || labels.noJob}</p> : null}
+      {open ? <p className="mt-1 text-sm text-stone-300">{open.jobTitle || labels.noJob}</p> : <p className="mt-1 text-sm text-stone-300">{labels.noJob}</p>}
       {open ? (
         <div className="mt-4 space-y-2">
           <input
@@ -160,15 +157,7 @@ export function ClockPanel({
         </div>
       ) : (
         <div className="mt-4 space-y-2">
-          <select ref={jobRef} defaultValue="" className="h-10 w-full rounded-lg border border-white/10 bg-white/10 px-3 text-sm">
-            <option value="">{labels.noJob}</option>
-            {jobs.map((job) => (
-              <option key={job.id} value={job.id}>
-                {job.label}
-              </option>
-            ))}
-          </select>
-          <Button type="button" onClick={() => void submitPunch({ action: "in", jobId: jobRef.current?.value || null })} disabled={pending}>
+          <Button type="button" onClick={() => void submitPunch({ action: "in" })} disabled={pending}>
             {labels.clockIn}
           </Button>
         </div>
@@ -178,7 +167,7 @@ export function ClockPanel({
       {help ? (
         <div className="mt-2 space-y-2">
           <p className="text-sm text-stone-200">{labels.locationHelp}</p>
-          <Button type="button" variant="outline" onClick={() => void submitPunch(open ? { action: "out", notes } : { action: "in", jobId: jobRef.current?.value || null })}>
+          <Button type="button" variant="outline" onClick={() => void submitPunch(open ? { action: "out", notes } : { action: "in" })}>
             {labels.locationRetry}
           </Button>
         </div>

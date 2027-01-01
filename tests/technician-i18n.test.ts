@@ -118,7 +118,7 @@ describe("technician language preference", () => {
       ["/dashboard", ["Hoy", "Visitas de hoy", "Buscar trabajos asignados...", "Cerrar sesión"]],
       ["/jobs", ["Mis trabajos", "Trabajos asignados a ti.", "Programado"]],
       [`/jobs/${jobId}`, ["Visitas", "Notas de campo", "Registrar llegada", "Agregar nota", "Fotos", "Registro de llegadas"]],
-      ["/timesheets", ["Hojas de tiempo", "Semana anterior", "Esta semana", "Semana siguiente", "Persona", "Horas"]],
+      ["/timesheets", ["Mis horas", "Turno general", "Desde", "Hasta"]],
       ["/schedule", ["Agenda", "Anterior", "Día", "Semana"]],
       ["/settings", ["Soporte", "Envía una nota de soporte si necesitas ayuda con la app."]],
       ["/account", ["Cuenta", "Idioma"]],

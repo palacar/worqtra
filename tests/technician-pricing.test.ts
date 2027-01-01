@@ -91,13 +91,13 @@ describe("technician pricing lockdown", () => {
 
     assert.match(i18n, /Your visits on the board and hours logged\./);
     assert.match(i18n, /Jobs assigned to you\./);
-    assert.match(i18n, /Clock in against a job and track your hours\./);
+    assert.match(i18n, /Clock in to General shift and track your hours\./);
     assert.match(i18n, /Send a support note if you need help with the app\./);
     assert.match(i18n, /Search assigned jobs\.\.\./);
     assert.match(dashboard, /todaySubtitle/);
     assert.match(jobs, /jobsSubtitle/);
     assert.match(timesheets, /myHoursSubtitle/);
-    assert.match(i18n, /Clock in against a job and track your hours\./);
+    assert.match(i18n, /Clock in to General shift and track your hours\./);
     assert.match(settings, /supportSubtitle/);
     assert.match(settings, /settings\.technician/);
     assert.match(layout, /searchAssigned/);
@@ -141,7 +141,7 @@ describe("technician pricing lockdown", () => {
       }
       if (route === "/dashboard") assert.match(html, /Your visits on the board and hours logged\./);
       if (route === "/jobs") assert.match(html, /Jobs assigned to you\./);
-      if (route === "/timesheets") assert.match(html, /Clock in against a job and track your hours\./);
+      if (route === "/timesheets") assert.match(html, /Your General shift punches, hours, and locations/);
       assert.match(html, /Search assigned jobs\.\.\./);
     }
   });

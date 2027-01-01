@@ -14,7 +14,10 @@ import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/db";
 import { deleteTimeEntryAction, reviewTimeAction, updateTimeEntryAction } from "@/server/actions";
 import { geocodeAddress } from "@/server/geocode";
-import { assignableJobs, listTimeEntries, openTimeEntry } from "@/server/time";
+import { listTimeEntries, openTimeEntry } from "@/server/time";
+import { listJobTime } from "@/server/job-time";
+import { summarizeJobTime } from "@/lib/job-time";
+import { fieldOutcomeLabel } from "@/lib/field-outcomes";
 import { requireViewer } from "@/server/viewer";
 
 export async function generateMetadata() {
@@ -71,12 +74,13 @@ export default async function TimesheetsPage({
         select: { id: true, name: true },
         orderBy: { name: "asc" },
       });
-  const [entries, weekEntries, open, jobs] = await Promise.all([
+  const [entries, weekEntries, open, jobTimeRows] = await Promise.all([
     listTimeEntries(viewer, start, end, personId === "all" ? undefined : personId),
     technician ? listTimeEntries(viewer, thisWeek.from, thisWeek.to) : Promise.resolve([]),
     openTimeEntry(viewer),
-    assignableJobs(viewer),
+    technician ? Promise.resolve([]) : listJobTime(viewer, start, end, personId === "all" ? undefined : personId),
   ]);
+  const jobTime = summarizeJobTime(jobTimeRows);
   const hours = entries.reduce((sum, entry) => sum + (entry.clockOut ? hoursBetween(entry.clockIn, entry.clockOut) : 0), 0);
   const weekHours = weekEntries.reduce((sum, entry) => sum + (entry.clockOut ? hoursBetween(entry.clockIn, entry.clockOut) : 0), 0);
   const located = await Promise.all(
@@ -102,7 +106,7 @@ export default async function TimesheetsPage({
         description={
           technician
             ? copy.myHoursSubtitle
-            : "Clock in against a job. Managers approve submitted time before it hits job cost."
+            : "Clock in to General shift. Job time is tracked separately from check-in to check-out."
         }
       />
       {technician ? (
@@ -182,11 +186,60 @@ export default async function TimesheetsPage({
       <div className="mb-6 max-w-md">
         <ClockPanel
           open={open ? { clockIn: open.clockIn.toISOString(), jobTitle: open.job?.title ?? null } : null}
-          jobs={jobs.map((job) => ({ id: job.id, label: `${job.number} · ${job.title}` }))}
           copy={technician ? copy : undefined}
           requireLocation={company?.requireClockLocation !== false}
         />
       </div>
+      {!technician ? (
+        <section className="mb-6 rounded-2xl border border-line bg-paper p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-serif text-2xl">Job time</h2>
+            <a className="rounded-lg border border-line bg-white px-3 py-2 text-sm" href={`/api/time/job-export?from=${start}&to=${end}&person=${personId}`}>
+              Export job time CSV
+            </a>
+          </div>
+          <p className="mb-3 text-sm text-stone-600">{formatHours(jobTime.total)} hrs from check-in to check-out in this range</p>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <h3 className="text-sm font-medium">Totals per job</h3>
+              <ul className="mt-2 space-y-1 text-sm">
+                {jobTime.jobs.map((job) => (
+                  <li key={job.key}>
+                    {job.label}: {formatHours(job.hours)} hrs
+                  </li>
+                ))}
+                {jobTime.jobs.length === 0 ? <li className="text-stone-500">No job check-ins in this range.</li> : null}
+              </ul>
+            </div>
+            <div>
+              <h3 className="text-sm font-medium">Totals per person</h3>
+              <ul className="mt-2 space-y-1 text-sm">
+                {jobTime.people.map((person) => (
+                  <li key={person.userId}>
+                    {person.name}: {formatHours(person.hours)} hrs
+                  </li>
+                ))}
+                {jobTime.people.length === 0 ? <li className="text-stone-500">No job time in this range.</li> : null}
+              </ul>
+            </div>
+          </div>
+          <ul className="mt-4 space-y-2 text-sm">
+            {jobTimeRows.map((row) => (
+              <li key={`${row.userId}-${row.checkInAt.toISOString()}`} className="rounded-xl border border-line p-3">
+                <p className="font-medium">{row.userName}</p>
+                <p className="text-stone-600">{row.jobLabel}</p>
+                <p className="text-stone-600">
+                  In: {formatWhen(row.checkInAt, true, locale)} · Out: {row.checkOutAt ? formatWhen(row.checkOutAt, true, locale) : "Open"}
+                </p>
+                <p className="text-stone-600">
+                  {row.checkOutAt ? `${formatHours(hoursBetween(row.checkInAt, row.checkOutAt))} hrs` : "Open"}
+                  {row.outcome ? ` · ${fieldOutcomeLabel(row.outcome)}` : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <ul className={`space-y-3 ${!technician && personId === "all" ? "hidden" : ""}`}>
         {located.map(({ entry, inDistance, outDistance }) => {
           const hrs = entry.clockOut ? hoursBetween(entry.clockIn, entry.clockOut) : 0;

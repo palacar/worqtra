@@ -75,7 +75,10 @@ export default async function JobsPage() {
                   </td>
                   <td className="px-4 py-3">{job.client.name}</td>
                   <td className="px-4 py-3">
-                    <StatusBadge status={job.status} lang={lang} />
+                    <div className="flex flex-wrap gap-1">
+                      <StatusBadge status={job.status} lang={lang} />
+                      {job.lastFieldOutcome ? <StatusBadge status={job.lastFieldOutcome} lang={lang} /> : null}
+                    </div>
                   </td>
                   <td className="px-4 py-3">{job.assignedTechnician?.name ?? "—"}</td>
                   <td className="px-4 py-3">{next ? formatWhen(next.startsAt, true, locale) : "—"}</td>

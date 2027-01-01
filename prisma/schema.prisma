@@ -147,6 +147,12 @@ enum TimeStatus {
   REJECTED
 }
 
+enum FieldCheckInOutcome {
+  COMPLETED
+  RETURN_TRIP_NEEDED
+  QUOTE_NEEDED
+}
+
 enum ExpenseStatus {
   SUBMITTED
   APPROVED
@@ -247,6 +253,7 @@ model Company {
   autoEmailCanceled    Boolean            @default(false)
   clientReminderHours  Int?
   requireClockLocation Boolean            @default(true)
+  requireClockInBeforeJobCheckIn Boolean  @default(false)
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -265,6 +272,7 @@ model Company {
   messages      Message[]
   billingEvents BillingEvent[]
   fieldCheckIns FieldCheckIn[]
+  fieldCheckInAudits FieldCheckInAudit[]
   fieldNotes    FieldNote[]
   fieldPhotos   FieldPhoto[]
   quoteMessages QuoteMessage[]
@@ -337,6 +345,7 @@ model User {
   timeEntries       TimeEntry[] @relation("TimeUser")
   timeApprovals     TimeEntry[] @relation("TimeApprover")
   timeEntryAudits   TimeEntryAudit[]
+  fieldCheckInAudits FieldCheckInAudit[]
   expenses          Expense[]   @relation("ExpenseUser")
   expenseApprovals  Expense[]   @relation("ExpenseApprover")
   estimatesCreated  Estimate[]  @relation("EstimateAuthor")
@@ -428,6 +437,7 @@ model Request {
   title         String
   description   String        @default("")
   status        RequestStatus @default(NEW)
+  lastFieldOutcome FieldCheckInOutcome?
   preferredDate DateTime?
   createdById   String
   createdAt     DateTime      @default(now())
@@ -559,6 +569,8 @@ model Job {
   title                String
   description          String    @default("")
   status               JobStatus @default(UNSCHEDULED)
+  lastFieldOutcome     FieldCheckInOutcome?
+  returnTripNeeded     Boolean   @default(false)
   assignedTechnicianId String?
   internalNote         String    @default("")
   signedByName         String?
@@ -623,6 +635,19 @@ model FieldCheckIn {
   checkOutAt   DateTime?
   checkInNote  String    @default("")
   checkOutNote String    @default("")
+  outcome      FieldCheckInOutcome?
+  checkInLat                 Float?
+  checkInLng                 Float?
+  checkInAccuracy            Float?
+  checkInCapturedAt          DateTime?
+  checkInLocationUnavailable Boolean   @default(false)
+  checkInLocationReason      String    @default("")
+  checkOutLat                Float?
+  checkOutLng                Float?
+  checkOutAccuracy           Float?
+  checkOutCapturedAt         DateTime?
+  checkOutLocationUnavailable Boolean  @default(false)
+  checkOutLocationReason     String    @default("")
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -631,10 +656,31 @@ model FieldCheckIn {
   request Request? @relation(fields: [requestId], references: [id])
   user    User     @relation(fields: [userId], references: [id])
   photos  FieldPhoto[]
+  audits  FieldCheckInAudit[]
 
   @@index([companyId, jobId])
   @@index([companyId, requestId])
   @@index([userId, checkOutAt])
+  @@index([companyId, checkInAt])
+}
+
+model FieldCheckInAudit {
+  id              String   @id @default(cuid())
+  companyId       String
+  fieldCheckInId  String?
+  actorUserId     String
+  action          String
+  before          Json
+  after           Json?
+  reason          String   @default("")
+  createdAt       DateTime @default(now())
+
+  company      Company       @relation(fields: [companyId], references: [id])
+  fieldCheckIn FieldCheckIn? @relation(fields: [fieldCheckInId], references: [id], onDelete: SetNull)
+  actor        User          @relation(fields: [actorUserId], references: [id], onDelete: Cascade)
+
+  @@index([fieldCheckInId, createdAt])
+  @@index([companyId, createdAt])
 }
 
 model FieldNote {

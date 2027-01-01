@@ -6,6 +6,7 @@ import { VendorSettings } from "@/components/vendor-settings";
 import { PayoutAccountSettings } from "@/components/payout-account-settings";
 import { AppointmentSettings } from "@/components/appointment-settings";
 import { ClockLocationSettings } from "@/components/clock-location-settings";
+import { JobCheckInSettings } from "@/components/job-checkin-settings";
 import { payoutAccountView } from "@/server/payout-accounts";
 import { vendorDisplayStatus } from "@/lib/vendor";
 import { SettingsForm } from "@/components/editors";
@@ -114,6 +115,11 @@ export default async function SettingsPage() {
         {role === "ADMIN" ? (
           <div className="rounded-2xl border border-line bg-paper p-5">
             <ClockLocationSettings requireClockLocation={company.requireClockLocation} />
+          </div>
+        ) : null}
+        {role === "ADMIN" ? (
+          <div className="rounded-2xl border border-line bg-paper p-5">
+            <JobCheckInSettings requireClockInBeforeJobCheckIn={company.requireClockInBeforeJobCheckIn} />
           </div>
         ) : null}
         {role === "ADMIN" || role === "MANAGER" ? (

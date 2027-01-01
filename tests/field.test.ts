@@ -21,6 +21,7 @@ import {
 
 const tag = `field-${Date.now()}`;
 const companyIds: string[] = [];
+const here = { lat: 30.2672, lng: -97.7431, accuracy: 8, capturedAt: new Date().toISOString() };
 
 function viewer(userId: string, role: Viewer["role"], companyId: string | null, name: string): Viewer {
   return { userId, role, companyId, name, email: `${name}@${tag}.test` };
@@ -72,7 +73,9 @@ before(async () => {
 after(async () => {
   await prisma.fieldPhoto.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.fieldNote.deleteMany({ where: { companyId: { in: companyIds } } });
+  await prisma.fieldCheckInAudit.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.fieldCheckIn.deleteMany({ where: { companyId: { in: companyIds } } });
+  await prisma.notification.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.visit.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.job.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.request.deleteMany({ where: { companyId: { in: companyIds } } });
@@ -84,16 +87,16 @@ after(async () => {
 
 describe("field check-in and photos", () => {
   it("checks in, adds notes and photos, and checks out on a job and a request", async () => {
-    await checkIn(techA, { jobId }, "At the front door", photo("front.jpg"));
+    await checkIn(techA, { jobId }, "At the front door", photo("front.jpg"), here);
     await addFieldNote(techA, { jobId }, "Replaced the closer.");
     await saveFieldPhoto(techA, { jobId }, photo("progress.jpg"), "PROGRESS", "Closer installed");
-    const jobOut = await checkOut(techA, { jobId }, "Done for today", photo("after.jpg"));
+    const jobOut = await checkOut(techA, { jobId }, "Done for today", photo("after.jpg"), "COMPLETED", here);
     assert.ok(jobOut.checkOutAt);
 
-    await checkIn(techA, { requestId }, "Arrived", photo("request-front.jpg"));
+    await checkIn(techA, { requestId }, "Arrived", photo("request-front.jpg"), here);
     await addFieldNote(techA, { requestId }, "Gate sticks.");
     await saveFieldPhoto(techA, { requestId }, photo("request-work.jpg"), "PROGRESS", "Hinge");
-    const requestOut = await checkOut(techA, { requestId }, "Left a note", photo("request-after.jpg"));
+    const requestOut = await checkOut(techA, { requestId }, "Left a note", photo("request-after.jpg"), "COMPLETED", here);
     assert.ok(requestOut.checkOutAt);
 
     const jobPhotos = await prisma.fieldPhoto.count({ where: { jobId } });
@@ -122,8 +125,8 @@ describe("field check-in and photos", () => {
     const photoRow = await prisma.fieldPhoto.findFirstOrThrow({ where: { jobId } });
     await assert.rejects(() => loadFieldPhoto(adminB, photoRow.id), (error: unknown) => error instanceof AuthError);
     await assert.rejects(() => buildPhotoZip(adminB, { jobId }), (error: unknown) => error instanceof AuthError);
-    await assert.rejects(() => checkIn(adminB, { jobId }, "nope"), (error: unknown) => error instanceof AuthError);
-    await assert.rejects(() => checkIn(techA, { jobId: otherJobId }, "nope"), (error: unknown) => error instanceof AuthError);
+    await assert.rejects(() => checkIn(adminB, { jobId }, "nope", null, here), (error: unknown) => error instanceof AuthError);
+    await assert.rejects(() => checkIn(techA, { jobId: otherJobId }, "nope", null, here), (error: unknown) => error instanceof AuthError);
     const own = await loadFieldPhoto(techA, photoRow.id);
     assert.equal(own.photo.jobId, jobId);
     const otherPhoto = await saveFieldPhoto(adminA, { jobId: otherJobId }, photo("other.jpg"), "OTHER", "");

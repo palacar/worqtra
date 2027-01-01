@@ -6,7 +6,6 @@ import { WorqtraJobBadge } from "@/components/worqtra-job-badge";
 import { formatAddress, formatHours, mapsHref, money } from "@/lib/format";
 import { formatTimeFromMinutes, formatWhen, zonedParts } from "@/lib/dates";
 import { langOf, localeOf, messages } from "@/lib/i18n";
-import { assignableJobs } from "@/server/time";
 import { getDashboard } from "@/server/dashboard";
 import { recentClientActivity } from "@/server/portal";
 import { requireViewer } from "@/server/viewer";
@@ -21,7 +20,6 @@ export default async function DashboardPage() {
   const viewer = await requireViewer();
   const data = await getDashboard(viewer);
   const activity = viewer.role === "TECHNICIAN" ? null : await recentClientActivity(viewer);
-  const jobs = await assignableJobs(viewer);
   const lang = viewer.role === "TECHNICIAN" ? langOf(viewer) : "en";
   const copy = messages(lang);
   const locale = localeOf(lang);
@@ -44,7 +42,6 @@ export default async function DashboardPage() {
         <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
           <ClockPanel
             open={data.openClock ? { clockIn: data.openClock.clockIn.toISOString(), jobTitle: data.openClock.job?.title ?? null } : null}
-            jobs={jobs.map((job) => ({ id: job.id, label: `${job.number} · ${job.title}` }))}
             copy={copy}
             requireLocation={data.company?.requireClockLocation !== false}
           />

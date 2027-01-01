@@ -27,6 +27,8 @@ export const STATUS_LABEL: Record<string, string> = {
   SCHEDULED: "Scheduled",
   IN_PROGRESS: "In progress",
   COMPLETED: "Completed",
+  RETURN_TRIP_NEEDED: "Return trip needed",
+  QUOTE_NEEDED: "Quote needed",
   CANCELED: "Canceled",
   PARTIAL: "Partially paid",
   PAID: "Paid",

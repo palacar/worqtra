@@ -27,7 +27,7 @@ export async function POST(request: Request) {
       capturedAt: body?.capturedAt,
       unavailableReason: body?.unavailableReason,
     };
-    const entry = body?.action === "out" ? await clockOut(viewer, body.notes, location) : await clockIn(viewer, body?.jobId, location);
+    const entry = body?.action === "out" ? await clockOut(viewer, body.notes, location) : await clockIn(viewer, null, location);
     return NextResponse.json({ ok: true, id: entry.id, clockIn: entry.clockIn, clockOut: entry.clockOut });
   } catch (error) {
     const known = actionFailure(error, "The punch could not be saved.");

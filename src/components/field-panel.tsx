@@ -15,10 +15,49 @@ type CheckIn = {
   id: string;
   checkInAt: string;
   checkOutAt: string | null;
+  checkInAtIso: string;
+  checkOutAtIso: string;
   checkInNote: string;
   checkOutNote: string;
   userName: string;
+  outcome: string | null;
+  outcomeLabel: string;
+  audits: { id: string; label: string }[];
 };
+
+type LocationPayload = {
+  lat?: number | null;
+  lng?: number | null;
+  accuracy?: number | null;
+  capturedAt?: string | null;
+  unavailableReason?: string | null;
+};
+
+async function readLocation(): Promise<LocationPayload> {
+  if (!navigator.geolocation) return { unavailableReason: "Geolocation is not available on this device." };
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (position) =>
+        resolve({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+          capturedAt: new Date(position.timestamp).toISOString(),
+        }),
+      (error) => resolve({ unavailableReason: error.message || "Location permission denied or unavailable." }),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 },
+    );
+  });
+}
+
+function formatTimer(startedAt: string, now: number | null) {
+  if (!now) return "00:00:00";
+  const elapsed = Math.max(0, Math.floor((now - new Date(startedAt).getTime()) / 1000));
+  const hh = String(Math.floor(elapsed / 3600)).padStart(2, "0");
+  const mm = String(Math.floor((elapsed % 3600) / 60)).padStart(2, "0");
+  const ss = String(elapsed % 60).padStart(2, "0");
+  return `${hh}:${mm}:${ss}`;
+}
 
 type Note = { id: string; body: string; translated?: string | null; createdAt: string; userName: string };
 
@@ -35,20 +74,32 @@ export function FieldPanel({
   jobId,
   requestId,
   openCheckIn,
+  openCheckInAt,
+  jobTimeHours = 0,
+  clockedIn = true,
+  requireLocation = true,
+  requireClockInBeforeJobCheckIn = false,
   checkIns,
   notes,
   photos,
   canDelete,
+  canEditCheckIns = false,
   lang = "en",
   copy,
 }: {
   jobId?: string;
   requestId?: string;
   openCheckIn: boolean;
+  openCheckInAt?: string | null;
+  jobTimeHours?: number;
+  clockedIn?: boolean;
+  requireLocation?: boolean;
+  requireClockInBeforeJobCheckIn?: boolean;
   checkIns: CheckIn[];
   notes: Note[];
   photos: Photo[];
   canDelete: boolean;
+  canEditCheckIns?: boolean;
   lang?: Lang;
   copy?: ReturnType<typeof messages>;
 }) {
@@ -56,8 +107,17 @@ export function FieldPanel({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [outcome, setOutcome] = useState("");
+  const [now, setNow] = useState<number | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const viewing = viewerIndex == null ? null : photos[viewerIndex] ?? null;
+  const blockedByClock = !openCheckIn && requireClockInBeforeJobCheckIn && !clockedIn;
+
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (viewerIndex == null) return;
@@ -80,10 +140,47 @@ export function FieldPanel({
     setError(null);
     if (jobId) form.set("jobId", jobId);
     if (requestId) form.set("requestId", requestId);
+    const intent = String(form.get("intent") ?? "");
+    if (intent === "check-in" || intent === "check-out") {
+      const location = await readLocation();
+      if (requireLocation && (location.lat == null || location.lng == null)) {
+        setPending(false);
+        setError(labels.locationRequired);
+        return;
+      }
+      if (location.lat != null) form.set("lat", String(location.lat));
+      if (location.lng != null) form.set("lng", String(location.lng));
+      if (location.accuracy != null) form.set("accuracy", String(location.accuracy));
+      if (location.capturedAt) form.set("capturedAt", location.capturedAt);
+      if (location.unavailableReason) form.set("unavailableReason", location.unavailableReason);
+    }
     const response = await fetch("/api/field/photos", { method: "POST", body: form });
     const data = (await response.json()) as { error?: string };
     setPending(false);
     if (!response.ok) {
+      setError(data.error || labels.saveFailed);
+      return;
+    }
+    router.refresh();
+  }
+
+  async function clockInNow() {
+    setPending(true);
+    setError(null);
+    const location = await readLocation();
+    if (requireLocation && (location.lat == null || location.lng == null)) {
+      setPending(false);
+      setError(labels.locationRequired);
+      return;
+    }
+    const response = await fetch("/api/time/clock", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "in", ...location }),
+    });
+    const data = (await response.json()) as { ok?: boolean; error?: string };
+    setPending(false);
+    if (!response.ok || !data.ok) {
       setError(data.error || labels.saveFailed);
       return;
     }
@@ -97,25 +194,60 @@ export function FieldPanel({
         <p className="mt-1 text-sm text-stone-600">
           {openCheckIn ? labels.checkedInHelp : labels.checkInHelp}
         </p>
-        <form
-          className="mt-3 space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const form = new FormData(event.currentTarget);
-            form.set("intent", openCheckIn ? "check-out" : "check-in");
-            void post(form);
-          }}
-        >
-          <div>
-            <Label htmlFor="field-note">{openCheckIn ? labels.checkOutNote : labels.checkInNote}</Label>
-            <Textarea id="field-note" name="note" />
+        <p className="mt-2 text-sm text-stone-600">
+          {labels.jobTimeTotal}: {jobTimeHours.toFixed(2)} {labels.hrs}
+        </p>
+        {openCheckInAt ? <p className="mt-2 font-serif text-3xl">{formatTimer(openCheckInAt, now)}</p> : null}
+        {blockedByClock ? (
+          <div className="mt-3 space-y-2">
+            <p className="text-sm text-stone-700">{labels.clockInRequired}</p>
+            <Button type="button" onClick={() => void clockInNow()} disabled={pending}>
+              {labels.clockInNow}
+            </Button>
           </div>
-          <div>
-            <Label htmlFor="field-photo">{openCheckIn ? labels.afterPhoto : labels.frontPhoto}</Label>
-            <Input id="field-photo" name="photo" type="file" accept="image/*" capture="environment" />
-          </div>
-          <Button disabled={pending}>{pending ? labels.saving : openCheckIn ? labels.checkOut : labels.checkIn}</Button>
-        </form>
+        ) : (
+          <form
+            className="mt-3 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (openCheckIn && !outcome) {
+                setError(labels.chooseOutcome);
+                return;
+              }
+              const form = new FormData(event.currentTarget);
+              form.set("intent", openCheckIn ? "check-out" : "check-in");
+              if (openCheckIn) form.set("outcome", outcome);
+              void post(form);
+            }}
+          >
+            {openCheckIn ? (
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">{labels.outcome}</legend>
+                {(
+                  [
+                    ["COMPLETED", labels.outcomeCompleted],
+                    ["RETURN_TRIP_NEEDED", labels.outcomeReturnTrip],
+                    ["QUOTE_NEEDED", labels.outcomeQuoteNeeded],
+                  ] as const
+                ).map(([value, label]) => (
+                  <label key={value} className="flex items-center gap-2 text-sm">
+                    <input type="radio" name="outcome-choice" value={value} checked={outcome === value} onChange={() => setOutcome(value)} />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+            ) : null}
+            <div>
+              <Label htmlFor="field-note">{openCheckIn ? labels.checkOutNote : labels.checkInNote}</Label>
+              <Textarea id="field-note" name="note" />
+            </div>
+            <div>
+              <Label htmlFor="field-photo">{openCheckIn ? labels.afterPhoto : labels.frontPhoto}</Label>
+              <Input id="field-photo" name="photo" type="file" accept="image/*" capture="environment" />
+            </div>
+            <Button disabled={pending}>{pending ? labels.saving : openCheckIn ? labels.checkOut : labels.checkIn}</Button>
+          </form>
+        )}
       </section>
 
       <section className="rounded-2xl border border-line bg-paper p-4">
@@ -241,8 +373,73 @@ export function FieldPanel({
               <p className="font-medium">{entry.userName}</p>
               <p>{labels.in} {entry.checkInAt}</p>
               <p>{entry.checkOutAt ? `${labels.checkOut} ${entry.checkOutAt}` : labels.stillCheckedIn}</p>
+              {entry.outcomeLabel ? <p className="text-stone-600">{labels.outcome}: {entry.outcomeLabel}</p> : null}
               {entry.checkInNote ? <p className="text-stone-600">{labels.in}: {entry.checkInNote}</p> : null}
               {entry.checkOutNote ? <p className="text-stone-600">{labels.checkOut}: {entry.checkOutNote}</p> : null}
+              {canEditCheckIns ? (
+                <div className="mt-2 space-y-2">
+                  <form
+                    className="flex flex-wrap gap-1"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const form = new FormData(event.currentTarget);
+                      void fetch(`/api/field/check-ins/${entry.id}`, {
+                        method: "PATCH",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify({
+                          checkInAt: entry.checkInAtIso,
+                          checkOutAt: entry.checkOutAtIso || null,
+                          checkInNote: String(form.get("checkInNote") ?? ""),
+                          checkOutNote: String(form.get("checkOutNote") ?? ""),
+                          outcome: String(form.get("outcome") ?? "") || null,
+                          reason: String(form.get("reason") ?? ""),
+                        }),
+                      }).then(async (response) => {
+                        const data = (await response.json()) as { error?: string };
+                        if (!response.ok) setError(data.error || labels.saveFailed);
+                        else router.refresh();
+                      });
+                    }}
+                  >
+                    <input name="checkInNote" defaultValue={entry.checkInNote} className="h-8 rounded border border-line px-2 text-xs" aria-label={labels.checkInNote} />
+                    <input name="checkOutNote" defaultValue={entry.checkOutNote} className="h-8 rounded border border-line px-2 text-xs" aria-label={labels.checkOutNote} />
+                    <select name="outcome" defaultValue={entry.outcome ?? ""} className="h-8 rounded border border-line px-2 text-xs" aria-label={labels.outcome}>
+                      <option value="">{labels.outcome}</option>
+                      <option value="COMPLETED">{labels.outcomeCompleted}</option>
+                      <option value="RETURN_TRIP_NEEDED">{labels.outcomeReturnTrip}</option>
+                      <option value="QUOTE_NEEDED">{labels.outcomeQuoteNeeded}</option>
+                    </select>
+                    <input name="reason" placeholder="Reason" className="h-8 rounded border border-line px-2 text-xs" aria-label="Edit reason" />
+                    <button className="text-xs text-copper" type="submit">
+                      Save
+                    </button>
+                  </form>
+                  <button
+                    type="button"
+                    className="text-xs text-stone-500"
+                    onClick={() =>
+                      void fetch(`/api/field/check-ins/${entry.id}`, {
+                        method: "DELETE",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify({ reason: "Removed from the job" }),
+                      }).then(async (response) => {
+                        const data = (await response.json()) as { error?: string };
+                        if (!response.ok) setError(data.error || labels.saveFailed);
+                        else router.refresh();
+                      })
+                    }
+                  >
+                    {labels.delete}
+                  </button>
+                  {entry.audits.length ? (
+                    <ul className="space-y-1 text-xs text-stone-500">
+                      {entry.audits.map((audit) => (
+                        <li key={audit.id}>{audit.label}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}
             </li>
           ))}
           {checkIns.length === 0 ? <li className="text-stone-500">{labels.noCheckIns}</li> : null}

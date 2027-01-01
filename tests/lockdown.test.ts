@@ -96,6 +96,7 @@ before(async () => {
 after(async () => {
   await prisma.fieldPhoto.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.fieldNote.deleteMany({ where: { companyId: { in: companyIds } } });
+  await prisma.fieldCheckInAudit.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.fieldCheckIn.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.timeEntryAudit.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.timeEntry.deleteMany({ where: { companyId: { in: companyIds } } });
@@ -160,6 +161,6 @@ describe("technician lockdown", () => {
     await assert.rejects(() => deleteTimeEntry(tech, entry.id), (error: unknown) => error instanceof AuthError);
     const updated = await updateTimeEntry(admin, entry.id, { notes: "Manager adjusted" });
     assert.equal(updated.notes, "Manager adjusted");
-    await checkIn(tech, { requestId }, "On site");
+    await checkIn(tech, { requestId }, "On site", null, { lat: 30.2672, lng: -97.7431, accuracy: 12, capturedAt: new Date().toISOString() });
   });
 });

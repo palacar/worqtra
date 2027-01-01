@@ -58,6 +58,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           <h1 className="font-serif text-4xl">{job.title}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge status={job.status} lang={lang} />
+            {job.lastFieldOutcome ? <StatusBadge status={job.lastFieldOutcome} lang={lang} /> : null}
+            {job.returnTripNeeded && job.lastFieldOutcome !== "RETURN_TRIP_NEEDED" ? <StatusBadge status="RETURN_TRIP_NEEDED" lang={lang} /> : null}
             {job.workOpportunity ? <WorqtraJobBadge /> : null}
             <span className="text-sm text-stone-600">{job.client.name}</span>
           </div>
@@ -172,7 +174,6 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         {viewer.role === "TECHNICIAN" ? (
           <ClockPanel
             open={open ? { clockIn: open.clockIn.toISOString(), jobTitle: open.job?.title ?? null } : null}
-            jobs={[{ id: job.id, label: `${job.number} · ${job.title}` }]}
             copy={copy}
             requireLocation={job.company?.requireClockLocation !== false}
           />

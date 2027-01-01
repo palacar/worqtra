@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { RequestForm } from "@/components/editors";
 import { FieldPanel } from "@/components/field-panel";
 import { RequestMoreMenu } from "@/components/record-menus";
+import { StatusBadge } from "@/components/status-badge";
 import { TranslatedText } from "@/components/translated-text";
 import { dateKeyFromUtcNoon, formatWhen } from "@/lib/dates";
 import { langOf, localeOf, messages } from "@/lib/i18n";
@@ -38,6 +39,11 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           <p className="mt-2 text-sm text-stone-600">
             {request.client.name} · {office ? "opened" : copy.opened} {formatWhen(request.createdAt, false, locale)}
           </p>
+          {request.lastFieldOutcome ? (
+            <div className="mt-2">
+              <StatusBadge status={request.lastFieldOutcome} lang={lang} />
+            </div>
+          ) : null}
           {request.description ? (
             office ? (
               <p className="mt-4 whitespace-pre-wrap text-sm">{request.description}</p>

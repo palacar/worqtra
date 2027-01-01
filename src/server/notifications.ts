@@ -5,7 +5,8 @@ import { sendPush } from "@/lib/push";
 import type { Viewer } from "@/lib/guards";
 import { AuthError } from "@/lib/guards";
 
-const QUOTE_EVENTS = new Set<NotificationEvent>(["quoteViewed", "quoteApproved", "quoteDeclined", "quoteChanges"]);
+const QUOTE_EVENTS = new Set<NotificationEvent>(["quoteViewed", "quoteApproved", "quoteDeclined", "quoteChanges", "quoteNeeded"]);
+const OFFICE_EVENTS = new Set<NotificationEvent>(["returnTripNeeded", "quoteNeeded"]);
 
 export async function officeRecipients(companyId: string, creatorId?: string | null) {
   const users = await prisma.user.findMany({
@@ -30,7 +31,7 @@ export async function notifyUsers(input: {
     where: { id: { in: input.userIds }, companyId: input.companyId, active: true },
   });
   for (const user of users) {
-    if (user.role === "TECHNICIAN" && QUOTE_EVENTS.has(input.event)) continue;
+    if (user.role === "TECHNICIAN" && (QUOTE_EVENTS.has(input.event) || OFFICE_EVENTS.has(input.event))) continue;
     const prefs = parseNotificationPrefs(user.notificationPrefs, user.role)[input.event];
     if (prefs.inApp) {
       await prisma.notification.create({

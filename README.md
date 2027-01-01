@@ -124,7 +124,7 @@ Uploads (logos and receipts) are stored under `UPLOADS_DIR`, which defaults to `
 - **Master** manages tenants, billing status, Master Team, vendor work orders, and revenue. The Owner Master Admin cannot be deactivated or deleted. Additional Master Admins can be given per-page permissions. Client / proposal prices stay on the Master console. Vendor companies see only the vendor contract price.
 - **Admin** manages that company's team and company profile. Billing changes stay with the Worqtra master.
 - **Manager** runs the pipeline, schedule, approvals, books, reports, and the company email templates.
-- **Technician** sees assigned jobs, their own schedule, their clock, and their expenses.
+- **Technician** sees assigned jobs, their own schedule, their General shift clock, and job check-in / check-out.
 
 A suspended company can still sign in. The workspace is frozen except for the account page.
 
