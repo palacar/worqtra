@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readSession, SESSION_COOKIE } from "@/lib/jwt";
 import { technicianForbiddenPath } from "@/lib/permissions";
 
-const PUBLIC_PATH = [/^\/login$/, /^\/signup(?:\/complete)?$/, /^\/forgot-password$/, /^\/reset-password$/, /^\/terms$/, /^\/privacy$/, /^\/data-processing$/, /^\/p\//, /^\/portal(?:\/.*)?$/, /^\/api\/p\//, /^\/api\/portal\//, /^\/api\/documents\/images\//, /^\/api\/promo$/, /^\/api\/signup$/, /^\/api\/auth\//, /^\/api\/errors$/, /^\/api\/stripe\/webhook$/, /^\/api\/webhooks\/stripe-connect$/, /^\/api\/health$/, /^\/icon(?:\.svg)?$/, /^\/manifest\.webmanifest$/, /^\/portal\/manifest$/, /^\/p\/manifest$/, /^\/sw\.js$/, /^\/api\/cron\/reminders$/];
+const PUBLIC_PATH = [/^\/login$/, /^\/signup(?:\/complete)?$/, /^\/forgot-password$/, /^\/reset-password$/, /^\/terms$/, /^\/privacy$/, /^\/data-processing$/, /^\/legal\/accept$/, /^\/p\//, /^\/portal(?:\/.*)?$/, /^\/api\/p\//, /^\/api\/portal\//, /^\/api\/documents\/images\//, /^\/api\/promo$/, /^\/api\/signup$/, /^\/api\/auth\//, /^\/api\/errors$/, /^\/api\/stripe\/webhook$/, /^\/api\/webhooks\/stripe-connect$/, /^\/api\/health$/, /^\/icon(?:\.svg)?$/, /^\/manifest\.webmanifest$/, /^\/portal\/manifest$/, /^\/p\/manifest$/, /^\/sw\.js$/, /^\/api\/cron\/reminders$/];
 
 function withSecurityHeaders(response: NextResponse, pathname: string) {
   const embeddable = pathname.startsWith("/p/forms");

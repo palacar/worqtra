@@ -96,6 +96,7 @@ export function SignupForm({
             adminEmail: workEmail,
             adminPassword: String(data.get("adminPassword") ?? ""),
             promoCode: quote.promo?.code ?? "",
+            acceptedLegal: data.get("acceptedLegal") === "on",
           }),
         })
           .then(async (response) => {
@@ -157,6 +158,16 @@ export function SignupForm({
           <Label htmlFor="adminPassword">Password</Label>
           <Input id="adminPassword" name="adminPassword" type="password" minLength={10} required />
         </div>
+        <label className="flex items-start gap-2 text-sm">
+          <input id="acceptedLegal" name="acceptedLegal" type="checkbox" required className="mt-1" />
+          <span>
+            I agree to the{" "}
+            <a className="text-copper" href="/terms" target="_blank" rel="noreferrer">Terms of Service</a>
+            {" "}and{" "}
+            <a className="text-copper" href="/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.
+            The Data Processing Agreement is included.
+          </span>
+        </label>
         <div>
           <Label htmlFor="promoCode">Coupon / promo code</Label>
           <div className="flex gap-2">

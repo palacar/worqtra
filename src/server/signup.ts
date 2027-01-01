@@ -23,6 +23,7 @@ const signupSchema = z.object({
   city: z.string().max(80).optional().default(""),
   state: z.string().max(40).optional().default(""),
   promoCode: z.string().max(40).optional().default(""),
+  acceptedLegal: z.literal(true, { errorMap: () => ({ message: "Agree to the Terms of Service and Privacy Policy." }) }),
 });
 
 export async function quoteSignup(planValue: string, promoCode = "") {
@@ -89,6 +90,8 @@ async function createSignupWorkspace(
     },
   });
   await recordCompanyCreated(company.id);
+  const { recordLegalAcceptance } = await import("@/server/legal");
+  await recordLegalAcceptance({ userId: user.id, companyId: company.id });
   return { company, user };
 }
 

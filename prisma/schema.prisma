@@ -1538,6 +1538,21 @@ model ScheduledNotice {
   @@index([visitId, status])
 }
 
+model LegalAcceptance {
+  id             String   @id @default(cuid())
+  userId         String
+  companyId      String?
+  termsVersion   String
+  privacyVersion String
+  dpaVersion     String
+  ip             String   @default("")
+  acceptedAt     DateTime @default(now())
+
+  @@index([companyId, acceptedAt])
+  @@index([userId, acceptedAt])
+  @@map("legal_acceptances")
+}
+
 model RateLimitBucket {
   key         String    @id
   count       Int       @default(0)

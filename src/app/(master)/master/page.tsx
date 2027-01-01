@@ -16,6 +16,13 @@ export default async function MasterPage() {
   return (
     <div>
       <PageHeader eyebrow="Worqtra platform" title="Companies" description="Worqtra operates the platform. Each company is a separate isolated workspace. This screen is subscription status only." action={{ href: "/master/companies/new", label: "New company" }} />
+      <p className="mb-4 text-sm text-stone-600">
+        Legal: <a className="text-copper" href="/terms">Terms</a>
+        {" · "}
+        <a className="text-copper" href="/privacy">Privacy</a>
+        {" · "}
+        <a className="text-copper" href="/data-processing">Data agreement</a>
+      </p>
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-line bg-paper p-4">
           <p className="text-xs uppercase tracking-wide text-stone-500">Companies</p>

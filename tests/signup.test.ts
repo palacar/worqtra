@@ -121,6 +121,7 @@ describe("self-serve signup", () => {
         adminName: "Zed",
         adminEmail: `zed@${tag}.test`,
         adminPassword: "Signup-test-1",
+        acceptedLegal: true,
         promoCode: promo.code,
       },
       "http://127.0.0.1:43123",
@@ -143,6 +144,7 @@ describe("self-serve signup", () => {
         adminName: "Api",
         adminEmail: `api@${tag}.test`,
         adminPassword: "Signup-test-1",
+        acceptedLegal: true,
         promoCode: promo.code,
       }),
     });
@@ -171,6 +173,7 @@ describe("self-serve signup", () => {
         adminName: "Pat",
         adminEmail: `pat@${tag}.test`,
         adminPassword: "Signup-test-1",
+        acceptedLegal: true,
       }),
     });
     assert.notEqual(unpaid.status, 500);
@@ -190,6 +193,7 @@ describe("self-serve signup", () => {
         adminName: "Sky",
         adminEmail: `sky@${tag}.test`,
         adminPassword: "Signup-test-1",
+        acceptedLegal: true,
       }),
     });
     assert.notEqual(configured.status, 500);

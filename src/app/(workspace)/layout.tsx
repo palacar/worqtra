@@ -29,6 +29,10 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   }
   const company = await prisma.company.findUnique({ where: { id: viewer.companyId } });
   if (!company) redirect("/login");
+  if (pathname !== "/legal/accept") {
+    const { companyNeedsLegalAcceptance } = await import("@/server/legal");
+    if (await companyNeedsLegalAcceptance(viewer)) redirect("/legal/accept");
+  }
   const users = await prisma.user.count({ where: { companyId: company.id, active: true, role: { in: ["ADMIN", "MANAGER", "TECHNICIAN"] } } });
   const role = accessRole(viewer);
   const lang = langOf(viewer);

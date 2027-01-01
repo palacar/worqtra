@@ -111,6 +111,16 @@ services:
     domains:
       - worqtra.com
       - www.worqtra.com
+    routes:
+      - type: rewrite
+        source: /terms
+        destination: /terms.html
+      - type: rewrite
+        source: /privacy
+        destination: /privacy.html
+      - type: rewrite
+        source: /data-processing
+        destination: /data-processing.html
     headers:
       - path: /*
         name: X-Frame-Options

@@ -1,5 +1,7 @@
 # Worqtra
 
+The Terms of Service, Privacy Policy, and Data Processing Agreement in this repository are drafts. They should be reviewed by an attorney before anyone relies on them.
+
 Worqtra owns and operates this multi-tenant field-service platform for home repair and remodeling companies. Each subscribing company gets its own completely separate workspace. Companies do not share clients, crew, jobs, estimates, invoices, or books.
 
 When demo data is enabled, Line Remodeling LLC and Harborlight Electric are independent demo subscriber companies. Neither company owns or operates Worqtra. The platform master account belongs to Worqtra.
