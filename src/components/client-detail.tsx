@@ -145,11 +145,11 @@ export function ClientDetail({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <StatusBadge status={client.archived ? "ARCHIVED" : "ACTIVE"} />
-          <h1 className="mt-2 font-serif text-4xl">{client.name}</h1>
+          <h1 className="mt-2 break-words font-serif text-4xl">{client.name}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
           {client.email ? (
@@ -205,16 +205,16 @@ export function ClientDetail({
         <h2 className="font-serif text-2xl">Contact info</h2>
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
           {visibleContacts.map((row) => (
-            <li key={row.key} className="text-sm">
-              <p className="text-xs uppercase tracking-wide text-stone-500">
+            <li key={row.key} className="min-w-0 text-sm">
+              <p className="break-words text-xs uppercase tracking-wide text-stone-500">
                 {row.label} {row.primary ? <span className="text-copper">★</span> : null}
               </p>
               {row.href ? (
-                <a className="text-copper" href={row.href}>
+                <a className="break-all text-copper" href={row.href}>
                   {row.value}
                 </a>
               ) : (
-                <p>{row.value}</p>
+                <p className="break-all">{row.value}</p>
               )}
             </li>
           ))}
@@ -322,8 +322,8 @@ export function ClientDetail({
           <p className="mt-1 whitespace-pre-line text-stone-600">{billing || "Same as the first property when one is added."}</p>
         </div>
         <Input className="mt-3" placeholder="Search properties" value={propertyQuery} onChange={(event) => setPropertyQuery(event.target.value)} />
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[520px] text-sm">
+        <div className="mt-3 max-w-full overflow-x-auto">
+          <table className="w-full text-sm">
             <thead className="text-left text-xs uppercase tracking-wide text-stone-500">
               <tr>
                 <th className="py-2">Address</th>
@@ -383,7 +383,7 @@ export function ClientSidebar({
   };
 }) {
   return (
-    <aside className="space-y-4">
+    <aside className="min-w-0 space-y-4">
       <section className="rounded-2xl border border-line bg-paper p-4 text-sm">
         <p className="text-xs uppercase tracking-wide text-stone-500">Payment terms</p>
         <p className="mt-1 font-medium">{client.paymentTermsLabel}</p>

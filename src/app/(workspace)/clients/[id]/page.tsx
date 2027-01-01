@@ -49,8 +49,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     lastCommunication: communications[0] ?? null,
   };
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="space-y-5">
+    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="min-w-0 space-y-5">
         <ClientDetail
           client={detail}
           communications={communications}
@@ -93,8 +93,8 @@ function RecordList({ rows, title }: { title: string; rows: { href: string; labe
       <h2 className="font-serif text-2xl">{title}</h2>
       <ul className="mt-2 space-y-2 text-sm">
         {rows.map((row) => (
-          <li key={row.href} className="flex items-center justify-between gap-3">
-            <Link href={row.href} className="hover:text-copper">
+          <li key={row.href} className="flex min-w-0 items-center justify-between gap-3">
+            <Link href={row.href} className="min-w-0 break-words hover:text-copper">
               {row.label}
             </Link>
             <span className="flex items-center gap-2">
