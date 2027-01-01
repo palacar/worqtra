@@ -17,14 +17,26 @@ const phoneSchema = z.object({
   type: z.string().optional().default("MOBILE"),
 });
 
+const emailSchema = z.union([
+  z.string().trim().email().or(z.literal("")),
+  z.object({
+    email: z.string().trim().email().or(z.literal("")),
+    label: z.string().trim().max(40).optional().default(""),
+  }),
+]);
+
 const contactSchema = z.object({
   id: z.string().optional(),
   firstName: z.string().trim().max(80).optional().default(""),
   lastName: z.string().trim().max(80).optional().default(""),
   roleTitle: z.string().trim().max(80).optional().default(""),
   isPrimary: z.boolean().optional().default(false),
-  emails: z.array(z.string().trim().email().or(z.literal(""))).optional().default([]),
+  emails: z.array(emailSchema).optional().default([]),
   phones: z.array(phoneSchema).optional().default([]),
+});
+
+const contactWriteSchema = contactSchema.extend({
+  clientId: z.string().min(1),
 });
 
 const clientSchema = z.object({
@@ -103,6 +115,90 @@ function identityFrom(data: z.infer<typeof clientSchema>) {
   return { firstName, lastName, companyName, useCompanyNameAsPrimary: useCompany, name };
 }
 
+type ContactEmailInput = z.infer<typeof emailSchema>;
+
+function normalizeEmails(emails: ContactEmailInput[]) {
+  const rows: { email: string; label: string }[] = [];
+  for (const item of emails) {
+    const email = (typeof item === "string" ? item : item.email).trim().toLowerCase();
+    if (!email) continue;
+    rows.push({ email, label: typeof item === "string" ? "" : item.label || "" });
+  }
+  return rows;
+}
+
+function normalizePhones(phones: { phone: string; type?: string }[]) {
+  return phones
+    .filter((phone) => phone.phone.trim())
+    .map((phone) => ({ phone: phone.phone.trim(), type: normalizePhoneType(phone.type) }));
+}
+
+function primaryChannels(contact: { emails: ContactEmailInput[]; phones: { phone: string; type?: string }[] }, fallback: { email: string; phone: string; phoneType: string }) {
+  const emails = normalizeEmails(contact.emails);
+  const phones = normalizePhones(contact.phones);
+  return {
+    email: emails[0]?.email || fallback.email || "",
+    phone: phones[0]?.phone || fallback.phone || "",
+    phoneType: phones[0]?.type || normalizePhoneType(fallback.phoneType),
+  };
+}
+
+async function replaceContactChannels(contactId: string, emails: ContactEmailInput[], phones: { phone: string; type?: string }[]) {
+  await prisma.clientContactEmail.deleteMany({ where: { contactId } });
+  await prisma.clientContactPhone.deleteMany({ where: { contactId } });
+  const emailRows = normalizeEmails(emails);
+  const phoneRows = normalizePhones(phones);
+  if (emailRows.length) {
+    await prisma.clientContactEmail.createMany({ data: emailRows.map((row) => ({ contactId, email: row.email, label: row.label })) });
+  }
+  if (phoneRows.length) {
+    await prisma.clientContactPhone.createMany({ data: phoneRows.map((row) => ({ contactId, phone: row.phone, type: row.type })) });
+  }
+}
+
+async function ensureOnePrimary(clientId: string, preferredId?: string) {
+  const contacts = await prisma.clientContact.findMany({
+    where: { clientId },
+    orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+  });
+  if (!contacts.length) return null;
+  const preferred = preferredId ? contacts.find((contact) => contact.id === preferredId) : undefined;
+  const current = contacts.filter((contact) => contact.isPrimary);
+  const keep = preferred ?? current[0] ?? contacts[0]!;
+  if (current.length !== 1 || current[0]?.id !== keep.id) {
+    await prisma.clientContact.updateMany({ where: { clientId, id: { not: keep.id } }, data: { isPrimary: false } });
+    if (!keep.isPrimary) await prisma.clientContact.update({ where: { id: keep.id }, data: { isPrimary: true } });
+  }
+  return keep.id;
+}
+
+async function applyPrimaryToClient(clientId: string) {
+  const client = await prisma.client.findUnique({ where: { id: clientId } });
+  const primary = await prisma.clientContact.findFirst({
+    where: { clientId, isPrimary: true },
+    include: { emails: true, phones: true },
+  });
+  if (!client || !primary) return client;
+  const firstName = primary.firstName || client.firstName;
+  const lastName = primary.lastName || client.lastName;
+  return prisma.client.update({
+    where: { id: clientId },
+    data: {
+      firstName,
+      lastName,
+      name: clientDisplayName({
+        firstName,
+        lastName,
+        companyName: client.companyName,
+        useCompanyNameAsPrimary: client.useCompanyNameAsPrimary,
+      }),
+      email: primary.emails[0]?.email || "",
+      phone: primary.phones[0]?.phone || "",
+      phoneType: normalizePhoneType(primary.phones[0]?.type || client.phoneType),
+    },
+  });
+}
+
 async function syncContacts(
   companyId: string,
   clientId: string,
@@ -114,11 +210,26 @@ async function syncContacts(
     phoneType: string;
     contacts?: z.infer<typeof contactSchema>[];
   },
+  options?: { replaceMissing?: boolean },
 ) {
-  const contacts = input.contacts?.length
-    ? input.contacts
+  const existing = await prisma.clientContact.findMany({
+    where: { clientId, companyId },
+    include: { emails: true, phones: true },
+    orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+  });
+  const fallbackContacts = existing.length
+    ? existing.map((contact) => ({
+        id: contact.id,
+        firstName: contact.firstName,
+        lastName: contact.lastName,
+        roleTitle: contact.roleTitle,
+        isPrimary: contact.isPrimary,
+        emails: contact.emails.map((item) => ({ email: item.email, label: item.label })),
+        phones: contact.phones.map((item) => ({ phone: item.phone, type: item.type })),
+      }))
     : [
         {
+          id: undefined as string | undefined,
           firstName: input.firstName,
           lastName: input.lastName,
           roleTitle: "",
@@ -127,35 +238,65 @@ async function syncContacts(
           phones: input.phone ? [{ phone: input.phone, type: input.phoneType }] : [],
         },
       ];
+  const contacts = input.contacts?.length ? input.contacts : fallbackContacts;
   const primaryIndex = Math.max(
     0,
     contacts.findIndex((contact) => contact.isPrimary),
   );
-  await prisma.clientContact.deleteMany({ where: { clientId, companyId } });
+  const existingIds = new Set(existing.map((contact) => contact.id));
+  const keepIds = new Set<string>();
+  let primaryId: string | undefined;
+
   for (const [index, contact] of contacts.entries()) {
-    const emails = contact.emails.map((email) => email.trim().toLowerCase()).filter(Boolean);
-    const phones = contact.phones.filter((phone) => phone.phone.trim());
-    await prisma.clientContact.create({
-      data: {
-        companyId,
-        clientId,
-        firstName: contact.firstName || (index === primaryIndex ? input.firstName : ""),
-        lastName: contact.lastName || (index === primaryIndex ? input.lastName : ""),
-        roleTitle: contact.roleTitle || "",
-        isPrimary: index === primaryIndex,
-        emails: { create: emails.map((email) => ({ email, label: "" })) },
-        phones: { create: phones.map((phone) => ({ phone: phone.phone.trim(), type: normalizePhoneType(phone.type) })) },
-      },
-    });
+    const firstName = contact.firstName || (index === primaryIndex ? input.firstName : "");
+    const lastName = contact.lastName || (index === primaryIndex ? input.lastName : "");
+    const isPrimary = index === primaryIndex;
+    const ownedId = contact.id && existingIds.has(contact.id) && !keepIds.has(contact.id) ? contact.id : undefined;
+    const saved = ownedId
+      ? await prisma.clientContact.update({
+          where: { id: ownedId },
+          data: { firstName, lastName, roleTitle: contact.roleTitle || "", isPrimary },
+        })
+      : await prisma.clientContact.create({
+          data: {
+            companyId,
+            clientId,
+            firstName,
+            lastName,
+            roleTitle: contact.roleTitle || "",
+            isPrimary,
+          },
+        });
+    await replaceContactChannels(saved.id, contact.emails, contact.phones);
+    keepIds.add(saved.id);
+    if (isPrimary) primaryId = saved.id;
   }
+
+  if (options?.replaceMissing !== false) {
+    const removed = existing.filter((contact) => !keepIds.has(contact.id)).map((contact) => contact.id);
+    if (removed.length) {
+      await prisma.clientContact.deleteMany({ where: { clientId, companyId, id: { in: removed } } });
+    }
+  }
+
+  await ensureOnePrimary(clientId, primaryId);
   const primary = contacts[primaryIndex]!;
-  const email = (primary.emails.find((item) => item.trim()) || input.email || "").trim().toLowerCase();
-  const phoneRow = primary.phones.find((item) => item.phone.trim());
-  return {
-    email,
-    phone: phoneRow?.phone.trim() || input.phone || "",
-    phoneType: normalizePhoneType(phoneRow?.type || input.phoneType),
-  };
+  return primaryChannels(primary, input);
+}
+
+export async function snapshotRecipient(companyId: string, clientId: string | null | undefined, email: string) {
+  const toEmail = email.trim().toLowerCase();
+  if (!clientId) return { toEmail, toName: "" };
+  const match = await prisma.clientContactEmail.findFirst({
+    where: { email: toEmail, contact: { companyId, clientId } },
+    include: { contact: true },
+    orderBy: { contact: { isPrimary: "desc" } },
+  });
+  if (match) {
+    return { toEmail, toName: personName(match.contact.firstName, match.contact.lastName) };
+  }
+  const client = await prisma.client.findFirst({ where: { id: clientId, companyId }, select: { name: true, email: true } });
+  return { toEmail, toName: client?.email === toEmail ? client.name : "" };
 }
 
 export async function listClients(viewer: Viewer, query?: string) {
@@ -301,6 +442,77 @@ export async function saveClient(viewer: Viewer, input: unknown, id?: string) {
   });
 }
 
+export async function saveClientContact(viewer: Viewer, input: unknown) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "clients.manage");
+  await requireActiveCompany(companyId, viewer);
+  const data = contactWriteSchema.parse(input);
+  const client = await prisma.client.findFirst({ where: { id: data.clientId, companyId } });
+  if (!client) throw new AuthError("That client is not in your company.");
+  const existing = data.id
+    ? await prisma.clientContact.findFirst({ where: { id: data.id, clientId: client.id, companyId } })
+    : null;
+  if (data.id && !existing) throw new AuthError("That contact is not on this client.");
+  const others = await prisma.clientContact.count({ where: { clientId: client.id, ...(existing ? { id: { not: existing.id } } : {}) } });
+  const makePrimary = Boolean(data.isPrimary) || others === 0 || Boolean(existing?.isPrimary && !data.isPrimary && others === 0);
+  if (existing?.isPrimary && data.isPrimary === false && others > 0) {
+    throw new AuthError("Make another contact primary before changing this one.");
+  }
+  const saved = existing
+    ? await prisma.clientContact.update({
+        where: { id: existing.id },
+        data: {
+          firstName: data.firstName,
+          lastName: data.lastName,
+          roleTitle: data.roleTitle || "",
+          isPrimary: makePrimary || existing.isPrimary,
+        },
+      })
+    : await prisma.clientContact.create({
+        data: {
+          companyId,
+          clientId: client.id,
+          firstName: data.firstName,
+          lastName: data.lastName,
+          roleTitle: data.roleTitle || "",
+          isPrimary: makePrimary,
+        },
+      });
+  await replaceContactChannels(saved.id, data.emails, data.phones);
+  if (makePrimary) {
+    await prisma.clientContact.updateMany({ where: { clientId: client.id, id: { not: saved.id } }, data: { isPrimary: false } });
+    await prisma.clientContact.update({ where: { id: saved.id }, data: { isPrimary: true } });
+  }
+  await ensureOnePrimary(client.id, makePrimary ? saved.id : undefined);
+  await applyPrimaryToClient(client.id);
+  return prisma.clientContact.findFirstOrThrow({
+    where: { id: saved.id },
+    include: { emails: true, phones: true },
+  });
+}
+
+export async function deleteClientContact(viewer: Viewer, clientId: string, contactId: string, options?: { promoteNext?: boolean }) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "clients.manage");
+  await requireActiveCompany(companyId, viewer);
+  const contact = await prisma.clientContact.findFirst({ where: { id: contactId, clientId, companyId } });
+  if (!contact) throw new AuthError("That contact is not on this client.");
+  const remaining = await prisma.clientContact.findMany({
+    where: { clientId, companyId, id: { not: contactId } },
+    orderBy: { createdAt: "asc" },
+  });
+  if (!remaining.length) throw new AuthError("A client needs at least one contact.");
+  if (contact.isPrimary) {
+    if (!options?.promoteNext) throw new AuthError("Make another contact primary before deleting this one.");
+    const next = remaining[0]!;
+    await prisma.clientContact.update({ where: { id: next.id }, data: { isPrimary: true } });
+  }
+  await prisma.clientContact.delete({ where: { id: contact.id } });
+  await ensureOnePrimary(clientId);
+  await applyPrimaryToClient(clientId);
+  return { id: contact.id };
+}
+
 export async function addProperty(viewer: Viewer, clientId: string, input: unknown) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "clients.manage");
@@ -371,6 +583,7 @@ export async function clientCommunications(companyId: string, clientId: string) 
     ...messages.map((message) => ({
       id: message.id,
       toEmail: message.toEmail,
+      toName: message.toName,
       subject: message.subject,
       snippet: labels.get(message.documentId) || message.kind,
       status: message.status,
@@ -379,6 +592,7 @@ export async function clientCommunications(companyId: string, clientId: string) 
     ...followUps.map((item) => ({
       id: item.id,
       toEmail: item.toEmail,
+      toName: item.toName,
       subject: item.kind.replaceAll("_", " ").toLowerCase(),
       snippet: labels.get(item.documentId) || item.kind,
       status: "SENT",

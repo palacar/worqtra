@@ -7,7 +7,7 @@ import type { Viewer } from "../src/lib/guards";
 import { clientDisplayName, clientCommSettings } from "../src/lib/client-identity";
 import { dueDateForTerms, resolvedPaymentTerms } from "../src/lib/payment-terms";
 import { clientLines, propertyLines } from "../src/lib/present";
-import { addProperty, clientRecipientOptions, getClient, saveClient } from "../src/server/clients";
+import { addProperty, clientRecipientOptions, deleteClientContact, getClient, saveClient, saveClientContact, snapshotRecipient } from "../src/server/clients";
 
 const tag = `clients-${Date.now()}`;
 const companyIds: string[] = [];
@@ -38,6 +38,7 @@ before(async () => {
 });
 
 after(async () => {
+  await prisma.message.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.clientContact.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.property.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.client.deleteMany({ where: { companyId: { in: companyIds } } });
@@ -133,6 +134,129 @@ describe("client identity and documents", () => {
     const settings = clientCommSettings(company, loaded!);
     assert.equal(settings.quoteFollowUpEnabled, false);
     assert.deepEqual(settings.quoteFollowUpDays, [3, 7, 14]);
+  });
+
+  it("keeps contact IDs stable and deletes only removed contacts", async () => {
+    const saved = await saveClient(admin, {
+      firstName: "Morgan",
+      lastName: "Ellis",
+      email: "morgan@stable.test",
+      contacts: [
+        { firstName: "Morgan", lastName: "Ellis", isPrimary: true, emails: ["morgan@stable.test"], phones: [{ phone: "5125550101", type: "MOBILE" }] },
+        { firstName: "Riley", lastName: "Chen", roleTitle: "Billing", isPrimary: false, emails: [{ email: "riley@stable.test", label: "Work" }], phones: [{ phone: "5125550102", type: "WORK" }] },
+        { firstName: "Sam", lastName: "Patel", roleTitle: "Facilities", isPrimary: false, emails: ["sam@stable.test"], phones: [] },
+        { firstName: "Jordan", lastName: "Hale", roleTitle: "Owner", isPrimary: false, emails: ["jordan@stable.test"], phones: [] },
+      ],
+    });
+    assert.ok(saved);
+    const first = await getClient(admin, saved.id);
+    assert.equal(first?.contacts.length, 4);
+    const ids = first!.contacts.map((contact) => contact.id);
+    const riley = first!.contacts.find((contact) => contact.firstName === "Riley")!;
+    const jordan = first!.contacts.find((contact) => contact.firstName === "Jordan")!;
+    await saveClient(
+      admin,
+      {
+        firstName: "Morgan",
+        lastName: "Ellis",
+        email: "morgan@stable.test",
+        contacts: first!.contacts
+          .filter((contact) => contact.id !== jordan.id)
+          .map((contact) => ({
+            id: contact.id,
+            firstName: contact.id === riley.id ? "Riley" : contact.firstName,
+            lastName: contact.id === riley.id ? "Chen-Lopez" : contact.lastName,
+            roleTitle: contact.roleTitle,
+            isPrimary: contact.isPrimary,
+            emails: contact.emails.map((item) => ({ email: item.email, label: item.label })),
+            phones: contact.phones.map((item) => ({ phone: item.phone, type: item.type })),
+          })),
+      },
+      saved.id,
+    );
+    const second = await getClient(admin, saved.id);
+    assert.equal(second?.contacts.length, 3);
+    assert.deepEqual(
+      second!.contacts.map((contact) => contact.id).sort(),
+      ids.filter((id) => id !== jordan.id).sort(),
+    );
+    assert.equal(second?.contacts.find((contact) => contact.id === riley.id)?.lastName, "Chen-Lopez");
+    assert.equal(second?.contacts.filter((contact) => contact.isPrimary).length, 1);
+  });
+
+  it("blocks deleting the primary contact until another is primary, then keeps send history", async () => {
+    const saved = await saveClient(admin, {
+      firstName: "Avery",
+      lastName: "Ng",
+      email: "avery@stable.test",
+      contacts: [
+        { firstName: "Avery", lastName: "Ng", isPrimary: true, emails: ["avery@stable.test"], phones: [] },
+        { firstName: "Blair", lastName: "Ortiz", isPrimary: false, emails: ["blair@stable.test"], phones: [] },
+      ],
+    });
+    assert.ok(saved);
+    const loaded = await getClient(admin, saved.id);
+    const primary = loaded!.contacts.find((contact) => contact.isPrimary)!;
+    const other = loaded!.contacts.find((contact) => !contact.isPrimary)!;
+    await assert.rejects(() => deleteClientContact(admin, saved.id, primary.id), /primary/);
+    const snapshot = await snapshotRecipient(admin.companyId!, saved.id, "avery@stable.test");
+    assert.equal(snapshot.toName, "Avery Ng");
+    const message = await prisma.message.create({
+      data: {
+        companyId: admin.companyId!,
+        kind: "ESTIMATE",
+        documentId: "history-doc",
+        toEmail: snapshot.toEmail,
+        toName: snapshot.toName,
+        subject: "Quote",
+        status: "SENT",
+      },
+    });
+    await saveClientContact(admin, {
+      clientId: saved.id,
+      id: other.id,
+      firstName: "Blair",
+      lastName: "Ortiz",
+      roleTitle: "Billing",
+      isPrimary: true,
+      emails: [{ email: "blair@stable.test", label: "Work" }],
+      phones: [],
+    });
+    await deleteClientContact(admin, saved.id, primary.id);
+    const after = await getClient(admin, saved.id);
+    assert.equal(after?.contacts.length, 1);
+    assert.equal(after?.contacts[0]?.id, other.id);
+    assert.equal(after?.contacts[0]?.isPrimary, true);
+    const kept = await prisma.message.findUniqueOrThrow({ where: { id: message.id } });
+    assert.equal(kept.toEmail, "avery@stable.test");
+    assert.equal(kept.toName, "Avery Ng");
+    await prisma.message.delete({ where: { id: message.id } });
+  });
+
+  it("lets managers edit contacts and blocks technicians", async () => {
+    const passwordHash = await hash("clients-pass", 4);
+    const managerUser = await prisma.user.create({
+      data: { companyId: admin.companyId!, name: "Mo", email: `mo@${tag}.test`, passwordHash, role: "MANAGER" },
+    });
+    const techUser = await prisma.user.create({
+      data: { companyId: admin.companyId!, name: "Ty", email: `ty@${tag}.test`, passwordHash, role: "TECHNICIAN" },
+    });
+    const manager = { ...admin, userId: managerUser.id, role: "MANAGER" as const, name: "Mo", email: managerUser.email };
+    const tech = { ...admin, userId: techUser.id, role: "TECHNICIAN" as const, name: "Ty", email: techUser.email };
+    const saved = await saveClient(admin, { firstName: "Casey", lastName: "Brooks", email: "casey@stable.test" });
+    assert.ok(saved);
+    const contact = await saveClientContact(manager, {
+      clientId: saved.id,
+      firstName: "Drew",
+      lastName: "Shaw",
+      roleTitle: "Site",
+      isPrimary: false,
+      emails: [{ email: "drew@stable.test", label: "Mobile" }],
+      phones: [{ phone: "5125550199", type: "MOBILE" }],
+    });
+    assert.equal(contact.firstName, "Drew");
+    await assert.rejects(() => saveClientContact(tech, { clientId: saved.id, firstName: "Nope", emails: [], phones: [] }), /role cannot|access|Forbidden|permission/i);
+    await assert.rejects(() => deleteClientContact(tech, saved.id, contact.id), /role cannot|access|Forbidden|permission/i);
   });
 
   it("computes invoice due dates from payment terms", () => {

@@ -161,6 +161,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
           <ul className="mt-2 space-y-2 text-sm">
             {messages.map((message) => (
               <li key={message.id}>
+                {message.toName ? `${message.toName} · ` : ""}
                 {message.toEmail} · {message.status.toLowerCase()} · {formatWhen(message.createdAt, true)}
               </li>
             ))}

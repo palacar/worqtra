@@ -8,7 +8,7 @@ import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
 import { deliverEmail, portalDocumentEmail } from "@/lib/mail";
 import { companyLogoSrc } from "@/lib/storage";
 import { emailBaseUrl } from "@/server/url";
-import { ensureClientPortalToken } from "@/server/clients";
+import { ensureClientPortalToken, snapshotRecipient } from "@/server/clients";
 import { paymentMethodLines } from "@/lib/payment-methods";
 import { publicToken } from "@/lib/token";
 import { assertUniqueNumber, bumpNumberCounter, lineData, nextNumber } from "@/server/numbers";
@@ -290,12 +290,14 @@ export async function sendInvoice(
     });
     const subject = `Invoice ${invoice.number} from ${invoice.company.name}`;
     delivered = await deliverEmail({ to, subject, fromName: invoice.company.name, ...content });
+    const recipient = await snapshotRecipient(companyId, invoice.clientId, to);
     await prisma.message.create({
       data: {
         companyId,
         kind: "INVOICE",
         documentId: invoice.id,
-        toEmail: to,
+        toEmail: recipient.toEmail,
+        toName: recipient.toName,
         subject,
         status: delivered.status,
         error: delivered.error,

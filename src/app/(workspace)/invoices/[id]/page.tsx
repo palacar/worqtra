@@ -155,6 +155,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           <ul className="mt-2 space-y-1">
             {messages.map((message) => (
               <li key={message.id}>
+                {message.toName ? `${message.toName} · ` : ""}
                 {message.toEmail} · {message.status.toLowerCase()}
               </li>
             ))}

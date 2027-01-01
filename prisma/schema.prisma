@@ -512,6 +512,7 @@ model ClientFollowUpSend {
   documentId String
   dayOffset  Int      @default(0)
   toEmail    String
+  toName     String   @default("")
   createdAt  DateTime @default(now())
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -1242,6 +1243,7 @@ model Message {
   kind        String
   documentId  String
   toEmail     String
+  toName      String      @default("")
   subject     String
   status      EmailStatus
   error       String?

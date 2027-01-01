@@ -8,7 +8,7 @@ import { AuthError, assertCan, assertCompany, type Viewer } from "@/lib/guards";
 import { portalDocumentEmail, deliverEmail } from "@/lib/mail";
 import { companyLogoSrc } from "@/lib/storage";
 import { emailBaseUrl } from "@/server/url";
-import { ensureClientPortalToken } from "@/server/clients";
+import { ensureClientPortalToken, snapshotRecipient } from "@/server/clients";
 import { publicToken } from "@/lib/token";
 import { assertUniqueNumber, bumpNumberCounter, lineData, nextNumber } from "@/server/numbers";
 import { saveDocumentFields } from "@/server/document-fields";
@@ -231,12 +231,14 @@ export async function sendEstimate(
     });
     const subject = `Estimate ${estimate.number} from ${estimate.company.name}`;
     delivered = await deliverEmail({ to, subject, fromName: estimate.company.name, ...content });
+    const recipient = await snapshotRecipient(companyId, estimate.clientId, to);
     await prisma.message.create({
       data: {
         companyId,
         kind: "ESTIMATE",
         documentId: estimate.id,
-        toEmail: to,
+        toEmail: recipient.toEmail,
+        toName: recipient.toName,
         subject,
         status: delivered.status,
         error: delivered.error,

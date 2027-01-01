@@ -1,7 +1,7 @@
 import { AuthError, type Viewer } from "@/lib/guards";
 import { parseEmailList, portalDocumentEmail, deliverEmail } from "@/lib/mail";
 import { prisma } from "@/lib/db";
-import { ensureClientPortalToken } from "@/server/clients";
+import { ensureClientPortalToken, snapshotRecipient } from "@/server/clients";
 import { sendEstimate } from "@/server/estimates";
 import { paymentMethodLines } from "@/lib/payment-methods";
 import { sendInvoice } from "@/server/invoices";
@@ -68,12 +68,14 @@ export async function sendQuoteEmail(viewer: Viewer, id: string, input: SendDocu
     const delivered = await deliverEmail({ to, cc, subject, fromName: estimate.company.name, ...content, attachments });
     delivery = delivered.status;
     error = delivered.error;
+    const recipient = await snapshotRecipient(estimate.companyId, estimate.clientId, to);
     await prisma.message.create({
       data: {
         companyId: estimate.companyId,
         kind: "ESTIMATE",
         documentId: estimate.id,
-        toEmail: to,
+        toEmail: recipient.toEmail,
+        toName: recipient.toName,
         subject,
         status: delivered.status,
         error: delivered.error,
@@ -135,12 +137,14 @@ export async function sendInvoiceEmail(viewer: Viewer, id: string, input: SendDo
     const delivered = await deliverEmail({ to, cc, subject, fromName: invoice.company.name, ...content, attachments });
     delivery = delivered.status;
     error = delivered.error;
+    const recipient = await snapshotRecipient(invoice.companyId, invoice.clientId, to);
     await prisma.message.create({
       data: {
         companyId: invoice.companyId,
         kind: "INVOICE",
         documentId: invoice.id,
-        toEmail: to,
+        toEmail: recipient.toEmail,
+        toName: recipient.toName,
         subject,
         status: delivered.status,
         error: delivered.error,

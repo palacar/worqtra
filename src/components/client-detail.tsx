@@ -1,15 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye } from "lucide-react";
 import { archiveClientAction } from "@/server/actions";
-import { phoneTypeLabel } from "@/lib/client-identity";
 import { formatAddress, mapsHref, money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/status-badge";
+import { ClientContacts } from "@/components/client-contacts";
 
 type Contact = {
   id: string;
@@ -17,7 +17,7 @@ type Contact = {
   lastName: string;
   roleTitle: string;
   isPrimary: boolean;
-  emails: { id: string; email: string }[];
+  emails: { id: string; email: string; label?: string }[];
   phones: { id: string; phone: string; type: string }[];
 };
 
@@ -36,6 +36,7 @@ type Property = {
 type CommRow = {
   id: string;
   toEmail: string;
+  toName?: string;
   subject: string;
   snippet: string;
   status: string;
@@ -85,7 +86,6 @@ export function ClientDetail({
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<"info" | "communication" | "files">("info");
-  const [showAllContacts, setShowAllContacts] = useState(false);
   const [propertyQuery, setPropertyQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -93,34 +93,6 @@ export function ClientDetail({
   const [uploading, setUploading] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const contactRows = useMemo(() => {
-    const rows: { key: string; label: string; value: string; href?: string; primary: boolean }[] = [];
-    for (const contact of client.contacts) {
-      const name = [contact.firstName, contact.lastName].filter(Boolean).join(" ") || client.name;
-      for (const email of contact.emails) {
-        rows.push({
-          key: email.id,
-          label: `${name}${contact.roleTitle ? ` · ${contact.roleTitle}` : ""} · Email`,
-          value: email.email,
-          href: `mailto:${email.email}`,
-          primary: contact.isPrimary,
-        });
-      }
-      for (const phone of contact.phones) {
-        rows.push({
-          key: phone.id,
-          label: `${name} · ${phoneTypeLabel(phone.type)}`,
-          value: phone.phone,
-          href: `tel:${phone.phone}`,
-          primary: contact.isPrimary,
-        });
-      }
-    }
-    return rows;
-  }, [client.contacts, client.name]);
-
-  const visibleContacts = showAllContacts ? contactRows : contactRows.slice(0, 4);
-  const hiddenCount = Math.max(0, contactRows.length - 4);
   const properties = client.properties.filter((property) => {
     const haystack = [property.label, property.line1, property.unit, property.city, property.state, property.postalCode].join(" ").toLowerCase();
     return haystack.includes(propertyQuery.trim().toLowerCase());
@@ -234,38 +206,7 @@ export function ClientDetail({
         </div>
       </div>
 
-      <section className="rounded-2xl border border-line bg-paper p-4">
-        <h2 className="font-serif text-2xl">Contact info</h2>
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          {visibleContacts.map((row) => (
-            <li key={row.key} className="min-w-0 text-sm">
-              <p className="break-words text-xs uppercase tracking-wide text-stone-500">
-                {row.label} {row.primary ? <span className="text-copper">★</span> : null}
-              </p>
-              {row.href ? (
-                <a className="break-all text-copper" href={row.href}>
-                  {row.value}
-                </a>
-              ) : (
-                <p className="break-all">{row.value}</p>
-              )}
-            </li>
-          ))}
-        </ul>
-        {hiddenCount > 0 && !showAllContacts ? (
-          <button type="button" className="mt-3 text-sm text-copper" onClick={() => setShowAllContacts(true)}>
-            {hiddenCount} more
-          </button>
-        ) : null}
-        <div className="mt-3 flex gap-3 text-sm">
-          <a className="text-copper" href="#edit-client">
-            + Add email
-          </a>
-          <a className="text-copper" href="#edit-client">
-            + Add phone
-          </a>
-        </div>
-      </section>
+      <ClientContacts clientId={client.id} clientName={client.name} contacts={client.contacts} />
 
       <div className="flex flex-wrap gap-2 text-sm">
         {(
@@ -294,6 +235,7 @@ export function ClientDetail({
               <li key={row.id} className="border-b border-line/70 pb-2">
                 <p className="font-medium">{row.subject}</p>
                 <p className="text-stone-600">
+                  {row.toName ? `${row.toName} · ` : ""}
                   {row.toEmail} · {new Date(row.createdAt).toLocaleString()}
                 </p>
                 <p className="text-stone-500">{row.snippet}</p>
@@ -437,6 +379,7 @@ export function ClientSidebar({
           <p className="mt-1">
             {client.lastCommunication.subject}
             <span className="block text-stone-500">
+              {client.lastCommunication.toName ? `${client.lastCommunication.toName} · ` : ""}
               {client.lastCommunication.toEmail} · {new Date(client.lastCommunication.createdAt).toLocaleString()}
             </span>
             <span className="block text-stone-500">{client.lastCommunication.snippet}</span>

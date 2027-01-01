@@ -3,7 +3,7 @@ import { clientCommSettings } from "@/lib/client-identity";
 import { deliverEmail, portalDocumentEmail, smtpConfigured } from "@/lib/mail";
 import { companyLogoSrc } from "@/lib/storage";
 import { emailBaseUrl } from "@/server/url";
-import { ensureClientPortalToken } from "@/server/clients";
+import { ensureClientPortalToken, snapshotRecipient } from "@/server/clients";
 
 function daysBetween(from: Date, to: Date) {
   return Math.floor((to.getTime() - from.getTime()) / 86_400_000);
@@ -50,6 +50,7 @@ async function sendClientEmail(input: {
     replyTo: company.email || undefined,
     ...content,
   });
+  const recipient = await snapshotRecipient(input.companyId, input.clientId, client.email);
   await prisma.clientFollowUpSend.create({
     data: {
       companyId: input.companyId,
@@ -57,7 +58,8 @@ async function sendClientEmail(input: {
       kind: input.kind,
       documentId: input.documentId,
       dayOffset: input.dayOffset,
-      toEmail: client.email,
+      toEmail: recipient.toEmail,
+      toName: recipient.toName,
     },
   });
   await prisma.message.create({
@@ -65,7 +67,8 @@ async function sendClientEmail(input: {
       companyId: input.companyId,
       kind: input.kind,
       documentId: input.documentId,
-      toEmail: client.email,
+      toEmail: recipient.toEmail,
+      toName: recipient.toName,
       subject: input.subject,
       status: delivered.status,
       error: delivered.error,

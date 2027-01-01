@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import { saveClientAction } from "@/server/actions";
 import { PHONE_TYPES, type CommDefaults } from "@/lib/client-identity";
 import { Button } from "@/components/ui/button";
@@ -9,10 +10,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-type EmailDraft = { email: string; primary: boolean };
+type EmailDraft = { email: string; label: string; primary: boolean };
 type PhoneDraft = { phone: string; type: string; primary: boolean };
 
 type ContactDraft = {
+  id?: string;
   firstName: string;
   lastName: string;
   roleTitle: string;
@@ -48,11 +50,12 @@ type ClientFormValue = {
   quoteFollowUpDays?: number[];
   invoiceFollowUpDays?: number[];
   contacts?: {
+    id?: string;
     firstName: string;
     lastName: string;
     roleTitle: string;
     isPrimary: boolean;
-    emails: { email: string }[];
+    emails: { email: string; label?: string }[];
     phones: { phone: string; type: string }[];
   }[];
   customFields?: { key: string; value: string }[];
@@ -61,7 +64,7 @@ type ClientFormValue = {
 const selectClass = "h-10 w-full rounded-lg border border-line bg-white px-3 text-sm";
 
 function emptyEmail(primary = false): EmailDraft {
-  return { email: "", primary };
+  return { email: "", label: "", primary };
 }
 
 function emptyPhone(primary = false, type = "MOBILE"): PhoneDraft {
@@ -71,12 +74,13 @@ function emptyPhone(primary = false, type = "MOBILE"): PhoneDraft {
 function contactFromClient(client?: ClientFormValue): ContactDraft[] {
   if (client?.contacts?.length) {
     return client.contacts.map((contact) => ({
+      id: contact.id,
       firstName: contact.firstName,
       lastName: contact.lastName,
       roleTitle: contact.roleTitle,
       isPrimary: contact.isPrimary,
       emails: contact.emails.length
-        ? contact.emails.map((item, index) => ({ email: item.email, primary: index === 0 }))
+        ? contact.emails.map((item, index) => ({ email: item.email, label: item.label || "", primary: index === 0 }))
         : [emptyEmail(true)],
       phones: contact.phones.length
         ? contact.phones.map((item, index) => ({ phone: item.phone, type: item.type || "MOBILE", primary: index === 0 }))
@@ -89,7 +93,7 @@ function contactFromClient(client?: ClientFormValue): ContactDraft[] {
       lastName: client?.lastName ?? "",
       roleTitle: "Primary",
       isPrimary: true,
-      emails: [{ email: client?.email ?? "", primary: true }],
+      emails: [{ email: client?.email ?? "", label: "", primary: true }],
       phones: [{ phone: client?.phone ?? "", type: client?.phoneType || "MOBILE", primary: true }],
     },
   ];
@@ -132,6 +136,32 @@ export function ClientForm({
     if (chosen) {
       setFirstName(chosen.firstName);
       setLastName(chosen.lastName);
+    }
+  }
+
+  function removeContact(index: number) {
+    if (contacts.length === 1) {
+      window.alert("A client needs at least one contact.");
+      return;
+    }
+    const contact = contacts[index];
+    if (!contact) return;
+    const name = [contact.firstName, contact.lastName].filter(Boolean).join(" ") || "this contact";
+    const nextIndex = index === 0 ? 1 : 0;
+    const next = contacts[nextIndex];
+    const nextName = next ? [next.firstName, next.lastName].filter(Boolean).join(" ") || "the next contact" : "the next contact";
+    const prompt = contact.isPrimary
+      ? `Remove ${name}? ${nextName} will become the primary contact.`
+      : `Remove ${name}?`;
+    if (!window.confirm(prompt)) return;
+    setContacts((rows) => {
+      const remaining = rows.filter((_, i) => i !== index);
+      if (!contact.isPrimary) return remaining;
+      return remaining.map((row, i) => ({ ...row, isPrimary: i === 0 }));
+    });
+    if (contact.isPrimary && next) {
+      setFirstName(next.firstName);
+      setLastName(next.lastName);
     }
   }
 
@@ -178,11 +208,12 @@ export function ClientForm({
         quoteFollowUpDays: String(data.get("quoteFollowUpDays") ?? ""),
         invoiceFollowUpDays: String(data.get("invoiceFollowUpDays") ?? ""),
         contacts: prepared.map((contact) => ({
+          id: contact.id,
           firstName: contact.firstName,
           lastName: contact.lastName,
           roleTitle: contact.roleTitle,
           isPrimary: contact.isPrimary,
-          emails: contact.emails.map((item) => item.email.trim()),
+          emails: contact.emails.map((item) => ({ email: item.email.trim(), label: item.label.trim() })),
           phones: contact.phones.map((item) => ({ phone: item.phone.trim(), type: item.type })),
         })),
         customFields: String(data.get("customFields") ?? "")
@@ -269,7 +300,18 @@ export function ClientForm({
           </Button>
         </div>
         {contacts.map((contact, index) => (
-          <div key={index} className="space-y-3 rounded-xl border border-line p-3">
+          <div key={contact.id ?? `new-${index}`} className="space-y-3 rounded-xl border border-line p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm text-stone-500">{contact.isPrimary ? "Primary contact" : "Contact"}</p>
+              <button
+                type="button"
+                className="rounded-md p-2 text-stone-600 hover:bg-sand"
+                aria-label="Remove contact"
+                onClick={() => removeContact(index)}
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <Input
                 placeholder="First name"
@@ -291,7 +333,7 @@ export function ClientForm({
             <Input placeholder="Role or title" value={contact.roleTitle} onChange={(event) => updateContact(index, { roleTitle: event.target.value })} />
             <div className="space-y-2">
               {contact.emails.map((item, emailIndex) => (
-                <div key={emailIndex} className="flex items-center gap-2">
+                <div key={emailIndex} className="grid grid-cols-[auto_7rem_minmax(0,1fr)] items-center gap-2">
                   <button
                     type="button"
                     className={item.primary ? "text-copper" : "text-stone-400"}
@@ -304,6 +346,16 @@ export function ClientForm({
                   >
                     ★
                   </button>
+                  <Input
+                    placeholder="Label"
+                    aria-label="Email label"
+                    value={item.label}
+                    onChange={(event) =>
+                      updateContact(index, {
+                        emails: contact.emails.map((email, i) => (i === emailIndex ? { ...email, label: event.target.value } : email)),
+                      })
+                    }
+                  />
                   <Input
                     type="email"
                     placeholder="Email"

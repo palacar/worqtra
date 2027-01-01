@@ -165,6 +165,23 @@ async function seedLine(passwordHash: string) {
     where: { clientId: westlake.id, isPrimary: true },
     data: { firstName: "Morgan", lastName: "Ellis", roleTitle: "Office manager" },
   });
+  await prisma.clientContact.createMany({
+    data: [
+      { companyId: company.id, clientId: westlake.id, firstName: "Riley", lastName: "Chen", roleTitle: "Billing", isPrimary: false },
+      { companyId: company.id, clientId: westlake.id, firstName: "Sam", lastName: "Patel", roleTitle: "Facilities", isPrimary: false },
+      { companyId: company.id, clientId: westlake.id, firstName: "Jordan", lastName: "Hale", roleTitle: "Owner", isPrimary: false },
+    ],
+  });
+  const westlakeExtras = await prisma.clientContact.findMany({
+    where: { clientId: westlake.id, isPrimary: false },
+    orderBy: { createdAt: "asc" },
+  });
+  const extraEmails = ["billing@westlake.test", "facilities@westlake.test", "jordan.hale@westlake.test"];
+  const extraPhones = ["5125552499", "5125552488", "5125552477"];
+  for (const [index, contact] of westlakeExtras.entries()) {
+    await prisma.clientContactEmail.create({ data: { contactId: contact.id, email: extraEmails[index]!, label: "Work" } });
+    await prisma.clientContactPhone.create({ data: { contactId: contact.id, phone: extraPhones[index]!, type: "WORK" } });
+  }
   const westlakeOffice = await property(company.id, westlake.id, "Office", "800 W 6th St", "Austin", "TX", "78703");
   const helen = await client(company.id, "Helen Cho", "helen.cho@email.test", "(512) 555-2333", "");
   const helenHome = await property(company.id, helen.id, "Home", "14 Enfield Rd", "Austin", "TX", "78703");

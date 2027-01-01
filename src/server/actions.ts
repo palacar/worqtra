@@ -9,7 +9,7 @@ import { AuthError } from "@/lib/guards";
 import { clearSessionCookie, setSessionCookie } from "@/lib/session";
 import type { PipelineColumnId } from "@/lib/pipeline";
 import { asActionError, type ActionResult } from "@/server/errors";
-import { addProperty, archiveClient, saveClient } from "@/server/clients";
+import { addProperty, archiveClient, deleteClientContact, saveClient, saveClientContact } from "@/server/clients";
 import { saveRequest } from "@/server/requests";
 import { createExpense, reviewExpense } from "@/server/expenses";
 import {
@@ -167,6 +167,26 @@ export async function saveClientAction(input: unknown, id?: string) {
     return { id: client.id };
   });
   if (result.ok) refresh("/clients", `/clients/${result.id}`);
+  return result;
+}
+
+export async function saveClientContactAction(input: unknown) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const contact = await saveClientContact(viewer, input);
+    return { id: contact.id, clientId: contact.clientId };
+  });
+  if (result.ok) refresh("/clients", `/clients/${result.clientId}`);
+  return result;
+}
+
+export async function deleteClientContactAction(clientId: string, contactId: string, promoteNext = false) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    await deleteClientContact(viewer, clientId, contactId, { promoteNext });
+    return { id: contactId };
+  });
+  if (result.ok) refresh("/clients", `/clients/${clientId}`);
   return result;
 }
 
