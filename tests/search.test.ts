@@ -239,4 +239,15 @@ describe("workspace search", () => {
     const tenant = await searchWorkspace(master, "Rosa");
     assert.equal(titles(tenant.groups).includes("Rosa Delgado"), false);
   });
+
+  it("finds Settings pages for Forms and Team at their new locations", async () => {
+    const forms = await searchWorkspace(adminA, "Forms");
+    assert.equal(forms.groups.some((group) => group.items.some((item) => item.href === "/settings/forms")), true);
+    const team = await searchWorkspace(adminA, "Team");
+    assert.equal(team.groups.some((group) => group.items.some((item) => item.href === "/settings/team")), true);
+    const spanish = await searchWorkspace(adminA, "Formularios");
+    assert.equal(spanish.groups.some((group) => group.items.some((item) => item.href === "/settings/forms")), true);
+    const techForms = await searchWorkspace(techA, "Forms");
+    assert.equal(techForms.groups.some((group) => group.items.some((item) => item.href === "/settings/forms")), false);
+  });
 });

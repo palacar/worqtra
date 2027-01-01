@@ -26,7 +26,7 @@ export async function middleware(request: NextRequest) {
     if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     return new NextResponse("Forbidden", { status: 403 });
   }
-  if (role === "MANAGER" && pathname.startsWith("/team")) {
+  if (role === "MANAGER" && (pathname.startsWith("/team") || pathname.startsWith("/settings/team"))) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
   const supportCompanyId = request.cookies.get("supportCompanyId")?.value;

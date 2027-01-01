@@ -56,7 +56,6 @@ export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN", lang
     { href: "/invoices", label: "Invoices", icon: "invoices" },
     { href: "/clients", label: "Clients", icon: "clients" },
     { href: "/requests", label: "Requests", icon: "requests" },
-    { href: "/forms", label: "Forms", icon: "forms" },
     { href: "/pricing-guide", label: lang === "es" ? "Guía de precios" : "Pricing Guide", icon: "pricebook" },
     { href: "/jobs", label: "Jobs", icon: "jobs" },
     { href: "/opportunities", label: "Opportunities", icon: "opportunities" },
@@ -66,10 +65,7 @@ export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN", lang
     { href: "/reports", label: "Reports", icon: "reports" },
   ];
   if (role === "ADMIN" || role === "MANAGER") {
-    items.push({ href: "/settings", label: "Settings", icon: "settings" });
-  }
-  if (role === "ADMIN") {
-    items.push({ href: "/team", label: "Team", icon: "team" });
+    items.push({ href: "/settings", label: lang === "es" ? "Configuración" : "Settings", icon: "settings" });
   }
   return items;
 }

@@ -17,6 +17,7 @@ import { vendorDisplayStatus } from "@/lib/vendor";
 import { SettingsForm } from "@/components/editors";
 import { SupportForm } from "@/components/support-form";
 import { PageHeader } from "@/components/page-header";
+import { SettingsNav } from "@/components/settings-nav";
 import { effectiveEmailTemplates } from "@/lib/email-templates";
 import { money } from "@/lib/format";
 import { accessRole } from "@/lib/guards";
@@ -54,12 +55,14 @@ export default async function SettingsPage() {
   const canEditProfile = can(role, "company.settings");
   const canEditLogo = can(role, "company.logo") || canEditProfile;
   const canEditTemplates = can(role, "company.emailTemplates");
+  const spanish = langOf(viewer) === "es";
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-6">
+        <SettingsNav current="settings" showTeam={can(role, "team.manage")} spanish={spanish} />
         <PageHeader
           eyebrow="Company"
-          title="Settings"
+          title={spanish ? "Configuración" : "Settings"}
           description={
             canEditProfile
               ? "This name, logo, color, and tax rate show up on estimates, invoices, and PDFs. Email templates fill the quote and invoice send windows."

@@ -702,7 +702,7 @@ export async function createMemberAction(input: {
     await createMember(viewer, input);
     return {};
   });
-  if (result.ok) refresh("/team");
+  if (result.ok) refresh("/team", "/settings/team");
   return result;
 }
 
@@ -715,7 +715,7 @@ export async function updateMemberAction(
     await updateMember(viewer, userId, input);
     return {};
   });
-  if (result.ok) refresh("/team");
+  if (result.ok) refresh("/team", "/settings/team");
   return result;
 }
 

@@ -21,6 +21,8 @@ describe("role permissions", () => {
   it("maps sensitive routes to permissions", () => {
     assert.equal(permissionForPath("/reports"), "reports.view");
     assert.equal(permissionForPath("/team"), "team.manage");
+    assert.equal(permissionForPath("/settings/team"), "team.manage");
+    assert.equal(permissionForPath("/settings/forms"), "forms.manage");
     assert.equal(permissionForPath("/settings"), null);
     assert.equal(permissionForPath("/master/companies/1"), "tenants.manage");
     assert.equal(permissionForPath("/jobs/abc"), "jobs.view");
@@ -39,6 +41,10 @@ describe("role permissions", () => {
     assert.equal(technicianForbiddenPath("/api/vendor/compliance"), true);
     assert.equal(technicianForbiddenPath("/requests/abc"), false);
     assert.equal(technicianForbiddenPath("/forms"), true);
+    assert.equal(technicianForbiddenPath("/settings/forms"), true);
+    assert.equal(technicianForbiddenPath("/settings/team"), true);
+    assert.equal(technicianForbiddenPath("/team"), true);
+    assert.equal(technicianForbiddenPath("/settings"), false);
     assert.equal(technicianForbiddenPath("/pricebook"), true);
     assert.equal(technicianForbiddenPath("/pricing-guide"), true);
   });

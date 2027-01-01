@@ -57,7 +57,23 @@ export async function searchWorkspace(viewer: Viewer, rawQuery: string): Promise
     const invoices = await searchInvoices(companyId, query);
     if (invoices.length) groups.push({ key: "invoices", label: "Invoices", items: invoices });
   }
+  const pages = searchPages(viewer, query);
+  if (pages.length) groups.push({ key: "pages", label: "Pages", items: pages });
   return { groups };
+}
+
+function searchPages(viewer: Viewer, query: string): SearchHit[] {
+  const role = accessRole(viewer);
+  const pages: { href: string; title: string; subtitle: string; permission?: Parameters<typeof can>[1] }[] = [
+    { href: "/settings", title: "Settings", subtitle: "Configuración · Company settings" },
+    { href: "/settings/forms", title: "Forms", subtitle: "Formularios · Settings", permission: "forms.manage" },
+    { href: "/settings/team", title: "Team", subtitle: "Equipo · Settings", permission: "team.manage" },
+    { href: "/pricing-guide", title: "Pricing Guide", subtitle: "Guía de precios", permission: "pricebook.manage" },
+  ];
+  return pages
+    .filter((page) => !page.permission || can(role, page.permission))
+    .filter((page) => `${page.title} ${page.subtitle}`.toLowerCase().includes(query.toLowerCase()))
+    .map((page) => ({ id: page.href, href: page.href, title: page.title, subtitle: page.subtitle }));
 }
 
 async function searchCompanies(viewer: Viewer, query: string): Promise<SearchGroup[]> {

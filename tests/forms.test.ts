@@ -47,6 +47,7 @@ describe("member forms", () => {
   it("lets office staff build a form and turns a public submission into a client and request", async () => {
     assert.equal(can("TECHNICIAN", "forms.manage"), false);
     assert.equal(technicianForbiddenPath("/forms"), true);
+    assert.equal(technicianForbiddenPath("/settings/forms"), true);
     const form = await createForm(admin, "Book a visit");
     const saved = await saveForm(admin, form.id, {
       name: "Book a visit",

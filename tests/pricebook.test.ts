@@ -50,6 +50,9 @@ describe("pricebook", () => {
     assert.equal(navFor("ADMIN").find((item) => item.href === "/pricing-guide")?.label, "Pricing Guide");
     assert.equal(navFor("MANAGER", "es").find((item) => item.href === "/pricing-guide")?.label, "Guía de precios");
     assert.equal(navFor("ADMIN").some((item) => item.label === "Pricebook" || item.href === "/pricebook"), false);
+    assert.equal(navFor("ADMIN").some((item) => item.href === "/forms" || item.href === "/team" || item.label === "Forms" || item.label === "Team"), false);
+    assert.equal(navFor("MANAGER").some((item) => item.href === "/settings"), true);
+    assert.equal(navFor("ADMIN", "es").find((item) => item.href === "/settings")?.label, "Configuración");
     const labor = await savePricebookItem(admin, {
       kind: "LABOR",
       name: "Electric water heater replacement – Labor",
