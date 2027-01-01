@@ -13,6 +13,7 @@ import { paymentMethodLines } from "@/lib/payment-methods";
 import { publicToken } from "@/lib/token";
 import { assertUniqueNumber, bumpNumberCounter, lineData, nextNumber } from "@/server/numbers";
 import { saveDocumentFields } from "@/server/document-fields";
+import { syncInvoiceLines } from "@/server/document-lines";
 import { dueDateForTerms, resolvedPaymentTerms } from "@/lib/payment-terms";
 import { decimalToNumber, requireActiveCompany, requireClient, resolvePropertyId } from "@/server/scope";
 
@@ -123,19 +124,18 @@ export async function saveInvoice(viewer: Viewer, input: unknown, id?: string) {
     if (existing.status === "VOID" || existing.status === "PAID" || existing.amountPaidCents > 0) {
       throw new AuthError("Paid, partially paid, and void invoices cannot be edited.");
     }
-    await prisma.$transaction([
-      prisma.invoiceLine.deleteMany({ where: { invoiceId: id } }),
-      prisma.invoice.update({
+    await prisma.$transaction(async (tx) => {
+      await tx.invoice.update({
         where: { id },
         data: {
           ...shared,
           ...(data.number ? { number: data.number } : {}),
           allowCardPayments: data.allowCardPayments ?? existing.allowCardPayments,
           balanceCents: totals.totalCents - existing.amountPaidCents,
-          lines: { create: lineData(data.lines) },
         },
-      }),
-    ]);
+      });
+      await syncInvoiceLines(tx, id, data.lines);
+    });
     if (data.number) await bumpNumberCounter(companyId, "invoice", data.number);
     await saveDocumentFields(companyId, "INVOICE", id, data.customFields);
     return refreshInvoice(id);

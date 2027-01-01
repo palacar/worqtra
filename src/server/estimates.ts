@@ -12,6 +12,7 @@ import { ensureClientPortalToken, snapshotRecipient } from "@/server/clients";
 import { publicToken } from "@/lib/token";
 import { assertUniqueNumber, bumpNumberCounter, lineData, nextNumber } from "@/server/numbers";
 import { saveDocumentFields } from "@/server/document-fields";
+import { syncEstimateLines } from "@/server/document-lines";
 import { notifyQuoteDecision, recordClientQuoteView } from "@/server/notifications";
 import { decimalToNumber, requireActiveCompany, requireClient, resolvePropertyId } from "@/server/scope";
 
@@ -125,13 +126,13 @@ export async function saveEstimate(viewer: Viewer, input: unknown, id?: string) 
     if (existing.status === "DECLINED") {
       throw new AuthError("Declined estimates stay locked. Duplicate it into a new draft instead.");
     }
-    await prisma.$transaction([
-      prisma.estimateLine.deleteMany({ where: { estimateId: id } }),
-      prisma.estimate.update({
+    await prisma.$transaction(async (tx) => {
+      await tx.estimate.update({
         where: { id },
-        data: { ...shared, ...(data.number ? { number: data.number } : {}), lines: { create: lineData(data.lines) } },
-      }),
-    ]);
+        data: { ...shared, ...(data.number ? { number: data.number } : {}) },
+      });
+      await syncEstimateLines(tx, id, data.lines);
+    });
     if (data.requestId) {
       await prisma.request.updateMany({
         where: { id: data.requestId, companyId, status: { in: ["NEW", "ASSESSED", "QUOTED"] } },

@@ -227,10 +227,10 @@ export function Shell({
         {banner ? (
           <div className="no-print border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950 sm:px-8">{banner}</div>
         ) : null}
-        <main className="flex-1 px-4 py-6 pb-24 sm:px-8 lg:pb-10">{children}</main>
+        <main className="flex-1 px-4 py-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-8 lg:pb-10">{children}</main>
       </div>
 
-      <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-paper/95 backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${primary.length + (nav.length > primary.length ? 1 : 0)}, minmax(0, 1fr))` }}>
+      <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${primary.length + (nav.length > primary.length ? 1 : 0)}, minmax(0, 1fr))` }}>
         {primary.map((item) => {
           const Icon = ICONS[item.icon];
           const on = active(pathname, item.href);

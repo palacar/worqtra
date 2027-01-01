@@ -71,11 +71,13 @@ export default async function EditEstimatePage({ params }: { params: Promise<{ i
           terms: estimate.terms,
           internalNote: estimate.internalNote,
           lines: estimate.lines.map((line) => ({
+            id: line.id,
             description: line.description,
             details: line.details,
             quantity: Number(line.quantity),
             unitPriceCents: line.unitPriceCents,
             taxable: line.taxable,
+            kind: line.kind,
           })),
           requestId: estimate.requestId,
         }}

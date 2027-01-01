@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const lineSchema = z.object({
+  id: z.string().optional(),
   description: z.string().trim().min(1, "Each line needs a name.").max(200),
   details: z.string().max(4000).optional().nullable().transform((value) => value?.trim() || null),
   quantity: z.number().min(0).max(100000),

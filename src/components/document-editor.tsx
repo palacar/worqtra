@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { computeTotals, type DiscountType } from "@/lib/billing-math";
 import { money } from "@/lib/format";
@@ -12,9 +12,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DocumentThumbs } from "@/components/document-thumbs";
 
 type Line = {
   key: string;
+  id?: string;
   name: string;
   details: string;
   quantity: string;
@@ -22,6 +24,8 @@ type Line = {
   taxable: boolean;
   kind: "ITEM" | "TEXT";
 };
+
+type DocImage = { id: string; lineId: string | null; caption: string };
 
 export function DocumentEditor({
   mode,
@@ -88,7 +92,7 @@ export function DocumentEditor({
     estimateId?: string | null;
     lockClient?: boolean;
     allowCardPayments?: boolean;
-    lines: { description: string; details?: string | null; quantity: number; unitPriceCents: number; taxable: boolean; kind?: string }[];
+    lines: { id?: string; description: string; details?: string | null; quantity: number; unitPriceCents: number; taxable: boolean; kind?: string }[];
   };
 }) {
   const router = useRouter();
@@ -127,7 +131,8 @@ export function DocumentEditor({
   const [lines, setLines] = useState<Line[]>(
     initial?.lines.length
       ? initial.lines.map((line, index) => ({
-          key: `line-${index}`,
+          key: line.id || `line-${index}`,
+          id: line.id,
           name: line.description,
           details: line.details ?? "",
           quantity: String(line.quantity || 1),
@@ -137,6 +142,22 @@ export function DocumentEditor({
         }))
       : [{ key: "line-0", name: "", details: "", quantity: "1", unitPrice: "", taxable: true, kind: "ITEM" }],
   );
+  const [images, setImages] = useState<DocImage[]>([]);
+  const documentType = mode === "estimate" ? "ESTIMATE" : mode === "invoice" ? "INVOICE" : "JOB";
+
+  async function reloadImages() {
+    if (!initial?.id || mode === "job") return;
+    const response = await fetch(`/api/documents/images?documentType=${documentType}&documentId=${initial.id}`);
+    if (!response.ok) return;
+    const data = (await response.json()) as { images?: DocImage[] };
+    setImages(data.images ?? []);
+  }
+
+  useEffect(() => {
+    void reloadImages();
+    // Load saved line photos when an existing quote or invoice is opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial?.id, mode]);
   const client = clientChoices.find((item) => item.id === clientId);
   const property = client?.properties.find((item) => item.id === propertyId);
   const totals = useMemo(
@@ -175,6 +196,7 @@ export function DocumentEditor({
     setPending(true);
     setError(null);
     const payloadLines = lines.map((line) => ({
+      id: line.id,
       description: line.name.trim() || (line.kind === "TEXT" ? "Note" : "Line"),
       details: line.details,
       quantity: line.kind === "TEXT" ? 0 : Number(line.quantity) || 1,
@@ -245,7 +267,7 @@ export function DocumentEditor({
   }
 
   return (
-    <div className="pb-28">
+    <div className="pb-40 lg:pb-28">
       <Input aria-label="Title" className="mb-4 h-12 text-lg" placeholder="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-2xl border border-line bg-paper p-4">
@@ -364,6 +386,31 @@ export function DocumentEditor({
                   <p className="flex h-10 items-center justify-end text-sm">{money(Math.round((Number(line.quantity) || 0) * (Number(line.unitPrice) || 0) * 100))}</p>
                 </div>
                 <Textarea aria-label="Description" placeholder="Description" value={line.details} onChange={(event) => setLines((current) => current.map((item) => item.key === line.key ? { ...item, details: event.target.value } : item))} />
+                <DocumentThumbs images={images.filter((image) => image.lineId === line.id).map((image) => ({ id: image.id, caption: image.caption }))} />
+                {initial?.id && line.id && mode !== "job" ? (
+                  <label className="block text-sm text-stone-600">
+                    Add photo
+                    <Input
+                      className="mt-1"
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (!file || !initial.id || !line.id) return;
+                        const data = new FormData();
+                        data.set("documentType", documentType);
+                        data.set("documentId", initial.id);
+                        data.set("lineId", line.id);
+                        data.set("file", file);
+                        void fetch("/api/documents/images", { method: "POST", body: data }).then(() => reloadImages());
+                        event.target.value = "";
+                      }}
+                    />
+                  </label>
+                ) : line.kind === "ITEM" ? (
+                  <p className="text-sm text-stone-500">Save the quote to add a photo to this line.</p>
+                ) : null}
               </>
             )}
             <div className="flex gap-2 text-sm">
@@ -439,7 +486,7 @@ export function DocumentEditor({
               data.set("documentId", initial.id!);
               data.set("file", file);
               return fetch("/api/documents/images", { method: "POST", body: data });
-            }));
+            })).then(() => reloadImages());
           }} />
         </div>
       ) : null}
@@ -457,7 +504,7 @@ export function DocumentEditor({
         </div>
       ) : null}
       {error ? <p className="mt-3 text-sm text-red-700">{error}</p> : null}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 px-4 py-3">
+      <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-white/95 px-4 py-3 lg:bottom-0">
         <div className="mx-auto flex max-w-5xl items-center justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => router.push(cancelHref)}>Cancel</Button>
           <div className="relative">

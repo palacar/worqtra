@@ -18,6 +18,16 @@ body {
   min-height: 100%;
 }
 
+html {
+  scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1024px) {
+  html {
+    scroll-padding-bottom: 0;
+  }
+}
+
 body {
   background: #ffffff;
   color: var(--color-ink);

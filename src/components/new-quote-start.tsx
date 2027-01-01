@@ -72,7 +72,7 @@ export function NewQuoteStart({
   return (
     <div>
       {chooser}
-      <DocumentEditor {...formProps} initial={initial} presets={presets} />
+      <DocumentEditor key={preset?.id ?? "blank"} {...formProps} initial={initial} presets={presets} />
     </div>
   );
 }
