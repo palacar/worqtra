@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db";
 import { mapStripeStatus } from "@/lib/stripe";
 import { recordStripePayment } from "@/server/invoices";
 import { activateSignupFromWebhook } from "@/server/signup";
+import { billedMonthlyCents } from "@/lib/billing";
+import { recordSubscriptionEvent } from "@/server/subscription-events";
 
 export const runtime = "nodejs";
 
@@ -35,15 +37,37 @@ export async function POST(request: Request) {
     const companyId = subscription.metadata?.companyId;
     if (companyId) {
       const periodEnd = (subscription as Stripe.Subscription & { current_period_end?: number }).current_period_end;
+      const before = await prisma.company.findUnique({ where: { id: companyId } });
+      const nextStatus = mapStripeStatus(subscription.status);
       await prisma.company.update({
         where: { id: companyId },
         data: {
-          subscriptionStatus: mapStripeStatus(subscription.status),
+          subscriptionStatus: nextStatus,
           billingMode: "STRIPE",
           stripeSubscriptionId: subscription.id,
           currentPeriodEnd: typeof periodEnd === "number" ? new Date(periodEnd * 1000) : undefined,
         },
       });
+      if (before && before.subscriptionStatus !== nextStatus) {
+        const after = await prisma.company.findUnique({ where: { id: companyId } });
+        if (after && (nextStatus === "CANCELED" || nextStatus === "PAST_DUE")) {
+          await recordSubscriptionEvent({
+            companyId,
+            type: "CANCELLED",
+            oldPlan: before.plan,
+            newPlan: before.plan,
+            amountCents: billedMonthlyCents(before),
+          });
+        } else if (after && nextStatus === "ACTIVE") {
+          await recordSubscriptionEvent({
+            companyId,
+            type: "REACTIVATED",
+            oldPlan: before.plan,
+            newPlan: after.plan,
+            amountCents: billedMonthlyCents(after),
+          });
+        }
+      }
     }
   }
 

@@ -5,6 +5,7 @@ import { billedMonthlyCents, describePromo, normalizePromoCode, promoEndsAt } fr
 import { AuthError, assertMasterAbility, type Viewer } from "@/lib/guards";
 import { monthlyCents, PLANS, type PlanId } from "@/lib/plans";
 import { ensureStripeCoupon } from "@/lib/stripe";
+import { recordSubscriptionEvent } from "@/server/subscription-events";
 
 function assertMaster(viewer: Viewer) {
   assertMasterAbility(viewer, "promos");
@@ -194,6 +195,16 @@ export async function redeemPromoForCompany(companyId: string, rawCode: string, 
       },
     }),
   ]);
+  const company = await prisma.company.findUnique({ where: { id: companyId } });
+  if (company) {
+    await recordSubscriptionEvent({
+      companyId,
+      type: "DOWNGRADED",
+      oldPlan: company.plan,
+      newPlan: company.plan,
+      amountCents: billedMonthlyCents(company),
+    });
+  }
   return preview;
 }
 
@@ -216,6 +227,16 @@ export async function revokeCompanyDiscount(viewer: Viewer, companyId: string) {
       data: { companyId, message: "Promo discount revoked. The company is back on standard plan pricing." },
     }),
   ]);
+  const updated = await prisma.company.findUnique({ where: { id: companyId } });
+  if (updated) {
+    await recordSubscriptionEvent({
+      companyId,
+      type: "UPGRADED",
+      oldPlan: updated.plan,
+      newPlan: updated.plan,
+      amountCents: billedMonthlyCents(updated),
+    });
+  }
 }
 
 export async function revokePromoDiscounts(viewer: Viewer, promoCodeId: string) {

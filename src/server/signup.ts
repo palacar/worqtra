@@ -8,6 +8,8 @@ import { CARD_CHECKOUT_PENDING, parseSignupPlan, signupQuote, stripeCheckoutRead
 import { createSubscriptionCheckout, ensureStripeCoupon, readSignupCheckout } from "@/lib/stripe";
 import { previewPromoCode, redeemPromoForCompany, validatePromoCode } from "@/server/promos";
 import { deleteCompanyRecords } from "@/server/company-delete";
+import { recordCompanyCreated, recordSubscriptionEvent } from "@/server/subscription-events";
+import { billedMonthlyCents } from "@/lib/billing";
 import type { PlanId } from "@/lib/plans";
 
 const signupSchema = z.object({
@@ -86,6 +88,7 @@ async function createSignupWorkspace(
           : `Company started checkout on the ${data.plan} plan.${promoNote}`,
     },
   });
+  await recordCompanyCreated(company.id);
   return { company, user };
 }
 
@@ -157,6 +160,16 @@ export async function activateSignupCheckout(sessionId: string) {
   await prisma.billingEvent.create({
     data: { companyId: company.id, message: "Stripe Checkout completed. The workspace is active." },
   });
+  const active = await prisma.company.findUnique({ where: { id: company.id } });
+  if (active) {
+    await recordSubscriptionEvent({
+      companyId: company.id,
+      type: "REACTIVATED",
+      oldPlan: company.plan,
+      newPlan: active.plan,
+      amountCents: billedMonthlyCents(active),
+    });
+  }
   return { company, user };
 }
 
@@ -172,4 +185,14 @@ export async function activateSignupFromWebhook(companyId: string, customerId?: 
       stripeSubscriptionId: subscriptionId ?? company.stripeSubscriptionId,
     },
   });
+  const active = await prisma.company.findUnique({ where: { id: companyId } });
+  if (active && company.subscriptionStatus !== "ACTIVE") {
+    await recordSubscriptionEvent({
+      companyId,
+      type: "REACTIVATED",
+      oldPlan: company.plan,
+      newPlan: active.plan,
+      amountCents: billedMonthlyCents(active),
+    });
+  }
 }

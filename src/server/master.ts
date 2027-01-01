@@ -11,6 +11,7 @@ import { assertPlanFitsStaff } from "@/server/seats";
 import { redeemPromoForCompany, validatePromoCode } from "@/server/promos";
 import { activateStripeSubscription, ensureStripeCoupon, mapStripeStatus, stripeConfigured } from "@/lib/stripe";
 import { slugify } from "@/lib/utils";
+import { recordCompanyCreated, recordPlanChange, recordSubscriptionEvent } from "@/server/subscription-events";
 
 function assertMaster(viewer: Viewer) {
   assertMasterAbility(viewer, "companies");
@@ -119,6 +120,7 @@ export async function createTenant(viewer: Viewer, input: unknown) {
         : `Opened on the ${data.plan} plan. Trial through ${periodEnd.toISOString().slice(0, 10)}. No Stripe charge in stub mode.${promoNote}`,
     },
   });
+  await recordCompanyCreated(company.id);
   return company;
 }
 
@@ -140,6 +142,14 @@ export async function setTenantComped(viewer: Viewer, companyId: string, comped:
       ? "Company marked Comped · $0/mo forever. No subscription charge."
       : "Comped status revoked. The company returns to normal paid billing for its plan tier.",
   );
+  const updated = await prisma.company.findUniqueOrThrow({ where: { id: companyId } });
+  await recordSubscriptionEvent({
+    companyId,
+    type: comped ? "COMPED" : updated.subscriptionStatus === "ACTIVE" ? "REACTIVATED" : "CREATED",
+    oldPlan: company.plan,
+    newPlan: updated.plan,
+    amountCents: comped ? 0 : billedMonthlyCents(updated),
+  });
 }
 
 async function logEvent(companyId: string, message: string) {
@@ -153,6 +163,7 @@ export async function setTenantPlan(viewer: Viewer, companyId: string, plan: Pla
   await assertPlanFitsStaff(companyId, plan as PlanId);
   await prisma.company.update({ where: { id: companyId }, data: { plan } });
   await logEvent(companyId, `Plan set to ${plan}. ${company.billingMode === "STRIPE" ? "Activate to sync Stripe." : "Stub mode, nothing was charged."}`);
+  await recordPlanChange(companyId, company.plan, plan);
 }
 
 export async function setTenantSubscription(viewer: Viewer, companyId: string, status: SubscriptionStatus) {
@@ -168,6 +179,7 @@ export async function setTenantSubscription(viewer: Viewer, companyId: string, s
       data: { subscriptionStatus: "ACTIVE", billingMode: "STUB", stripeSubscriptionId: company.comped || skipsPayment(company) ? null : company.stripeSubscriptionId },
     });
     await logEvent(companyId, company.comped ? "Marked active as Comped · $0/mo. No card was charged." : "Marked active at $0/mo from the current promo. No card was charged.");
+    await recordStatusChange(company, "ACTIVE");
     return;
   }
   if (status === "ACTIVE" && stripeConfigured()) {
@@ -198,6 +210,7 @@ export async function setTenantSubscription(viewer: Viewer, companyId: string, s
         },
       });
       await logEvent(companyId, `Stripe subscription ${stripeResult.subscriptionId} is ${stripeResult.status}.`);
+      await recordStatusChange(company, mapStripeStatus(stripeResult.status));
       return;
     }
   }
@@ -212,6 +225,34 @@ export async function setTenantSubscription(viewer: Viewer, companyId: string, s
       ? `Marked active in stub mode. Monthly amount follows ${company.plan} for ${company.users.length} staff users. No card was charged.`
       : `Subscription marked ${status}.`,
   );
+  await recordStatusChange(company, status);
+}
+
+async function recordStatusChange(
+  company: { id: string; plan: Plan; subscriptionStatus: SubscriptionStatus; comped: boolean },
+  status: SubscriptionStatus,
+) {
+  const updated = await prisma.company.findUnique({ where: { id: company.id } });
+  if (!updated) return;
+  if (status === "CANCELED" || status === "PAST_DUE") {
+    await recordSubscriptionEvent({
+      companyId: company.id,
+      type: "CANCELLED",
+      oldPlan: company.plan,
+      newPlan: company.plan,
+      amountCents: billedMonthlyCents(company),
+    });
+    return;
+  }
+  if (status === "ACTIVE" && company.subscriptionStatus !== "ACTIVE") {
+    await recordSubscriptionEvent({
+      companyId: company.id,
+      type: company.comped ? "COMPED" : "REACTIVATED",
+      oldPlan: company.plan,
+      newPlan: updated.plan,
+      amountCents: updated.comped ? 0 : billedMonthlyCents(updated),
+    });
+  }
 }
 
 export async function setTenantAccess(viewer: Viewer, companyId: string, suspended: boolean) {
@@ -223,6 +264,15 @@ export async function setTenantAccess(viewer: Viewer, companyId: string, suspend
     data: { status: suspended ? "SUSPENDED" : "ACTIVE" },
   });
   await logEvent(companyId, suspended ? "Workspace suspended. Users can sign in and read records, but cannot create new work." : "Workspace reinstated.");
+  if (suspended && (company.subscriptionStatus === "PAST_DUE" || company.subscriptionStatus === "CANCELED")) {
+    await recordSubscriptionEvent({
+      companyId,
+      type: "CANCELLED",
+      oldPlan: company.plan,
+      newPlan: company.plan,
+      amountCents: billedMonthlyCents(company),
+    });
+  }
 }
 
 export async function openSupportWorkspace(viewer: Viewer, companyId: string) {

@@ -59,7 +59,7 @@ before(async () => {
   manager = { userId: managerUser.id, role: "MANAGER", companyId, name: "Mo", email: managerUser.email };
   tech = { userId: techUser.id, role: "TECHNICIAN", companyId, name: "Ty", email: techUser.email };
   owner = { userId: ownerUser.id, role: "MASTER", companyId: null, name: "Owner", email: ownerUser.email, isMasterOwner: true };
-  helper = { userId: helperUser.id, role: "MASTER", companyId: null, name: "Helper", email: helperUser.email, isMasterOwner: false, masterPermissions: { companies: true, supportMode: true, vendors: true, workOrders: true, clientPricing: true, promos: true, revenue: true, manageTeam: false } };
+  helper = { userId: helperUser.id, role: "MASTER", companyId: null, name: "Helper", email: helperUser.email, isMasterOwner: false, masterPermissions: { companies: true, supportMode: true, vendors: true, workOrders: true, clientPricing: true, promos: true, revenue: true, metrics: true, manageTeam: false } };
   const client = await saveClient(admin, { name: "Pat Client", email: `pat@${tag}.test`, phone: "5125550100" });
   assert.ok(client);
   portalToken = client.portalToken || "";

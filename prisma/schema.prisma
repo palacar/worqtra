@@ -294,6 +294,7 @@ model Company {
   expenses      Expense[]
   messages      Message[]
   billingEvents BillingEvent[]
+  subscriptionEvents SubscriptionEvent[]
   fieldCheckIns FieldCheckIn[]
   fieldCheckInAudits FieldCheckInAudit[]
   clientFollowUpSends ClientFollowUpSend[]
@@ -309,6 +310,30 @@ model Company {
   vendorPayouts VendorPayout[]
   notifications Notification[]
   scheduledNotices ScheduledNotice[]
+}
+
+enum SubscriptionEventType {
+  CREATED
+  UPGRADED
+  DOWNGRADED
+  CANCELLED
+  REACTIVATED
+  COMPED
+}
+
+model SubscriptionEvent {
+  id         String                 @id @default(cuid())
+  companyId  String
+  type       SubscriptionEventType
+  oldPlan    Plan?
+  newPlan    Plan?
+  amountCents Int                   @default(0)
+  at         DateTime               @default(now())
+  company    Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, at])
+  @@index([at])
+  @@map("subscription_events")
 }
 
 model PromoCode {

@@ -6,6 +6,7 @@ export const MASTER_ABILITIES = [
   "clientPricing",
   "promos",
   "revenue",
+  "metrics",
   "manageTeam",
 ] as const;
 
@@ -21,6 +22,7 @@ export const MASTER_ABILITY_LABELS: Record<MasterAbility, string> = {
   clientPricing: "Work Order Client Pricing & Margin",
   promos: "Promo Codes",
   revenue: "Revenue & Accounting",
+  metrics: "Metrics",
   manageTeam: "Master Team",
 };
 
@@ -32,6 +34,7 @@ export const DEFAULT_MASTER_PERMISSIONS: MasterPermissions = {
   clientPricing: true,
   promos: true,
   revenue: true,
+  metrics: true,
   manageTeam: false,
 };
 
@@ -43,6 +46,7 @@ export const ALL_MASTER_PERMISSIONS: MasterPermissions = {
   clientPricing: true,
   promos: true,
   revenue: true,
+  metrics: true,
   manageTeam: true,
 };
 
@@ -62,6 +66,7 @@ export function resolveMasterPermissions(user: { isMasterOwner?: boolean | null;
 
 export function masterAbilityForPath(pathname: string): MasterAbility | null {
   if (pathname.startsWith("/master/team") || pathname.startsWith("/api/master/team")) return "manageTeam";
+  if (pathname.startsWith("/master/metrics") || pathname.startsWith("/api/master/metrics")) return "metrics";
   if (pathname.startsWith("/master/revenue") || pathname.startsWith("/api/master/revenue")) return "revenue";
   if (pathname.startsWith("/master/payouts") || pathname.startsWith("/api/master/payouts")) return "revenue";
   if (pathname.startsWith("/master/promos")) return "promos";
@@ -78,6 +83,7 @@ export function firstMasterPath(permissions: MasterPermissions) {
   if (permissions.vendors) return "/master/vendors";
   if (permissions.workOrders) return "/master/opportunities";
   if (permissions.promos) return "/master/promos";
+  if (permissions.metrics) return "/master/metrics";
   if (permissions.revenue) return "/master/revenue";
   if (permissions.revenue) return "/master/payouts";
   if (permissions.manageTeam) return "/master/team";

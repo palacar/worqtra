@@ -19,6 +19,7 @@ export default async function MasterLayout({ children }: { children: React.React
       if (item.href === "/master/vendors") return permissions.vendors;
       if (item.href === "/master/opportunities") return permissions.workOrders;
       if (item.href === "/master/revenue") return permissions.revenue;
+      if (item.href === "/master/metrics") return permissions.metrics;
       if (item.href === "/master/payouts") return permissions.revenue;
       if (item.href === "/master/team") return permissions.manageTeam;
       if (item.href === "/master/support") return permissions.companies;
