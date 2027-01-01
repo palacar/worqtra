@@ -57,7 +57,7 @@ export function navFor(role: "MASTER" | "ADMIN" | "MANAGER" | "TECHNICIAN", lang
     { href: "/clients", label: "Clients", icon: "clients" },
     { href: "/requests", label: "Requests", icon: "requests" },
     { href: "/forms", label: "Forms", icon: "forms" },
-    { href: "/pricebook", label: "Pricebook", icon: "pricebook" },
+    { href: "/pricing-guide", label: lang === "es" ? "Guía de precios" : "Pricing Guide", icon: "pricebook" },
     { href: "/jobs", label: "Jobs", icon: "jobs" },
     { href: "/opportunities", label: "Opportunities", icon: "opportunities" },
     { href: "/timesheets", label: "Timesheets", icon: "time" },

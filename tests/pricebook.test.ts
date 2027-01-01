@@ -5,6 +5,7 @@ import { hash } from "bcryptjs";
 import { prisma } from "../src/lib/db";
 import type { Viewer } from "../src/lib/guards";
 import { can, technicianForbiddenPath } from "../src/lib/permissions";
+import { navFor } from "../src/lib/nav";
 import { priceFromCost } from "../src/lib/pricebook-math";
 import { importPricebookCsv, listPricebook, pricebookCsv, savePreset, savePricebookItem } from "../src/server/pricebook";
 
@@ -45,6 +46,10 @@ describe("pricebook", () => {
     assert.equal(priceFromCost(4000, 25), 5000);
     assert.equal(can("TECHNICIAN", "pricebook.manage"), false);
     assert.equal(technicianForbiddenPath("/pricebook"), true);
+    assert.equal(technicianForbiddenPath("/pricing-guide"), true);
+    assert.equal(navFor("ADMIN").find((item) => item.href === "/pricing-guide")?.label, "Pricing Guide");
+    assert.equal(navFor("MANAGER", "es").find((item) => item.href === "/pricing-guide")?.label, "Guía de precios");
+    assert.equal(navFor("ADMIN").some((item) => item.label === "Pricebook" || item.href === "/pricebook"), false);
     const labor = await savePricebookItem(admin, {
       kind: "LABOR",
       name: "Electric water heater replacement – Labor",

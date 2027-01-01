@@ -59,7 +59,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
       title={company.name}
       subtitle={viewer.supportMode ? "Master support" : technician && lang === "es" ? copy.technician : ROLE_LABEL[viewer.role]}
       userName={viewer.name}
-      nav={navFor(role, technician ? lang : "en")}
+      nav={navFor(role, lang)}
       searchPlaceholder={technician ? copy.searchAssigned : "Search clients, jobs, invoices"}
       language={lang}
       showLanguage={technician}

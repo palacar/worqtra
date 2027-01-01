@@ -5,6 +5,6 @@ export async function GET() {
   const viewer = await requireViewer();
   const items = await listPricebook(viewer);
   return new Response(pricebookCsv(items), {
-    headers: { "Content-Type": "text/csv", "Content-Disposition": "attachment; filename=pricebook.csv" },
+    headers: { "Content-Type": "text/csv", "Content-Disposition": "attachment; filename=pricing-guide.csv" },
   });
 }

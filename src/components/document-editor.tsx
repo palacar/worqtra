@@ -386,7 +386,7 @@ export function DocumentEditor({
               setShowIntro(true);
               setLines(preset.items.map((item, index) => ({ key: `preset-${index}`, name: item.name, details: item.description, quantity: String(item.quantity), unitPrice: (item.unitPriceCents / 100).toFixed(2), taxable: true, kind: "ITEM" })));
             }}>
-              <option value="">Use preset service</option>
+              <option value="">Use a preset service</option>
               {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
             </select>
           ) : null}

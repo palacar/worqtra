@@ -30,11 +30,11 @@ export function PricebookPicker({
   return (
     <div>
       <Button type="button" variant="outline" size="sm" onClick={() => setOpen((value) => !value)}>
-        Add from pricebook
+        Add from pricing guide
       </Button>
       {open ? (
         <div className="mt-2 space-y-2 rounded-xl border border-line bg-white p-3">
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search pricebook" />
+          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search pricing guide" />
           <ul className="max-h-48 space-y-1 overflow-y-auto">
             {matches.map((item) => (
               <li key={item.id}>

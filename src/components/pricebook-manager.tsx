@@ -81,7 +81,7 @@ export function PricebookManager({ items, presets }: { items: Item[]; presets: P
       {tab !== "PRESETS" ? (
         <>
           <div className="grid gap-2 sm:grid-cols-3">
-            <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search pricebook" />
+            <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search pricing guide" />
             <select className="h-10 rounded-lg border border-line px-3 text-sm" value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
               <option value="active">Active</option>
               <option value="archived">Archived</option>
@@ -167,7 +167,7 @@ export function PricebookManager({ items, presets }: { items: Item[]; presets: P
                 ))}
               </tbody>
             </table>
-            {visible.length === 0 ? <p className="px-4 py-6 text-sm text-stone-500">No items in this view.</p> : null}
+            {visible.length === 0 ? <p className="px-4 py-6 text-sm text-stone-500">No pricing guide items in this view.</p> : null}
           </div>
         </>
       ) : (
@@ -196,6 +196,7 @@ function PresetEditor({
   return (
     <div className="space-y-4">
       <ul className="space-y-2">
+        {presets.length === 0 ? <li className="text-sm text-stone-500">No preset services yet. Build one from pricing guide materials and labor.</li> : null}
         {presets.map((preset) => (
           <li key={preset.id} className="rounded-xl border border-line bg-paper p-3 text-sm">
             <p className="font-medium">{preset.name}</p>

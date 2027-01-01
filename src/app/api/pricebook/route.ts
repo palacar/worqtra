@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     const item = await savePricebookItem(viewer, body);
     return NextResponse.json({ ok: true, item: { ...item, markupPercent: Number(item.markupPercent) } });
   } catch (error) {
-    return NextResponse.json(asActionError(error) ?? { ok: false, error: "The pricebook item could not be saved." }, { status: 400 });
+    return NextResponse.json(asActionError(error) ?? { ok: false, error: "The pricing guide item could not be saved." }, { status: 400 });
   }
 }
 

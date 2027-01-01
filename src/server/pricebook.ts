@@ -7,7 +7,7 @@ import { requireActiveCompany } from "@/server/scope";
 function assertPricebook(viewer: Viewer) {
   const companyId = assertCompany(viewer);
   assertCan(viewer, "pricebook.manage");
-  if (viewer.role === "TECHNICIAN") throw new AuthError("Technicians cannot open the pricebook.");
+  if (viewer.role === "TECHNICIAN") throw new AuthError("Technicians cannot open the pricing guide.");
   return companyId;
 }
 
@@ -36,7 +36,7 @@ export async function savePricebookItem(
   const companyId = assertPricebook(viewer);
   await requireActiveCompany(companyId, viewer);
   const name = input.name.trim();
-  if (name.length < 1) throw new AuthError("Name the pricebook item.");
+  if (name.length < 1) throw new AuthError("Name the pricing guide item.");
   const overridden = input.unitPriceCents != null;
   const unitPriceCents = overridden ? Math.max(0, Math.round(input.unitPriceCents!)) : priceFromCost(input.unitCostCents, input.markupPercent);
   const data = {
@@ -52,7 +52,7 @@ export async function savePricebookItem(
   };
   if (input.id) {
     const existing = await prisma.pricebookItem.findFirst({ where: { id: input.id, companyId } });
-    if (!existing) throw new AuthError("That pricebook item is not in your company.");
+    if (!existing) throw new AuthError("That pricing guide item is not in your company.");
     return prisma.pricebookItem.update({ where: { id: input.id }, data });
   }
   return prisma.pricebookItem.create({ data: { ...data, companyId } });
