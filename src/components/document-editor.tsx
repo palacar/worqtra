@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DocumentThumbs } from "@/components/document-thumbs";
+import { initialEditorSections, sectionLabels } from "@/lib/document-sections";
 import { RequestPanel } from "@/components/request-panel";
 import type { RequestPanelData } from "@/server/request-panel";
 
@@ -40,6 +41,7 @@ export function DocumentEditor({
   pricebookItems = [],
   presets = [],
   requestPanel = null,
+  lang = "en",
 }: {
   mode: "estimate" | "invoice" | "job";
   clients: {
@@ -61,6 +63,7 @@ export function DocumentEditor({
   pricebookItems?: PricebookPick[];
   presets?: { id: string; name: string; title: string; description: string; items: { name: string; description: string; quantity: number; unitPriceCents: number }[] }[];
   requestPanel?: RequestPanelData | null;
+  lang?: "en" | "es";
   templates?: unknown;
   canCustomizeFields?: boolean;
   initial?: {
@@ -111,13 +114,22 @@ export function DocumentEditor({
   const [issueDate, setIssueDate] = useState(initial?.issueDate ?? "");
   const [secondaryDate, setSecondaryDate] = useState(initial?.secondaryDate ?? "");
   const [paymentTerms, setPaymentTerms] = useState(initial?.paymentTerms || defaults.paymentTerms || "NET_30");
-  const [showIntro, setShowIntro] = useState(Boolean(initial?.descriptionOfWork));
+  const startingSections = initialEditorSections({
+    isNew: !initial?.id,
+    descriptionOfWork: initial?.descriptionOfWork,
+    clientMessage: initial?.clientMessage,
+    terms: initial?.terms || (!initial?.id ? defaults.terms : ""),
+  });
+  const labels = sectionLabels(lang);
+  const [showIntro, setShowIntro] = useState(startingSections.introduction);
   const [intro, setIntro] = useState(initial?.descriptionOfWork ?? "");
-  const [showImages, setShowImages] = useState(false);
-  const [showMessage, setShowMessage] = useState(Boolean(initial?.clientMessage));
+  const [showImages, setShowImages] = useState(startingSections.images);
+  const [showAttachments, setShowAttachments] = useState(startingSections.attachments);
+  const [showMessage, setShowMessage] = useState(startingSections.clientMessage);
   const [clientMessage, setClientMessage] = useState(initial?.clientMessage ?? "");
-  const [showTerms, setShowTerms] = useState(true);
-  const [terms, setTerms] = useState(initial?.terms || defaults.terms);
+  const [showTerms, setShowTerms] = useState(startingSections.contract);
+  const [terms, setTerms] = useState(initial?.id ? initial.terms : initial?.terms || defaults.terms);
+  const [attachments, setAttachments] = useState<{ id: string; originalName: string }[]>([]);
   const [applyDisclaimer, setApplyDisclaimer] = useState(false);
   const [taxPercent, setTaxPercent] = useState(String(initial?.taxPercent ?? defaults.taxPercent));
   const [discountType, setDiscountType] = useState<DiscountType>(initial?.discountType ?? "NONE");
@@ -155,10 +167,21 @@ export function DocumentEditor({
     if (!response.ok) return;
     const data = (await response.json()) as { images?: DocImage[] };
     setImages(data.images ?? []);
+    if ((data.images ?? []).length) setShowImages(true);
+  }
+
+  async function reloadAttachments() {
+    if (!initial?.id) return;
+    const response = await fetch(`/api/documents/attachments?documentType=${documentType}&documentId=${initial.id}`);
+    if (!response.ok) return;
+    const data = (await response.json()) as { attachments?: { id: string; originalName: string }[] };
+    setAttachments(data.attachments ?? []);
+    if ((data.attachments ?? []).length) setShowAttachments(true);
   }
 
   useEffect(() => {
     void reloadImages();
+    void reloadAttachments();
     // Load saved line photos when an existing quote or invoice is opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial?.id, mode]);
@@ -356,16 +379,14 @@ export function DocumentEditor({
         </section>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => setShowIntro(true)}>Introduction</Button>
-        <Button type="button" variant="outline" size="sm" onClick={() => setShowIntro(true)}>Description</Button>
-      </div>
-      {showIntro ? (
+      {!showIntro ? (
+        <SectionChips label={labels.addSection} chips={[{ id: "introduction", label: labels.introduction, onClick: () => setShowIntro(true) }]} />
+      ) : (
         <div className="mt-3 rounded-2xl border border-line bg-paper p-4">
-          <div className="mb-2 flex justify-between"><Label>Introduction</Label><button type="button" className="text-sm text-stone-500" onClick={() => setShowIntro(false)}>Delete</button></div>
+          <div className="mb-2 flex justify-between"><Label>{labels.introduction}</Label><button type="button" aria-label={labels.remove} className="text-sm text-stone-500" onClick={() => { setShowIntro(false); setIntro(""); }}>×</button></div>
           <Textarea value={intro} onChange={(event) => setIntro(event.target.value)} />
         </div>
-      ) : null}
+      )}
 
       <section className="mt-4 space-y-3 rounded-2xl border border-line bg-paper p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -472,14 +493,43 @@ export function DocumentEditor({
         </div>
       </section>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => setShowImages(true)}>Images</Button>
-        <Button type="button" variant="outline" size="sm" onClick={() => setShowMessage(true)}>Client message</Button>
-        <Button type="button" variant="outline" size="sm" onClick={() => setShowTerms(true)}>Contract / Disclaimer</Button>
-      </div>
+      <SectionChips
+        label={labels.addSection}
+        chips={[
+          !showAttachments ? { id: "attachments", label: labels.attachments, onClick: () => setShowAttachments(true) } : null,
+          !showImages ? { id: "images", label: labels.images, onClick: () => setShowImages(true) } : null,
+          !showMessage ? { id: "message", label: labels.clientMessage, onClick: () => setShowMessage(true) } : null,
+          !showTerms ? { id: "contract", label: labels.contract, onClick: () => setShowTerms(true) } : null,
+        ].filter((chip): chip is { id: string; label: string; onClick: () => void } => Boolean(chip))}
+      />
+      {showAttachments ? (
+        <div className="mt-3 rounded-2xl border border-line bg-paper p-4">
+          <div className="mb-2 flex justify-between"><Label>{labels.attachments}</Label><button type="button" aria-label={labels.remove} onClick={() => setShowAttachments(false)}>×</button></div>
+          <p className="text-sm text-stone-600">Save the document first, then attach a PDF or photo.</p>
+          <Input className="mt-2" type="file" accept="image/*,application/pdf" onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            if (!initial?.id) {
+              setError("Save the document before adding attachments.");
+              return;
+            }
+            const data = new FormData();
+            data.set("documentType", documentType);
+            data.set("documentId", initial.id);
+            data.set("file", file);
+            void fetch("/api/documents/attachments", { method: "POST", body: data }).then(() => reloadAttachments());
+            event.target.value = "";
+          }} />
+          <ul className="mt-2 space-y-1 text-sm">
+            {attachments.map((file) => (
+              <li key={file.id}><a className="text-copper" href={`/api/documents/attachments/${file.id}`}>{file.originalName}</a></li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {showImages ? (
         <div className="mt-3 rounded-2xl border border-line bg-paper p-4">
-          <div className="mb-2 flex justify-between"><Label>Images</Label><button type="button" className="text-sm" onClick={() => setShowImages(false)}>Delete</button></div>
+          <div className="mb-2 flex justify-between"><Label>{labels.images}</Label><button type="button" aria-label={labels.remove} className="text-sm" onClick={() => setShowImages(false)}>×</button></div>
           <p className="text-sm text-stone-600">Save the document first, then add photos from the request, job, or your device. Each line item can also take its own photos after save.</p>
           <Input className="mt-2" type="file" accept="image/*" multiple capture="environment" onChange={(event) => {
             const files = [...(event.target.files ?? [])];
@@ -499,13 +549,13 @@ export function DocumentEditor({
       ) : null}
       {showMessage ? (
         <div className="mt-3 rounded-2xl border border-line bg-paper p-4">
-          <div className="mb-2 flex justify-between"><Label>Client message</Label><button type="button" onClick={() => setShowMessage(false)}>Delete</button></div>
+          <div className="mb-2 flex justify-between"><Label>{labels.clientMessage}</Label><button type="button" aria-label={labels.remove} onClick={() => { setShowMessage(false); setClientMessage(""); }}>×</button></div>
           <Textarea value={clientMessage} onChange={(event) => setClientMessage(event.target.value)} />
         </div>
       ) : null}
       {showTerms ? (
         <div className="mt-3 rounded-2xl border border-line bg-paper p-4">
-          <div className="mb-2 flex justify-between"><Label>Contract / Disclaimer</Label><button type="button" onClick={() => setShowTerms(false)}>Delete</button></div>
+          <div className="mb-2 flex justify-between"><Label>{labels.contract}</Label><button type="button" aria-label={labels.remove} onClick={() => setShowTerms(false)}>×</button></div>
           <Textarea value={terms} onChange={(event) => setTerms(event.target.value)} />
           <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={applyDisclaimer} onChange={(event) => setApplyDisclaimer(event.target.checked)} /> Apply to all future {mode === "invoice" ? "invoices" : "quotes"}</label>
         </div>
@@ -532,6 +582,26 @@ export function DocumentEditor({
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function SectionChips({
+  label,
+  chips,
+}: {
+  label: string;
+  chips: { id: string; label: string; onClick: () => void }[];
+}) {
+  if (!chips.length) return null;
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-2 rounded-full bg-stone-100 px-3 py-2">
+      <span className="text-sm text-stone-500">{label}</span>
+      {chips.map((chip) => (
+        <button key={chip.id} type="button" className="rounded-full border border-stone-200 bg-white px-3 py-1 text-sm text-stone-700" onClick={chip.onClick}>
+          {chip.label}
+        </button>
+      ))}
     </div>
   );
 }

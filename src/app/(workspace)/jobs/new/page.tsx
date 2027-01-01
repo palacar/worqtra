@@ -8,6 +8,9 @@ import { listPresets, listPricebook } from "@/server/pricebook";
 import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 import { peekNextNumber } from "@/server/numbers";
+import { prisma } from "@/lib/db";
+import { companyDisclaimer } from "@/lib/document-sections";
+import { langOf } from "@/lib/i18n";
 
 export const metadata = { title: "New job" };
 
@@ -21,6 +24,8 @@ export default async function NewJobPage({
   const clients = await clientOptions(viewer);
   const [pricebookItems, presets] = await Promise.all([listPricebook(viewer), listPresets(viewer)]);
   const nextNumber = viewer.companyId ? await peekNextNumber(viewer.companyId, "job") : "";
+  const company = viewer.companyId ? await prisma.company.findUnique({ where: { id: viewer.companyId } }) : null;
+  const jobTerms = companyDisclaimer("job", company);
   if (await createsBlocked(viewer)) {
     return (
       <div>
@@ -34,6 +39,7 @@ export default async function NewJobPage({
       <PageHeader eyebrow="Jobs" title="New job" description="Start a job without waiting for a quote." />
       <DocumentEditor
         mode="job"
+        lang={langOf(viewer)}
         cancelHref="/jobs"
         pricebookItems={pricebookItems.filter((item) => !item.archived).map((item) => ({ id: item.id, name: item.name, description: item.description, unitPriceCents: item.unitPriceCents, taxable: item.taxable }))}
         presets={presets.map((preset) => ({
@@ -62,7 +68,7 @@ export default async function NewJobPage({
             postalCode: property.postalCode,
           })),
         }))}
-        defaults={{ taxPercent: 0, terms: "", nextNumber }}
+        defaults={{ taxPercent: 0, terms: jobTerms, nextNumber }}
         initial={{
           clientId,
           title: "",
@@ -72,7 +78,7 @@ export default async function NewJobPage({
           discountPercent: 0,
           discountCents: 0,
           notes: "",
-          terms: "",
+          terms: jobTerms,
           lines: [{ description: "", quantity: 1, unitPriceCents: 0, taxable: true }],
         }}
       />

@@ -954,6 +954,20 @@ model JobLine {
   @@index([jobId])
 }
 
+model DocumentAttachment {
+  id           String   @id @default(cuid())
+  companyId    String
+  documentType String
+  documentId   String
+  storageKey   String
+  originalName String   @default("")
+  mimeType     String   @default("")
+  createdAt    DateTime @default(now())
+
+  @@index([companyId, documentType, documentId])
+  @@map("document_attachments")
+}
+
 model DocumentImage {
   id           String   @id @default(cuid())
   companyId    String

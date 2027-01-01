@@ -12,6 +12,8 @@ import { accessRole } from "@/lib/guards";
 import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
+import { companyDisclaimer } from "@/lib/document-sections";
+import { langOf } from "@/lib/i18n";
 
 export const metadata = { title: "New invoice" };
 
@@ -44,6 +46,7 @@ export default async function NewInvoicePage({
       <PageHeader eyebrow="Invoices" title="New invoice" description="Use this for work that did not start as an estimate. Otherwise create the invoice from the job or estimate so the lines come along." />
       <DocumentEditor
         mode="invoice"
+        lang={langOf(viewer)}
         cancelHref="/invoices"
         pricebookItems={pricebookItems.filter((item) => !item.archived).map((item) => ({ id: item.id, name: item.name, description: item.description, unitPriceCents: item.unitPriceCents, taxable: item.taxable }))}
         clients={clients.map((client) => ({
@@ -63,7 +66,7 @@ export default async function NewInvoicePage({
         team={team.map((person) => ({ id: person.id, name: person.name }))}
         fieldDefs={fieldDefs.map((field) => ({ id: field.id, label: field.label }))}
         canCustomizeFields={accessRole(viewer) === "ADMIN"}
-        defaults={{ taxPercent: Number(company?.defaultTaxPercent ?? 0), terms: company?.invoiceTerms ?? "", paymentTerms, nextNumber }}
+        defaults={{ taxPercent: Number(company?.defaultTaxPercent ?? 0), terms: companyDisclaimer("invoice", company), paymentTerms, nextNumber }}
         initial={{
           clientId,
           propertyId: selected?.properties[0]?.id,
@@ -76,7 +79,7 @@ export default async function NewInvoicePage({
           discountPercent: 0,
           discountCents: 0,
           notes: "",
-          terms: company?.invoiceTerms ?? "",
+          terms: companyDisclaimer("invoice", company),
           internalNote: "",
           lines: [{ description: "", quantity: 1, unitPriceCents: 0, taxable: true }],
         }}

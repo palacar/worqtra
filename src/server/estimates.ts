@@ -12,6 +12,7 @@ import { ensureClientPortalToken, snapshotRecipient } from "@/server/clients";
 import { publicToken } from "@/lib/token";
 import { assertUniqueNumber, bumpNumberCounter, lineData, nextNumber } from "@/server/numbers";
 import { saveDocumentFields } from "@/server/document-fields";
+import { companyDisclaimer } from "@/lib/document-sections";
 import { syncEstimateLines } from "@/server/document-lines";
 import { notifyQuoteDecision, recordClientQuoteView } from "@/server/notifications";
 import { decimalToNumber, requireActiveCompany, requireClient, resolvePropertyId } from "@/server/scope";
@@ -194,7 +195,7 @@ export async function ensureEstimateForRequest(viewer: Viewer, requestId: string
     discountCents: 0,
     descriptionOfWork: "",
     notes: "",
-    terms: company.estimateTerms,
+    terms: companyDisclaimer("estimate", company),
     internalNote: "",
     lines: [{ description: "", quantity: 1, unitPriceCents: 0, taxable: true }],
   });

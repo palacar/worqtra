@@ -13,6 +13,8 @@ import { createsBlocked } from "@/server/scope";
 import { requireViewer } from "@/server/viewer";
 import { SuspendedCreateNotice } from "@/components/suspended-create-notice";
 import { loadRequestPanel } from "@/server/request-panel";
+import { companyDisclaimer } from "@/lib/document-sections";
+import { langOf } from "@/lib/i18n";
 
 export const metadata = { title: "New estimate" };
 
@@ -49,6 +51,7 @@ export default async function NewEstimatePage({
       <PageHeader eyebrow="Quotes" title="New quote" description="Import a template or start from scratch. Client and property stay put when a template is imported." />
       <NewQuoteStart
         requestPanel={requestPanel}
+        lang={langOf(viewer)}
         presets={presets.map((preset) => ({
           id: preset.id,
           name: preset.name,
@@ -90,7 +93,7 @@ export default async function NewEstimatePage({
         team: team.map((person) => ({ id: person.id, name: person.name })),
         fieldDefs: fieldDefs.map((field) => ({ id: field.id, label: field.label })),
         canCustomizeFields: accessRole(viewer) === "ADMIN",
-        defaults: { taxPercent: Number(company?.defaultTaxPercent ?? 0), terms: company?.estimateTerms ?? "", nextNumber },
+        defaults: { taxPercent: Number(company?.defaultTaxPercent ?? 0), terms: companyDisclaimer("estimate", company), nextNumber },
         initial: {
           clientId: request?.clientId ?? oneParam(params.client) ?? "",
           propertyId: request?.propertyId,
@@ -103,7 +106,7 @@ export default async function NewEstimatePage({
           discountCents: 0,
           descriptionOfWork: "",
           notes: "",
-          terms: company?.estimateTerms ?? "",
+          terms: companyDisclaimer("estimate", company),
           internalNote: "",
           lines: [{ description: "", quantity: 1, unitPriceCents: 0, taxable: true }],
           requestId: request?.id ?? null,

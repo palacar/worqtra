@@ -11,6 +11,7 @@ import { prisma } from "@/lib/db";
 import { accessRole } from "@/lib/guards";
 import { requireViewer } from "@/server/viewer";
 import { loadRequestPanel } from "@/server/request-panel";
+import { langOf } from "@/lib/i18n";
 
 export const metadata = { title: "Edit estimate" };
 
@@ -35,6 +36,7 @@ export default async function EditEstimatePage({ params }: { params: Promise<{ i
       <DocumentEditor
         mode="estimate"
         requestPanel={requestPanel}
+        lang={langOf(viewer)}
         cancelHref={`/estimates/${estimate.id}`}
         templates={templates.map(serializeQuoteTemplate)}
         pricebookItems={pricebookItems.filter((item) => !item.archived).map((item) => ({ id: item.id, name: item.name, description: item.description, unitPriceCents: item.unitPriceCents, taxable: item.taxable }))}

@@ -9,6 +9,7 @@ import { accessRole } from "@/lib/guards";
 import { getInvoice } from "@/server/invoices";
 import { listPricebook } from "@/server/pricebook";
 import { requireViewer } from "@/server/viewer";
+import { langOf } from "@/lib/i18n";
 
 export const metadata = { title: "Edit invoice" };
 
@@ -29,6 +30,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
       <PageHeader eyebrow={invoice.number} title="Edit invoice" />
       <DocumentEditor
         mode="invoice"
+        lang={langOf(viewer)}
         cancelHref={`/invoices/${invoice.id}`}
         pricebookItems={pricebookItems.filter((item) => !item.archived).map((item) => ({ id: item.id, name: item.name, description: item.description, unitPriceCents: item.unitPriceCents, taxable: item.taxable }))}
         clients={clients.map((client) => ({
