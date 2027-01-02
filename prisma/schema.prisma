@@ -622,6 +622,7 @@ model Property {
   geocodeQuery String @default("")
   geocodeStatus String @default("")
   geocodedAt DateTime?
+  archived   Boolean  @default(false)
   createdAt  DateTime @default(now())
 
   company   Company    @relation(fields: [companyId], references: [id])

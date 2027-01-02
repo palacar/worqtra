@@ -9,7 +9,7 @@ import { AuthError } from "@/lib/guards";
 import { clearSessionCookie, setSessionCookie } from "@/lib/session";
 import type { PipelineColumnId } from "@/lib/pipeline";
 import { asActionError, type ActionResult } from "@/server/errors";
-import { addProperty, archiveClient, deleteClientContact, saveClient, saveClientContact } from "@/server/clients";
+import { addProperty, archiveClient, archiveProperty, deleteClientContact, deleteProperty, propertyUsage, saveClient, saveClientContact, updateProperty } from "@/server/clients";
 import { deleteClient } from "@/server/client-delete";
 import { saveRequest } from "@/server/requests";
 import { createExpense, reviewExpense } from "@/server/expenses";
@@ -259,6 +259,50 @@ export async function archiveClientAction(id: string, archived: boolean) {
     return { id: client.id };
   });
   if (result.ok) refresh("/clients", `/clients/${id}`);
+  return result;
+}
+
+export async function propertyUsageAction(propertyId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const { assertCan, assertCompany } = await import("@/lib/guards");
+    const companyId = assertCompany(viewer);
+    assertCan(viewer, "clients.manage");
+    return propertyUsage(companyId, propertyId);
+  });
+  return result;
+}
+
+export async function updatePropertyAction(propertyId: string, input: unknown) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const property = await updateProperty(viewer, propertyId, input);
+    if (!property) throw new Error("Missing property");
+    return { id: property.id, clientId: property.clientId };
+  });
+  if (result.ok) refresh(`/clients/${result.clientId}`);
+  return result;
+}
+
+export async function deletePropertyAction(propertyId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const deleted = await deleteProperty(viewer, propertyId);
+    if (!deleted) throw new Error("Missing property");
+    return deleted;
+  });
+  if (result.ok) refresh(`/clients/${result.clientId}`);
+  return result;
+}
+
+export async function archivePropertyAction(propertyId: string) {
+  const viewer = await requireViewer();
+  const result = await run(async () => {
+    const property = await archiveProperty(viewer, propertyId);
+    if (!property) throw new Error("Missing property");
+    return { id: property.id, clientId: property.clientId };
+  });
+  if (result.ok) refresh(`/clients/${result.clientId}`);
   return result;
 }
 

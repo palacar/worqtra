@@ -85,7 +85,7 @@ export async function getPortalDashboard(token: string) {
       orderBy: { createdAt: "desc" },
     }),
     prisma.property.findMany({
-      where: { clientId: client.id, companyId: client.companyId },
+      where: { clientId: client.id, companyId: client.companyId, archived: false },
       orderBy: { label: "asc" },
     }),
     prisma.visit.findMany({

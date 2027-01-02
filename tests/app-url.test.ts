@@ -29,11 +29,11 @@ describe("public app URL", () => {
     const originalNode = process.env.NODE_ENV;
     const originalRender = process.env.RENDER;
     process.env.NEXT_PUBLIC_APP_URL = "https://worqtra-wbqq.onrender.com";
-    Object.defineProperty(process.env, "NODE_ENV", { value: "production", configurable: true });
+    process.env.NODE_ENV = "production";
     process.env.RENDER = "true";
     assert.equal(emailBaseUrl(), "https://app.worqtra.com");
     assert.equal(emailBaseUrl("http://127.0.0.1:43123"), "https://app.worqtra.com");
-    Object.defineProperty(process.env, "NODE_ENV", { value: originalNode, configurable: true });
+    process.env.NODE_ENV = originalNode;
     if (originalRender === undefined) delete process.env.RENDER;
     else process.env.RENDER = originalRender;
   });

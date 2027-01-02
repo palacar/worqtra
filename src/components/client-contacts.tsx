@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { deleteClientContactAction, saveClientContactAction } from "@/server/actions";
 import { PHONE_TYPES, phoneTypeLabel } from "@/lib/client-identity";
 import { Button } from "@/components/ui/button";
@@ -66,10 +66,12 @@ export function ClientContacts({
   clientId,
   clientName,
   contacts,
+  propertyLabel = "—",
 }: {
   clientId: string;
   clientName: string;
   contacts: ClientContactView[];
+  propertyLabel?: string;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -132,59 +134,102 @@ export function ClientContacts({
   }
 
   return (
-    <section className="rounded-2xl border border-line bg-paper p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-serif text-2xl">Contact info</h2>
-        <Button type="button" variant="outline" onClick={openAdd}>
-          + Add contact
+    <section className="overflow-hidden rounded-xl border border-line bg-white">
+      <div className="flex items-center justify-between gap-2 px-4 py-3">
+        <h2 className="text-sm font-semibold">Contacts</h2>
+        <Button type="button" size="icon" variant="outline" className="h-8 w-8" aria-label="Add contact" onClick={openAdd}>
+          <Plus className="h-4 w-4" />
         </Button>
       </div>
-      <ul className="mt-3 grid gap-3">
+      <div className="hidden overflow-x-auto md:block">
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs text-stone-500">
+            <tr className="border-t border-line">
+              <th className="px-4 py-2 font-medium">Name</th>
+              <th className="px-4 py-2 font-medium">Property</th>
+              <th className="px-4 py-2 font-medium">Phone</th>
+              <th className="px-4 py-2 font-medium">Email</th>
+              <th className="px-4 py-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {contacts.map((contact) => {
+              const name = contactName(contact, clientName);
+              return (
+                <tr key={contact.id} className="border-t border-line">
+                  <td className="px-4 py-2">
+                    <p className="font-semibold">
+                      {name}
+                      {contact.isPrimary ? <span className="ml-2 text-xs text-copper">Primary</span> : null}
+                    </p>
+                    {contact.roleTitle ? <p className="text-xs text-stone-500">{contact.roleTitle}</p> : null}
+                  </td>
+                  <td className="px-4 py-2">{propertyLabel}</td>
+                  <td className="px-4 py-2">
+                    {contact.phones[0] ? (
+                      <a className="text-copper" href={`tel:${contact.phones[0].phone}`}>
+                        {contact.phones[0].phone}
+                      </a>
+                    ) : (
+                      "—"
+                    )}
+                    {contact.phones[0] ? <p className="text-xs text-stone-500">{phoneTypeLabel(contact.phones[0].type)}</p> : null}
+                  </td>
+                  <td className="px-4 py-2">
+                    {contact.emails[0] ? (
+                      <a className="break-all text-copper" href={`mailto:${contact.emails[0].email}`}>
+                        {contact.emails[0].email}
+                      </a>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="px-4 py-2 text-right">
+                    <button type="button" className="rounded-md p-2 text-stone-600 hover:bg-sand" aria-label={`Edit ${name}`} onClick={() => openEdit(contact)}>
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button type="button" className="rounded-md p-2 text-stone-600 hover:bg-sand" aria-label={`Delete ${name}`} disabled={pending} onClick={() => remove(contact)}>
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <ul className="md:hidden">
         {contacts.map((contact) => {
           const name = contactName(contact, clientName);
           return (
-            <li key={contact.id} className="rounded-xl border border-line p-3">
+            <li key={contact.id} className="border-t border-line px-4 py-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-medium">
+                  <p className="font-semibold">
                     {name}
                     {contact.isPrimary ? <span className="ml-2 text-xs text-copper">Primary</span> : null}
                   </p>
-                  {contact.roleTitle ? <p className="text-sm text-stone-500">{contact.roleTitle}</p> : null}
+                  <p className="text-xs text-stone-500">{propertyLabel}</p>
+                  {contact.phones[0] ? (
+                    <a className="mt-1 block text-sm text-copper" href={`tel:${contact.phones[0].phone}`}>
+                      {contact.phones[0].phone}
+                    </a>
+                  ) : null}
+                  {contact.emails[0] ? (
+                    <a className="block break-all text-sm text-copper" href={`mailto:${contact.emails[0].email}`}>
+                      {contact.emails[0].email}
+                    </a>
+                  ) : null}
                 </div>
-                <div className="flex shrink-0 gap-1">
-                  <button type="button" className="rounded-md p-2 text-stone-600 hover:bg-sand" aria-label={`Edit ${name}`} onClick={() => openEdit(contact)}>
+                <div className="flex shrink-0">
+                  <button type="button" className="rounded-md p-2 text-stone-600" aria-label={`Edit ${name}`} onClick={() => openEdit(contact)}>
                     <Pencil className="h-4 w-4" />
                   </button>
-                  <button
-                    type="button"
-                    className="rounded-md p-2 text-stone-600 hover:bg-sand"
-                    aria-label={`Delete ${name}`}
-                    disabled={pending}
-                    onClick={() => remove(contact)}
-                  >
+                  <button type="button" className="rounded-md p-2 text-stone-600" aria-label={`Delete ${name}`} disabled={pending} onClick={() => remove(contact)}>
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               </div>
-              <ul className="mt-2 space-y-1 text-sm">
-                {contact.emails.map((email) => (
-                  <li key={email.id} className="min-w-0">
-                    <span className="text-xs uppercase tracking-wide text-stone-500">{email.label || "Email"}</span>
-                    <a className="mt-0.5 block break-all text-copper" href={`mailto:${email.email}`}>
-                      {email.email}
-                    </a>
-                  </li>
-                ))}
-                {contact.phones.map((phone) => (
-                  <li key={phone.id} className="min-w-0">
-                    <span className="text-xs uppercase tracking-wide text-stone-500">{phoneTypeLabel(phone.type)}</span>
-                    <a className="mt-0.5 block break-all text-copper" href={`tel:${phone.phone}`}>
-                      {phone.phone}
-                    </a>
-                  </li>
-                ))}
-              </ul>
             </li>
           );
         })}

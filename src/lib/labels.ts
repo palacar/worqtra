@@ -20,6 +20,7 @@ export const STATUS_LABEL: Record<string, string> = {
   DRAFT: "Draft",
   SENT: "Sent",
   VIEWED: "Viewed",
+  AWAITING: "Awaiting response",
   APPROVED: "Approved",
   DECLINED: "Declined",
   EXPIRED: "Expired",

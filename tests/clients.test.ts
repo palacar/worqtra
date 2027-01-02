@@ -7,7 +7,7 @@ import type { Viewer } from "../src/lib/guards";
 import { clientDisplayName, clientCommSettings } from "../src/lib/client-identity";
 import { dueDateForTerms, resolvedPaymentTerms } from "../src/lib/payment-terms";
 import { clientLines, propertyLines } from "../src/lib/present";
-import { addProperty, clientRecipientOptions, deleteClientContact, getClient, saveClient, saveClientContact, snapshotRecipient } from "../src/server/clients";
+import { addProperty, archiveProperty, clientRecipientOptions, deleteClientContact, deleteProperty, getClient, saveClient, saveClientContact, snapshotRecipient } from "../src/server/clients";
 import { deleteClient } from "../src/server/client-delete";
 import { saveRequest } from "../src/server/requests";
 import { canDeleteClients } from "../src/lib/guards";
@@ -47,6 +47,7 @@ after(async () => {
   await prisma.clientDeletionLog.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.message.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.clientContact.deleteMany({ where: { companyId: { in: companyIds } } });
+  await prisma.request.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.property.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.client.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.user.deleteMany({ where: { companyId: { in: companyIds } } });
@@ -323,6 +324,31 @@ describe("client identity and documents", () => {
     assert.ok(allowed);
     await deleteClient({ ...manager, canDeleteClients: true }, allowed.id);
     assert.equal(await prisma.client.findUnique({ where: { id: allowed.id } }), null);
+  });
+
+  it("blocks deleting a used property and lets office staff archive it instead", async () => {
+    const saved = await saveClient(admin, {
+      firstName: "Riley",
+      lastName: "Chen",
+      email: "riley@property.test",
+      property: { label: "Home", line1: "44 Pine St", city: "Austin", state: "TX", postalCode: "78702" },
+    });
+    assert.ok(saved);
+    const used = await prisma.property.findFirstOrThrow({ where: { clientId: saved.id } });
+    const extra = await addProperty(admin, saved.id, { line1: "90 Oak Ave", city: "Austin", state: "TX", postalCode: "78703" });
+    assert.ok(extra);
+    await saveRequest(admin, { clientId: saved.id, propertyId: used.id, title: "Fence repair" });
+    await assert.rejects(() => deleteProperty(admin, used.id), /used on 1 request/);
+    const archived = await archiveProperty(admin, used.id);
+    assert.equal(archived?.archived, true);
+    const loaded = await getClient(admin, saved.id);
+    assert.equal(loaded?.properties.some((property) => property.id === used.id && property.archived), true);
+    const options = await prisma.property.findMany({ where: { clientId: saved.id, archived: false } });
+    assert.equal(options.some((property) => property.id === used.id), false);
+    const deleted = await deleteProperty(admin, extra.id);
+    assert.equal(deleted?.id, extra.id);
+    const tech = { ...admin, role: "TECHNICIAN" as const };
+    await assert.rejects(() => archiveProperty(tech, used.id), /role cannot|access|Forbidden|permission/i);
   });
 
   it("computes invoice due dates from payment terms", () => {

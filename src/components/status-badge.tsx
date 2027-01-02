@@ -6,6 +6,7 @@ const TONE: Record<string, string> = {
   DRAFT: "bg-stone-200/80 text-stone-700",
   SENT: "bg-sky-100 text-sky-900",
   VIEWED: "bg-indigo-100 text-indigo-900",
+  AWAITING: "bg-amber-100 text-amber-950",
   APPROVED: "bg-moss-soft text-moss",
   CHANGES_REQUESTED: "bg-amber-100 text-amber-950",
   CONVERTED: "bg-moss-soft text-moss",

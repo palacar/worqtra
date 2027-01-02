@@ -5,12 +5,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye } from "lucide-react";
 import { archiveClientAction } from "@/server/actions";
-import { formatAddress, mapsHref, money } from "@/lib/format";
+import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/status-badge";
 import { ClientContacts } from "@/components/client-contacts";
 import { DeleteClientDialog } from "@/components/delete-client-dialog";
+import { ClientForm } from "@/components/client-form";
+import { ClientPropertiesCard, type ClientPropertyView } from "@/components/client-properties-card";
+import { ClientWorkOverview } from "@/components/client-work-overview";
+import { ClientBillingCard } from "@/components/client-billing-card";
+import type { CommDefaults } from "@/lib/client-identity";
+import type { BillingRow, WorkItem } from "@/lib/client-work";
 
 type Contact = {
   id: string;
@@ -20,18 +27,6 @@ type Contact = {
   isPrimary: boolean;
   emails: { id: string; email: string; label?: string }[];
   phones: { id: string; phone: string; type: string }[];
-};
-
-type Property = {
-  id: string;
-  label: string;
-  line1: string;
-  line2: string;
-  unit: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  accessNotes: string;
 };
 
 type CommRow = {
@@ -51,14 +46,58 @@ type FileRow = {
   createdAt: string;
 };
 
+type FormClient = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  companyName: string;
+  useCompanyNameAsPrimary: boolean;
+  email: string;
+  phone: string;
+  phoneType: string;
+  notes: string;
+  leadSource: string;
+  paymentTerms: string | null;
+  tags: string[];
+  allowCardPayments: boolean;
+  billingSameAsProperty: boolean;
+  billingLine1: string;
+  billingLine2: string;
+  billingCity: string;
+  billingState: string;
+  billingPostalCode: string;
+  quoteFollowUpEnabled: boolean | null;
+  invoiceFollowUpEnabled: boolean | null;
+  visitReminderEnabled: boolean | null;
+  jobClosureFollowUpEnabled: boolean | null;
+  quoteFollowUpDays: number[];
+  invoiceFollowUpDays: number[];
+  contacts: {
+    id?: string;
+    firstName: string;
+    lastName: string;
+    roleTitle: string;
+    isPrimary: boolean;
+    emails: { email: string; label?: string }[];
+    phones: { phone: string; type: string }[];
+  }[];
+  customFields: { key: string; value: string }[];
+};
+
 export function ClientDetail({
   client,
+  formClient,
+  commDefaults,
+  work,
+  billing,
   communications,
   files,
   companyId,
   blocked,
   portalHref,
   canDelete = false,
+  canManage = true,
+  showMoney = true,
   spanish = false,
 }: {
   client: {
@@ -75,41 +114,39 @@ export function ClientDetail({
     billingCity: string;
     billingState: string;
     billingPostalCode: string;
+    allowCardPayments: boolean;
     contacts: Contact[];
-    properties: Property[];
+    properties: ClientPropertyView[];
     lifetimeValueCents: number;
     outstandingCents: number;
     lastCommunication: CommRow | null;
   };
+  formClient: FormClient;
+  commDefaults: CommDefaults;
+  work: WorkItem[];
+  billing: BillingRow[];
   communications: CommRow[];
   files: FileRow[];
   companyId: string;
   blocked: boolean;
   portalHref: string;
   canDelete?: boolean;
+  canManage?: boolean;
+  showMoney?: boolean;
   spanish?: boolean;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<"info" | "communication" | "files">("info");
-  const [propertyQuery, setPropertyQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
 
-  const properties = client.properties.filter((property) => {
-    const haystack = [property.label, property.line1, property.unit, property.city, property.state, property.postalCode].join(" ").toLowerCase();
-    return haystack.includes(propertyQuery.trim().toLowerCase());
-  });
-  const billing = formatAddress({
-    line1: client.billingLine1,
-    line2: client.billingLine2,
-    city: client.billingCity,
-    state: client.billingState,
-    postalCode: client.billingPostalCode,
-  });
+  const activeProperties = client.properties.filter((property) => !property.archived);
+  const propertyLabel = activeProperties.length === 1 ? activeProperties[0]!.line1 : "—";
 
   async function uploadFile(file: File) {
     setUploading(true);
@@ -127,7 +164,7 @@ export function ClientDetail({
   }
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <StatusBadge status={client.archived ? "ARCHIVED" : "ACTIVE"} />
@@ -139,12 +176,7 @@ export function ClientDetail({
               Email
             </a>
           ) : null}
-          <a
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-paper px-3 text-sm"
-            href={portalHref}
-            target="_blank"
-            rel="noreferrer"
-          >
+          <a className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-paper px-3 text-sm" href={portalHref} target="_blank" rel="noreferrer">
             <Eye className="h-4 w-4" />
             View as client
           </a>
@@ -177,12 +209,17 @@ export function ClientDetail({
             </Button>
             {moreOpen ? (
               <div className="absolute right-0 z-10 mt-1 w-56 rounded-xl border border-line bg-paper p-2 text-sm shadow-sm">
-                <a
-                  className="block rounded-lg px-2 py-1 hover:bg-sand"
-                  href={portalHref}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  className="block w-full rounded-lg px-2 py-1 text-left hover:bg-sand"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setEditOpen(true);
+                  }}
                 >
+                  Edit client
+                </button>
+                <a className="block rounded-lg px-2 py-1 hover:bg-sand" href={portalHref} target="_blank" rel="noreferrer">
                   View as client
                 </a>
                 <button
@@ -225,8 +262,6 @@ export function ClientDetail({
         </div>
       </div>
 
-      <ClientContacts clientId={client.id} clientName={client.name} contacts={client.contacts} />
-
       <div className="flex flex-wrap gap-2 text-sm">
         {(
           [
@@ -246,9 +281,36 @@ export function ClientDetail({
         ))}
       </div>
 
+      {tab === "info" ? (
+        <>
+          <ClientPropertiesCard
+            clientId={client.id}
+            billing={{
+              line1: client.billingLine1,
+              line2: client.billingLine2,
+              city: client.billingCity,
+              state: client.billingState,
+              postalCode: client.billingPostalCode,
+            }}
+            properties={client.properties}
+            canManage={canManage}
+            onEditBilling={() => setEditOpen(true)}
+          />
+          <ClientWorkOverview
+            clientId={client.id}
+            items={work}
+            properties={activeProperties.map((property) => ({ id: property.id, line1: property.line1 }))}
+            showMoney={showMoney}
+            canCreate={!blocked}
+          />
+          {showMoney ? <ClientBillingCard rows={billing} balanceCents={client.outstandingCents} allowCardPayments={client.allowCardPayments} /> : null}
+          <ClientContacts clientId={client.id} clientName={client.name} contacts={client.contacts} propertyLabel={propertyLabel} />
+        </>
+      ) : null}
+
       {tab === "communication" ? (
-        <section className="rounded-2xl border border-line bg-paper p-4">
-          <h2 className="font-serif text-2xl">Communication</h2>
+        <section className="rounded-xl border border-line bg-white p-4">
+          <h2 className="text-sm font-semibold">Communication</h2>
           <ul className="mt-3 space-y-3 text-sm">
             {communications.map((row) => (
               <li key={row.id} className="border-b border-line/70 pb-2">
@@ -266,8 +328,8 @@ export function ClientDetail({
       ) : null}
 
       {tab === "files" ? (
-        <section className="rounded-2xl border border-line bg-paper p-4">
-          <h2 className="font-serif text-2xl">Files and media</h2>
+        <section className="rounded-xl border border-line bg-white p-4">
+          <h2 className="text-sm font-semibold">Files and media</h2>
           <label className="mt-3 block text-sm">
             Upload a photo or PDF
             <Input
@@ -299,66 +361,15 @@ export function ClientDetail({
         </section>
       ) : null}
 
-      <section className="rounded-2xl border border-line bg-paper p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-serif text-2xl">Properties</h2>
-          <a className="text-sm text-copper" href="#add-property">
-            +
-          </a>
-        </div>
-        <div className="mt-3 rounded-xl border border-line p-3 text-sm">
-          <div className="flex items-center justify-between gap-2">
-            <p className="font-medium">Billing address</p>
-            <a className="text-copper" href="#edit-client">
-              Edit
-            </a>
-          </div>
-          <p className="mt-1 whitespace-pre-line text-stone-600">{billing || "Same as the first property when one is added."}</p>
-        </div>
-        <Input className="mt-3" placeholder="Search properties" value={propertyQuery} onChange={(event) => setPropertyQuery(event.target.value)} />
-        <div className="mt-3 max-w-full overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-stone-500">
-              <tr>
-                <th className="py-2">Address</th>
-                <th className="py-2">City</th>
-                <th className="py-2">State</th>
-                <th className="py-2">ZIP</th>
-                <th className="py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {properties.map((property) => {
-                const address = formatAddress({ ...property, line2: property.unit || property.line2 });
-                return (
-                  <tr key={property.id} className="border-t border-line">
-                    <td className="py-2">
-                      <span className="font-medium">{property.label}</span>
-                      <p className="text-stone-600">{property.line1}{property.unit ? `, ${property.unit}` : ""}</p>
-                      {property.accessNotes ? <p className="text-stone-500">{property.accessNotes}</p> : null}
-                    </td>
-                    <td className="py-2">{property.city}</td>
-                    <td className="py-2">{property.state}</td>
-                    <td className="py-2">{property.postalCode}</td>
-                    <td className="py-2 text-right">
-                      <a className="text-copper" href={mapsHref(address)} target="_blank" rel="noreferrer">
-                        Map
-                      </a>
-                    </td>
-                  </tr>
-                );
-              })}
-              {properties.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-4 text-stone-500">
-                    No properties match.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Edit client</DialogTitle>
+            <DialogDescription>Billing address, contacts, and client details.</DialogDescription>
+          </DialogHeader>
+          <ClientForm client={formClient} defaults={commDefaults} />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -378,19 +389,19 @@ export function ClientSidebar({
 }) {
   return (
     <aside className="min-w-0 space-y-4">
-      <section className="rounded-2xl border border-line bg-paper p-4 text-sm">
+      <section className="rounded-xl border border-line bg-white p-4 text-sm">
         <p className="text-xs uppercase tracking-wide text-stone-500">Payment terms</p>
         <p className="mt-1 font-medium">{client.paymentTermsLabel}</p>
         <p className="mt-3 text-xs uppercase tracking-wide text-stone-500">Lead source</p>
         <p className="mt-1">{client.leadSource || "Not set"}</p>
       </section>
-      <section className="rounded-2xl border border-line bg-paper p-4 text-sm">
+      <section className="rounded-xl border border-line bg-white p-4 text-sm">
         <p className="text-xs uppercase tracking-wide text-stone-500">Lifetime value</p>
         <p className="mt-1 font-serif text-3xl">{money(client.lifetimeValueCents)}</p>
         <p className="mt-3 text-xs uppercase tracking-wide text-stone-500">Current balance</p>
         <p className="mt-1 font-serif text-2xl">{money(client.outstandingCents)}</p>
       </section>
-      <section className="rounded-2xl border border-line bg-paper p-4 text-sm">
+      <section className="rounded-xl border border-line bg-white p-4 text-sm">
         <p className="text-xs uppercase tracking-wide text-stone-500">Tags</p>
         <p className="mt-1">{client.tags.length ? client.tags.join(", ") : "None"}</p>
         <p className="mt-3 text-xs uppercase tracking-wide text-stone-500">Last communication</p>

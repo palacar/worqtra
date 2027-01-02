@@ -9,6 +9,7 @@ import {
   splitPersonName,
 } from "@/lib/client-identity";
 import { assertCan, assertCompany, AuthError, type Viewer } from "@/lib/guards";
+import { propertyUsageMessage } from "@/lib/property-usage";
 import { publicToken } from "@/lib/token";
 import { requireActiveCompany } from "@/server/scope";
 import { queuePropertyGeocode } from "@/server/geocode";
@@ -321,7 +322,7 @@ export async function listClients(viewer: Viewer, query?: string) {
         : {}),
     },
     include: {
-      properties: true,
+      properties: { where: { archived: false } },
       invoices: { select: { balanceCents: true, status: true } },
     },
     orderBy: { name: "asc" },
@@ -346,10 +347,10 @@ export async function getClient(viewer: Viewer, id: string) {
       contacts: { include: { emails: true, phones: true }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
       customFields: { orderBy: { key: "asc" } },
       files: { orderBy: { createdAt: "desc" } },
-      requests: { orderBy: { createdAt: "desc" } },
-      estimates: { orderBy: { createdAt: "desc" } },
-      jobs: { orderBy: { createdAt: "desc" } },
-      invoices: { orderBy: { createdAt: "desc" } },
+      requests: { orderBy: { createdAt: "desc" }, include: { property: true } },
+      estimates: { orderBy: { createdAt: "desc" }, include: { property: true } },
+      jobs: { orderBy: { createdAt: "desc" }, include: { property: true, visits: { orderBy: { startsAt: "asc" }, take: 1 }, estimate: { select: { totalCents: true } }, lines: true } },
+      invoices: { orderBy: { createdAt: "desc" }, include: { property: true, payments: { orderBy: { receivedAt: "desc" } } } },
       company: true,
     },
   });
@@ -567,11 +568,43 @@ export async function updateProperty(viewer: Viewer, propertyId: string, input: 
   return property;
 }
 
+export async function propertyUsage(companyId: string, propertyId: string) {
+  const [requests, quotes, jobs, invoices] = await Promise.all([
+    prisma.request.count({ where: { companyId, propertyId } }),
+    prisma.estimate.count({ where: { companyId, propertyId } }),
+    prisma.job.count({ where: { companyId, propertyId } }),
+    prisma.invoice.count({ where: { companyId, propertyId } }),
+  ]);
+  return { requests, quotes, jobs, invoices };
+}
+
+export async function deleteProperty(viewer: Viewer, propertyId: string) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "clients.manage");
+  await requireActiveCompany(companyId, viewer);
+  const existing = await prisma.property.findFirst({ where: { id: propertyId, companyId } });
+  if (!existing) return null;
+  const usage = await propertyUsage(companyId, propertyId);
+  const message = propertyUsageMessage(usage);
+  if (message) throw new AuthError(message);
+  await prisma.property.delete({ where: { id: existing.id } });
+  return { id: existing.id, clientId: existing.clientId };
+}
+
+export async function archiveProperty(viewer: Viewer, propertyId: string) {
+  const companyId = assertCompany(viewer);
+  assertCan(viewer, "clients.manage");
+  await requireActiveCompany(companyId, viewer);
+  const existing = await prisma.property.findFirst({ where: { id: propertyId, companyId } });
+  if (!existing) return null;
+  return prisma.property.update({ where: { id: existing.id }, data: { archived: true } });
+}
+
 export async function clientOptions(viewer: Viewer) {
   const companyId = assertCompany(viewer);
   return prisma.client.findMany({
     where: { companyId },
-    include: { properties: { orderBy: { createdAt: "asc" } }, contacts: { include: { emails: true, phones: true } } },
+    include: { properties: { where: { archived: false }, orderBy: { createdAt: "asc" } }, contacts: { include: { emails: true, phones: true } } },
     orderBy: { name: "asc" },
   });
 }
