@@ -4,10 +4,11 @@ import { formatQty, money } from "@/lib/format";
 import { renderPdf, type PdfPayload } from "@/lib/pdf";
 import { statusLabel } from "@/lib/labels";
 import { paymentMethodLines } from "@/lib/payment-methods";
-import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import { clientLines, companyLines, propertyLines, recipientBlock } from "@/lib/present";
 import type { Viewer } from "@/lib/guards";
 import { getEstimate, getPublicEstimate } from "@/server/estimates";
 import { getInvoice, getPublicInvoice } from "@/server/invoices";
+import { getJob } from "@/server/jobs";
 import { documentCustomFields } from "@/server/document-fields";
 import { listDocumentImages, imageBuffers } from "@/server/document-images";
 
@@ -25,13 +26,15 @@ function linesOf(lines: Line[]) {
 
 function basePayload(input: {
   company: Parameters<typeof companyLines>[0] & { name: string; brandColor: string; logoPath: string | null };
-  docType: "ESTIMATE" | "INVOICE";
+  docType: "ESTIMATE" | "INVOICE" | "JOB";
   number: string;
   status: string;
   title: string;
   descriptionOfWork?: string;
   billTo: string[];
   site: string[];
+  recipientName: string;
+  billingLines: string[];
   meta: { label: string; value: string }[];
   lines: Line[];
   totals: { label: string; value: string; emphasis?: boolean }[];
@@ -51,8 +54,8 @@ function basePayload(input: {
     descriptionOfWork: input.descriptionOfWork,
     billTo: input.billTo,
     site: input.site,
-    recipientName: input.billTo[0],
-    billingLines: input.billTo.filter((line) => line !== input.billTo[0] && line !== "Billing address" && !line.includes("@") && !/^\(?\d/.test(line)),
+    recipientName: input.recipientName,
+    billingLines: input.billingLines,
     meta: input.meta,
     lines: linesOf(input.lines),
     totals: input.totals,
@@ -99,6 +102,8 @@ async function estimatePayload(estimate: EstimateDoc) {
     descriptionOfWork: estimate.descriptionOfWork ?? "",
     billTo: clientLines(estimate.client),
     site: propertyLines(estimate.property),
+    recipientName: recipientBlock(estimate.client, estimate.property).recipientName,
+    billingLines: recipientBlock(estimate.client, estimate.property).billingLines,
     meta: [
       { label: estimate.sentAt ? "Sent on" : "Created", value: formatWhen(estimate.sentAt ?? estimate.issueDate) },
     ],
@@ -150,6 +155,7 @@ async function invoicePayload(invoice: InvoiceDoc) {
     title: invoice.title,
     billTo: clientLines(invoice.client),
     site: propertyLines(invoice.property),
+    ...recipientBlock(invoice.client, invoice.property),
     meta: [
       { label: "Issued", value: formatWhen(invoice.issueDate) },
       { label: "Due", value: formatWhen(invoice.dueDate) },
@@ -187,4 +193,44 @@ async function invoicePayload(invoice: InvoiceDoc) {
   payload.images = imageBuffers(images.filter((image) => !image.lineId).map((image) => image.storageKey));
   payload.paymentLines = paymentMethodLines(invoice.company, undefined, invoice.allowCardPayments);
   return payload;
+}
+
+export async function jobPdfForViewer(viewer: Viewer, id: string) {
+  const job = await getJob(viewer, id);
+  if (!job || !("lines" in job)) return null;
+  const lines = job.lines.length ? job.lines : job.estimate?.lines ?? [];
+  const payload = basePayload({
+    company: job.company,
+    docType: "JOB",
+    number: job.number,
+    status: statusLabel(job.status),
+    title: job.title,
+    descriptionOfWork: job.description,
+    billTo: clientLines(job.client),
+    site: propertyLines(job.property),
+    ...recipientBlock(job.client, job.property),
+    meta: [],
+    lines,
+    totals: [],
+    notes: job.clientMessage,
+    terms: job.terms,
+  });
+  payload.sentLabel = "Created";
+  payload.sentValue = formatWhen(job.createdAt);
+  payload.workOrder = job.clientWorkOrder.trim();
+  payload.serviceLines = propertyLines(job.property);
+  payload.clientMessage = job.clientMessage;
+  payload.customFields = await documentCustomFields(job.id);
+  payload.hideQty = job.hideQty;
+  payload.hideUnitPrice = job.hideUnitPrice;
+  payload.hideLineTotal = job.hideLineTotal;
+  payload.hideTotals = true;
+  if (job.signedAt) {
+    payload.signature = {
+      name: job.signedByName || "Client",
+      signedAt: formatWhen(job.signedAt, true),
+      dataUrl: job.signatureData,
+    };
+  }
+  return renderPdf(payload);
 }

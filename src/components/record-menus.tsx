@@ -18,6 +18,7 @@ import {
 import { CollectSignature } from "@/components/collect-signature";
 import { MoreMenu } from "@/components/more-menu";
 import { SendDialog } from "@/components/send-dialog";
+import { PdfPreview } from "@/components/pdf-preview";
 import {
   archiveRequestAction,
   closeInvoiceAction,
@@ -79,6 +80,7 @@ export function EstimateMoreMenu({
 }) {
   const [signing, setSigning] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
   return (
     <>
       <MoreMenu
@@ -125,7 +127,7 @@ export function EstimateMoreMenu({
           },
           { label: "Preview as Client", icon: Eye, href: portalHref, external: true, dividerBefore: true },
           { label: "Collect Signature", icon: PenLine, tone: "copper", run: async () => { setSigning(true); return { ok: true as const }; } },
-          { label: "Print or Save PDF", icon: Printer, href: `/api/estimates/${estimateId}/pdf`, external: true },
+          { label: "View PDF", icon: Printer, onPick: () => setPdfOpen(true) },
           { label: "Delete", icon: Trash2, tone: "danger", dividerBefore: true, confirm: "Delete this quote?", run: () => deleteEstimateAction(estimateId), hrefPrefix: "/estimates" },
         ]}
       />
@@ -136,12 +138,14 @@ export function EstimateMoreMenu({
         save={(name, signatureData) => collectEstimateSignatureAction(estimateId, name, signatureData)}
       />
       <SendDialog kind="estimate" id={estimateId} open={emailOpen} onOpenChange={setEmailOpen} showTrigger={false} {...email} />
+      {pdfOpen ? <PdfPreview href={`/api/estimates/${estimateId}/pdf`} title={`Quote #${email.number}`} onClose={() => setPdfOpen(false)} /> : null}
     </>
   );
 }
 
-export function JobMoreMenu({ jobId, createsBlocked = false }: { jobId: string; createsBlocked?: boolean }) {
+export function JobMoreMenu({ jobId, jobNumber, createsBlocked = false }: { jobId: string; jobNumber?: string; createsBlocked?: boolean }) {
   const [signing, setSigning] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
   return (
     <>
       <MoreMenu
@@ -154,7 +158,7 @@ export function JobMoreMenu({ jobId, createsBlocked = false }: { jobId: string; 
                 { label: "Create Invoice", icon: Receipt, tone: "copper" as const, run: () => invoiceFromJobAction(jobId), hrefPrefix: "/invoices/" },
               ]),
           { label: "Collect Signature", icon: PenLine, dividerBefore: true, run: async () => { setSigning(true); return { ok: true as const }; } },
-          { label: "Print or Save PDF", icon: Printer, href: `/jobs/${jobId}/print`, external: true },
+          { label: "View PDF", icon: Printer, onPick: () => setPdfOpen(true) },
           { label: "Delete", icon: Trash2, tone: "danger", dividerBefore: true, confirm: "Delete this job?", run: () => deleteJobAction(jobId), hrefPrefix: "/jobs" },
         ]}
       />
@@ -164,6 +168,7 @@ export function JobMoreMenu({ jobId, createsBlocked = false }: { jobId: string; 
         title="Collect customer signature"
         save={(name, signatureData) => collectJobSignatureAction(jobId, name, signatureData)}
       />
+      {pdfOpen ? <PdfPreview href={`/api/jobs/${jobId}/pdf`} title={`Job #${jobNumber || ""}`} onClose={() => setPdfOpen(false)} /> : null}
     </>
   );
 }
@@ -187,6 +192,7 @@ export function InvoiceMoreMenu({
   };
 }) {
   const [emailOpen, setEmailOpen] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
   return (
     <>
     <MoreMenu
@@ -198,13 +204,14 @@ export function InvoiceMoreMenu({
         },
         ...(createsBlocked ? [] : [{ label: "Create Similar Invoice", icon: Copy, run: () => duplicateInvoiceAction(invoiceId), hrefPrefix: "/invoices/" }]),
         { label: "Preview as Client", icon: Eye, href: portalHref, external: true },
-        { label: "Print or Save PDF", icon: Printer, href: `/api/invoices/${invoiceId}/pdf`, external: true },
+        { label: "View PDF", icon: Printer, onPick: () => setPdfOpen(true) },
         { label: "Close Invoice", icon: CheckCircle2, tone: "moss", dividerBefore: true, confirm: "Close this invoice and mark the remaining balance paid?", run: () => closeInvoiceAction(invoiceId) },
         { label: "Void Invoice", icon: Archive, confirm: "Void this invoice?", run: () => voidInvoiceAction(invoiceId) },
         { label: "Delete", icon: Trash2, tone: "danger", dividerBefore: true, confirm: "Delete this invoice?", run: () => deleteInvoiceAction(invoiceId), hrefPrefix: "/invoices" },
       ]}
     />
     <SendDialog kind="invoice" id={invoiceId} open={emailOpen} onOpenChange={setEmailOpen} showTrigger={false} {...email} />
+    {pdfOpen ? <PdfPreview href={`/api/invoices/${invoiceId}/pdf`} title={`Invoice #${email.number}`} onClose={() => setPdfOpen(false)} /> : null}
     </>
   );
 }

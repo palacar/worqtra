@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { companyHeaderLines, descriptionBlocks } from "@/lib/document-brand";
-import { formatAddress } from "@/lib/format";
+import { recipientBlock } from "@/lib/present";
 import { statusLabel } from "@/lib/labels";
 import { readUploadDataUrl } from "@/lib/storage";
 import { getJob } from "@/server/jobs";
@@ -18,6 +18,7 @@ export default async function JobPrintPage({ params }: { params: Promise<{ id: s
   const logoUrl = readUploadDataUrl(job.company.logoPath);
   const message = job.clientMessage?.trim() || "";
   const customFields = await documentCustomFields(job.id);
+  const recipient = recipientBlock(job.client, job.property);
   return (
     <main className="mx-auto max-w-3xl bg-white p-8 text-[#1a1a1a]">
       <header className="flex items-start gap-4 border-b border-stone-200 pb-4">
@@ -36,9 +37,15 @@ export default async function JobPrintPage({ params }: { params: Promise<{ id: s
       <p className="mt-5 text-xs uppercase tracking-[0.16em] text-stone-500">{job.number}</p>
       <h1 className="text-3xl font-bold">{job.title}</h1>
       <p className="mt-4 text-[11px] font-bold uppercase tracking-wide text-[#3a3a3a]">Recipient:</p>
-      <p className="mt-1 text-[17px] font-bold leading-tight">{job.client.name}</p>
-      <p className="mt-1 text-sm text-stone-600">{statusLabel(job.status)}</p>
-      {job.property ? <p className="mt-2 whitespace-pre-wrap text-sm">{formatAddress(job.property)}</p> : null}
+      <p className="mt-1 text-[17px] font-bold leading-tight">{recipient.recipientName}</p>
+      {recipient.billingLines.map((line) => <p key={line} className="text-sm">{line}</p>)}
+      {recipient.serviceLines.length ? (
+        <div className="mt-3">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-[#3a3a3a]">Service address:</p>
+          {recipient.serviceLines.map((line) => <p key={line} className="text-sm">{line}</p>)}
+        </div>
+      ) : null}
+      <p className="mt-2 text-sm text-stone-600">{statusLabel(job.status)}</p>
       {job.clientWorkOrder.trim() ? <p className="mt-2 text-sm">Work order # {job.clientWorkOrder.trim()}</p> : null}
       {customFields.map((field) => (
         <p key={field.label} className="mt-1 text-sm">{field.label} {field.value}</p>

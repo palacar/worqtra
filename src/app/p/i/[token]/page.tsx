@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { CompanyBrandMark } from "@/components/company-brand-mark";
 import { DocumentPaper } from "@/components/document-paper";
 import { InvoicePaymentOptions } from "@/components/invoice-payment-options";
+import { PdfPreviewButton } from "@/components/pdf-preview";
 import { invoiceDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { money, onBrandText, oneParam } from "@/lib/format";
-import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import { clientLines, companyLines, propertyLines, recipientBlock } from "@/lib/present";
 import { paymentMethodLines } from "@/lib/payment-methods";
 import { companyIconMetadata } from "@/lib/company-icons";
 import { companyLogoSrc, readUploadDataUrl } from "@/lib/storage";
@@ -68,6 +69,7 @@ export default async function PublicInvoicePage({
         title={invoice.title}
         billTo={clientLines(invoice.client)}
         site={propertyLines(invoice.property)}
+        {...recipientBlock(invoice.client, invoice.property)}
         meta={[
           { label: "Issued", value: formatWhen(invoice.issueDate) },
           { label: "Due", value: formatWhen(invoice.dueDate) },
@@ -97,9 +99,7 @@ export default async function PublicInvoicePage({
       </div>
       <section className="no-print mt-6">
         {invoice.balanceCents > 0 ? null : <p className="text-sm">This invoice is paid. Thank you.</p>}
-        <a className="mt-4 inline-block text-sm text-copper" href={`/api/p/invoices/${invoice.publicToken}/pdf`}>
-          Download PDF
-        </a>
+        <PdfPreviewButton className="mt-4 inline-block text-sm text-copper" href={`/api/p/invoices/${invoice.publicToken}/pdf`} title={`Invoice #${invoice.number}`} />
       </section>
     </main>
   );

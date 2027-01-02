@@ -28,10 +28,60 @@ export function propertyLines(property: {
   postalCode: string;
 } | null) {
   if (!property) return [];
-  return [
-    property.label,
-    ...formatAddress({ ...property, line2: property.unit || property.line2 }).split("\n").filter(Boolean),
-  ];
+  return formatAddress({ ...property, line2: property.unit || property.line2 }).split("\n").filter(Boolean);
+}
+
+export function recipientName(client: {
+  name: string;
+  companyName?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+}) {
+  const company = client.companyName?.trim();
+  if (company) return company;
+  const person = [client.firstName, client.lastName].map((part) => part?.trim()).filter(Boolean).join(" ");
+  return person || client.name;
+}
+
+export function recipientBlock(
+  client: {
+    name: string;
+    companyName?: string | null;
+    firstName?: string | null;
+    lastName?: string | null;
+    billingSameAsProperty?: boolean | null;
+    billingLine1?: string | null;
+    billingLine2?: string | null;
+    billingCity?: string | null;
+    billingState?: string | null;
+    billingPostalCode?: string | null;
+  },
+  property: {
+    line1: string;
+    line2: string;
+    unit?: string | null;
+    city: string;
+    state: string;
+    postalCode: string;
+  } | null,
+) {
+  const billingLines = formatAddress({
+    line1: client.billingLine1,
+    line2: client.billingLine2,
+    city: client.billingCity,
+    state: client.billingState,
+    postalCode: client.billingPostalCode,
+  })
+    .split("\n")
+    .filter(Boolean);
+  const serviceLines = propertyLines(property ? { ...property, label: "" } : null);
+  const sameAddress = billingLines.join("|").toLowerCase() === serviceLines.join("|").toLowerCase();
+  const separateBilling = billingLines.length > 0 && !client.billingSameAsProperty && !sameAddress;
+  return {
+    recipientName: recipientName(client),
+    billingLines: separateBilling ? billingLines : [],
+    serviceLines,
+  };
 }
 
 export function clientLines(client: {

@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DocumentPaper } from "@/components/document-paper";
 import { PortalQuoteActions } from "@/components/portal-quote-actions";
+import { PdfPreviewButton } from "@/components/pdf-preview";
 import { SignedApproval } from "@/components/signed-approval";
 import { estimateDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
-import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import { clientLines, companyLines, propertyLines, recipientBlock } from "@/lib/present";
 import { companyLogoSrc } from "@/lib/storage";
 import { getPortalQuote, portalQuoteLabel } from "@/server/portal";
 import { documentCustomFields } from "@/server/document-fields";
@@ -42,6 +43,7 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
           descriptionOfWork={estimate.descriptionOfWork}
           billTo={clientLines(estimate.client)}
           site={propertyLines(estimate.property)}
+          {...recipientBlock(estimate.client, estimate.property)}
           meta={[
             { label: "Issued", value: formatWhen(estimate.issueDate) },
             { label: "Valid through", value: estimate.expiryDate ? formatWhen(estimate.expiryDate) : "—" },
@@ -104,9 +106,7 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ to
           canRequestChanges={estimate.company.clientsCanRequestChanges}
         />
       </div>
-      <a className="mt-4 inline-block text-sm text-copper" href={`/api/p/estimates/${estimate.publicToken}/pdf`}>
-        Download PDF
-      </a>
+      <PdfPreviewButton className="mt-4 inline-block text-sm text-copper" href={`/api/p/estimates/${estimate.publicToken}/pdf`} title={`Quote #${estimate.number}`} />
     </div>
   );
 }

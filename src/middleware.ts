@@ -9,7 +9,8 @@ function withSecurityHeaders(response: NextResponse, pathname: string) {
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("Permissions-Policy", "geolocation=(self), camera=(self), microphone=()");
-  response.headers.set("X-Frame-Options", embeddable ? "SAMEORIGIN" : "DENY");
+  const pdfPreview = /\/pdf$/.test(pathname);
+  response.headers.set("X-Frame-Options", embeddable || pdfPreview ? "SAMEORIGIN" : "DENY");
   if (process.env.NODE_ENV === "production") response.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
   response.headers.set(
     "Content-Security-Policy",
@@ -21,7 +22,9 @@ function withSecurityHeaders(response: NextResponse, pathname: string) {
       "connect-src 'self'",
       "font-src 'self' data:",
       "worker-src 'self' blob:",
-      embeddable ? "frame-ancestors *" : "frame-ancestors 'none'",
+      "frame-src 'self' blob:",
+      "object-src 'self' blob:",
+      embeddable ? "frame-ancestors *" : pdfPreview ? "frame-ancestors 'self'" : "frame-ancestors 'none'",
     ].join("; "),
   );
   return response;

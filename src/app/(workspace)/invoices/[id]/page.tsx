@@ -6,6 +6,7 @@ import { InvoiceCardToggle } from "@/components/invoice-card-toggle";
 import { InvoicePaymentOptions } from "@/components/invoice-payment-options";
 import { PaymentDialog } from "@/components/payment-dialog";
 import { InvoiceMoreMenu } from "@/components/record-menus";
+import { PdfPreviewButton } from "@/components/pdf-preview";
 import { RunButton } from "@/components/run-button";
 import { SendDialog } from "@/components/send-dialog";
 import { invoiceDisplayStatus } from "@/lib/billing-math";
@@ -13,7 +14,7 @@ import { formatWhen, todayKey } from "@/lib/dates";
 import { invoiceEmailDraft } from "@/lib/email-templates";
 import { money } from "@/lib/format";
 import { PAYMENT_LABEL } from "@/lib/labels";
-import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import { clientLines, companyLines, propertyLines, recipientBlock } from "@/lib/present";
 import { paymentMethodLines } from "@/lib/payment-methods";
 import { readUploadDataUrl } from "@/lib/storage";
 import { voidInvoiceAction } from "@/server/actions";
@@ -76,6 +77,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         title={invoice.title}
         billTo={clientLines(invoice.client)}
         site={propertyLines(invoice.property)}
+        {...recipientBlock(invoice.client, invoice.property)}
         meta={[
           { label: "Issued", value: formatWhen(invoice.issueDate) },
           { label: "Due", value: formatWhen(invoice.dueDate) },
@@ -111,9 +113,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
                 Edit invoice
               </Link>
             ) : null}
-            <a className="text-sm text-copper" href={`/api/invoices/${invoice.id}/pdf`}>
-              Download PDF
-            </a>
+            <PdfPreviewButton href={`/api/invoices/${invoice.id}/pdf`} title={`Invoice #${invoice.number}`} />
             {invoice.status !== "DRAFT" && invoice.status !== "VOID" ? <CopyLink url={link} /> : null}
             {invoice.status !== "VOID" && invoice.balanceCents > 0 ? (
               <PaymentDialog invoiceId={invoice.id} balanceCents={invoice.balanceCents} today={todayKey()} label="Collect Payment" />

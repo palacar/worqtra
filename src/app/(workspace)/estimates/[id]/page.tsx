@@ -8,9 +8,10 @@ import { StatusBadge } from "@/components/status-badge";
 import { estimateDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
 import { quoteEmailDraft } from "@/lib/email-templates";
-import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import { clientLines, companyLines, propertyLines, recipientBlock } from "@/lib/present";
 import { readUploadDataUrl } from "@/lib/storage";
 import { EstimateMoreMenu } from "@/components/record-menus";
+import { PdfPreviewButton } from "@/components/pdf-preview";
 import { QuoteThread } from "@/components/quote-thread";
 import { SignedApproval } from "@/components/signed-approval";
 import { decideEstimateAction, invoiceFromEstimateAction, jobFromEstimateAction } from "@/server/actions";
@@ -74,6 +75,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
         descriptionOfWork={estimate.descriptionOfWork}
         billTo={clientLines(estimate.client)}
         site={propertyLines(estimate.property)}
+        {...recipientBlock(estimate.client, estimate.property)}
         meta={[
           { label: estimate.sentAt ? "Sent on" : "Created", value: formatWhen(estimate.sentAt ?? estimate.createdAt) },
           { label: "Valid through", value: estimate.expiryDate ? formatWhen(estimate.expiryDate) : "—" },
@@ -111,9 +113,7 @@ export default async function EstimateDetailPage({ params }: { params: Promise<{
             <Link className="text-sm text-copper" href={`/estimates/${estimate.id}/edit`}>
               Edit lines
             </Link>
-            <a className="text-sm text-copper" href={`/api/estimates/${estimate.id}/pdf`}>
-              Download PDF
-            </a>
+            <PdfPreviewButton href={`/api/estimates/${estimate.id}/pdf`} title={`Quote #${estimate.number}`} />
             <CopyQuoteLink estimateId={estimate.id} />
             {portalLink ? (
               <a className="text-sm text-copper" href={portalQuote || portalLink} target="_blank" rel="noreferrer">

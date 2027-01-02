@@ -23,6 +23,9 @@ export function DocumentPaper({
   status,
   billTo,
   site,
+  recipientName,
+  billingLines,
+  serviceLines,
   meta,
   lines,
   subtotalCents,
@@ -65,6 +68,9 @@ export function DocumentPaper({
   title?: string;
   billTo: string[];
   site: string[];
+  recipientName?: string;
+  billingLines?: string[];
+  serviceLines?: string[];
   meta: { label: string; value: string }[];
   lines: PaperLine[];
   subtotalCents: number;
@@ -90,8 +96,9 @@ export function DocumentPaper({
   paymentLines?: string[];
 }) {
   const header = company ? companyHeaderLines(company) : { address: companyLines[0] ?? "", contact: companyLines.slice(1).join(" | ") };
-  const recipient = billTo[0] ?? "";
-  const billing = billTo.slice(1).filter((line) => line !== "Billing address" && !line.includes("@") && !/^\(?\d/.test(line));
+  const recipient = recipientName || billTo[0] || "";
+  const billing = billingLines ?? [];
+  const service = serviceLines ?? site;
   const quote = docType === "Estimate";
   const sent = meta.find((row) => row.label === "Sent on" || row.label === "Created" || row.label === "Issued");
   const due = meta.find((row) => row.label === "Due");
@@ -119,10 +126,10 @@ export function DocumentPaper({
           <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: DOC_CHARCOAL }}>Recipient:</p>
           <p className="mt-1 text-[17px] font-bold leading-tight">{recipient}</p>
           {billing.map((line) => <p key={line} className="text-sm">{line}</p>)}
-          {site.length && site.join("|") !== billing.join("|") ? (
+          {service.length ? (
             <div className="mt-3">
-              <p className="text-[11px] font-semibold text-stone-500">Service address</p>
-              {site.map((line) => <p key={line} className="text-sm">{line}</p>)}
+              <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: DOC_CHARCOAL }}>Service address:</p>
+              {service.map((line) => <p key={line} className="text-sm">{line}</p>)}
             </div>
           ) : null}
         </div>

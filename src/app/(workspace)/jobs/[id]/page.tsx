@@ -81,7 +81,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             </Link>
           ) : null}
           </div>
-          {can(accessRole(viewer), "jobs.write") ? <JobMoreMenu jobId={job.id} createsBlocked={blocked} /> : null}
+          {can(accessRole(viewer), "jobs.write") ? <JobMoreMenu jobId={job.id} jobNumber={job.number} createsBlocked={blocked} /> : null}
         </div>
         {address ? (
           <a className="block text-sm text-copper" href={mapsHref(address)}>

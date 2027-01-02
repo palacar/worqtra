@@ -17,7 +17,7 @@ export type PdfPayload = {
     website?: string | null;
   };
   logoPath?: string | null;
-  docType: "ESTIMATE" | "INVOICE";
+  docType: "ESTIMATE" | "INVOICE" | "JOB";
   number: string;
   status: string;
   title: string;
@@ -57,7 +57,7 @@ const PAGE_BOTTOM = 740;
 
 export function renderPdf(payload: PdfPayload) {
   return new Promise<Buffer>((resolve, reject) => {
-    const docLabel = payload.docType === "ESTIMATE" ? "Quote" : "Invoice";
+    const docLabel = payload.docType === "ESTIMATE" ? "Quote" : payload.docType === "JOB" ? "Job" : "Invoice";
     const pdf = new PDFDocument({
       size: "LETTER",
       margin: 36,
@@ -107,7 +107,7 @@ export function renderPdf(payload: PdfPayload) {
     };
 
     const recipient = payload.recipientName || payload.billTo[0] || "";
-    const billing = payload.billingLines?.length ? payload.billingLines : payload.billTo.slice(1);
+    const billing = payload.billingLines ?? [];
     pdf.fillColor(DOC_CHARCOAL).font("Helvetica-Bold").fontSize(8).text("RECIPIENT:", LEFT, y);
     pdf.fillColor("#1a1a1a").font("Helvetica-Bold").fontSize(11).text(recipient, LEFT, y + 14, { width: 280 });
     let leftY = y + 30;
@@ -116,10 +116,10 @@ export function renderPdf(payload: PdfPayload) {
       pdf.text(line, LEFT, leftY, { width: 280 });
       leftY += 12;
     }
-    const service = payload.serviceLines?.length ? payload.serviceLines : payload.site;
-    if (service.length && service.join("|") !== billing.join("|")) {
-      leftY += 4;
-      pdf.font("Helvetica-Bold").fontSize(8).fillColor("#666666").text("Service address", LEFT, leftY);
+    const service = payload.serviceLines ?? [];
+    if (service.length) {
+      leftY += 6;
+      pdf.fillColor(DOC_CHARCOAL).font("Helvetica-Bold").fontSize(8).text("SERVICE ADDRESS:", LEFT, leftY);
       leftY += 12;
       pdf.font("Helvetica").fontSize(9).fillColor("#333333");
       for (const line of service) {
@@ -151,10 +151,12 @@ export function renderPdf(payload: PdfPayload) {
       if (field.value.trim()) lightRow(field.label, field.value);
     }
     pdf.rect(boxX, boxY, boxW, 22).fill(DOC_CHARCOAL);
-    pdf.fillColor("#ffffff").font("Helvetica-Bold").fontSize(10).text(payload.docType === "INVOICE" ? "Balance due" : "Total", boxX + 8, boxY + 6);
+    pdf.fillColor("#ffffff").font("Helvetica-Bold").fontSize(10).text(payload.docType === "INVOICE" ? "Balance due" : payload.docType === "JOB" ? "Status" : "Total", boxX + 8, boxY + 6);
     const summaryAmount = payload.docType === "INVOICE"
       ? payload.totals.find((row) => row.label === "Balance due")?.value || totalRow?.value || ""
-      : totalRow?.value || "";
+      : payload.docType === "JOB"
+        ? payload.status
+        : totalRow?.value || "";
     pdf.text(summaryAmount, boxX + 80, boxY + 6, { width: boxW - 88, align: "right" });
     boxY += 22;
     y = Math.max(leftY, boxY) + 18;

@@ -2,9 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DocumentPaper } from "@/components/document-paper";
 import { InvoicePaymentOptions } from "@/components/invoice-payment-options";
+import { PdfPreviewButton } from "@/components/pdf-preview";
 import { invoiceDisplayStatus } from "@/lib/billing-math";
 import { formatWhen } from "@/lib/dates";
-import { clientLines, companyLines, propertyLines } from "@/lib/present";
+import { clientLines, companyLines, propertyLines, recipientBlock } from "@/lib/present";
 import { paymentMethodLines } from "@/lib/payment-methods";
 import { companyLogoSrc } from "@/lib/storage";
 import { getPortalInvoice } from "@/server/portal";
@@ -36,6 +37,7 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
           title={invoice.title}
           billTo={clientLines(invoice.client)}
           site={propertyLines(invoice.property)}
+          {...recipientBlock(invoice.client, invoice.property)}
           meta={[
             { label: "Issued", value: formatWhen(invoice.issueDate) },
             { label: "Due", value: formatWhen(invoice.dueDate) },
@@ -74,6 +76,7 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
           <Link className="inline-block text-sm text-copper" href={`/p/i/${invoice.publicToken}`}>
             Open shareable invoice
           </Link>
+          <PdfPreviewButton className="block text-sm text-copper" href={`/api/p/invoices/${invoice.publicToken}/pdf`} title={`Invoice #${invoice.number}`} />
         </div>
       ) : null}
     </div>
